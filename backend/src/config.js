@@ -78,7 +78,7 @@ export const config = {
     keySecret: env('RAZORPAY_KEY_SECRET'),
   },
 
-  termsVersion: env('TERMS_VERSION') ?? '2026-11-18',
+  termsVersion: env('TERMS_VERSION') ?? '2026-11-24',
 };
 
 if (isProd && config.jwtSecret.length < 32) {

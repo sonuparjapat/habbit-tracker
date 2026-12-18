@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -12,6 +13,14 @@ export default function Insights() {
   const currency = useAuth((s) => s.user?.currency ?? 'USD');
   const [selected, setSelected] = useState<string | null>(null);
   const signedIn = useAuth((s) => !!s.token);
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  // Pull down: reload the trackers and every report
+  const refresh = async () => {
+    setRefreshing(true);
+    await queryClient.invalidateQueries().catch(() => {});
+    setRefreshing(false);
+  };
 
   if (!signedIn)
     return (
@@ -31,7 +40,7 @@ export default function Insights() {
   const tracker = trackers.find((t) => t.id === selected) ?? trackers[0];
 
   return (
-    <Screen>
+    <Screen refreshing={refreshing} onRefresh={refresh}>
       <Txt variant="title">Insights</Txt>
       <Txt variant="caption" style={{ marginBottom: 16 }}>
         Weekly, monthly and yearly analysis of what you actually do.

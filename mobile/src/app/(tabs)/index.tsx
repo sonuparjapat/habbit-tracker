@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { HabitCard, SpendingCard, TradingCard } from '@/components/cards';
 import { CelebrationModal, LevelBar, type Celebration } from '@/components/game';
 import { Banners } from '@/components/gates';
@@ -26,7 +26,22 @@ const SECTIONS: { type: DashboardCard['tracker']['type']; title: string }[] = [
   { type: 'trading', title: 'Trading' },
 ];
 
-function Banner({ icon, color, title, message, action, onPress }: { icon: string; color: string; title: string; message: string; action: string; onPress: () => void }) {
+/** A notice with one action. If the action waits for the server, it shows a spinner and any error. */
+function Banner({ icon, color, title, message, action, onPress }: { icon: string; color: string; title: string; message: string; action: string; onPress: () => unknown }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const press = async () => {
+    if (busy) return;
+    setFailed(null);
+    setBusy(true);
+    try {
+      await onPress();
+    } catch (e: any) {
+      setFailed(e?.message ?? 'Something went wrong. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Card accent={color + '55'} style={{ marginBottom: 14 }}>
       <Row gap={12} style={{ alignItems: 'flex-start' }}>
@@ -34,9 +49,13 @@ function Banner({ icon, color, title, message, action, onPress }: { icon: string
         <View style={{ flex: 1, gap: 4 }}>
           <Txt variant="h3">{title}</Txt>
           <Txt variant="caption">{message}</Txt>
-          <Pressable onPress={onPress} hitSlop={8} style={{ marginTop: 6 }}>
-            <Txt variant="caption" color={color} style={{ fontWeight: '700' }}>{action} →</Txt>
+          <Pressable onPress={() => void press()} disabled={busy} hitSlop={8} style={{ marginTop: 6 }}>
+            <Row gap={8}>
+              {busy ? <ActivityIndicator size="small" color={color} /> : null}
+              <Txt variant="caption" color={color} style={{ fontWeight: '700' }}>{action} →</Txt>
+            </Row>
           </Pressable>
+          {failed ? <Txt variant="caption" color={colors.red}>{failed}</Txt> : null}
         </View>
       </Row>
     </Card>
@@ -112,7 +131,7 @@ export default function Today() {
       <SyncStatus />
 
       {user?.termsOutdated ? (
-        <Banner icon="file-document-edit-outline" color={colors.blue} title="We updated our Terms & Privacy Policy" message="Please review and accept to keep using Holdfast." action="Accept updated terms" onPress={() => void acceptTerms()} />
+        <Banner icon="file-document-edit-outline" color={colors.blue} title="We updated our Terms & Privacy Policy" message="Please review and accept to keep using Holdfast." action="Accept updated terms" onPress={acceptTerms} />
       ) : null}
       {user && !user.emailVerified ? (
         <Banner icon="email-alert-outline" color={colors.amber} title="Verify your email" message="It lets you recover your account if you forget your password." action="Enter code" onPress={() => router.push('/verify-email')} />

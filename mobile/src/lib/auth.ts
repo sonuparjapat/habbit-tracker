@@ -109,6 +109,7 @@ export const useAuth = create<AuthState>((set, getState) => {
         return;
       }
       setAuthToken(token);
+      let sessionEnded = false;
       const check = get<{ user: User }>('/auth/me')
         .then(({ user }) => {
           if (getState().token === token) set({ user });
@@ -118,7 +119,9 @@ export const useAuth = create<AuthState>((set, getState) => {
           // The session ended on the server (signed out everywhere, suspended, locked): sign out here too.
           // Anything else (offline, server asleep, slow) keeps the member signed in with the saved data.
           if (err?.status === 401 || err?.status === 403 || err?.status === 423) {
-            if (getState().token === token) await getState().logout();
+            sessionEnded = true;
+            // (skip if someone already signed in again with a new session meanwhile)
+            if (!getState().ready || getState().token === token) await getState().logout();
           }
           return undefined;
         });
@@ -127,12 +130,13 @@ export const useAuth = create<AuthState>((set, getState) => {
         set({ token, user: savedUser, ready: true });
         return; // the check above finishes in the background
       }
-      await within(check, 4000);
-      if (getState().token === null && getState().ready === false) {
-        set({ ready: true }); // the check signed us out
+      // No saved profile yet (first start of this version): wait up to 4 s for it, then open either way
+      const user = await within(check, 4000);
+      if (sessionEnded) {
+        set({ ready: true }); // the server ended this session: open signed out
         return;
       }
-      set({ token: getState().token ?? token, ready: true });
+      set({ token, user: user ?? null, ready: true });
     },
 
     login: async (email, password) => signIn(await post<Session>('/auth/login', { email, password })),
@@ -189,7 +193,8 @@ export const useAuth = create<AuthState>((set, getState) => {
     },
 
     signOut: async () => {
-      if (getState().user?.hasPushToken) await forgetPushToken();
+      // Tell the server to stop sending this phone notifications — but never let a slow or offline server block signing out
+      if (getState().user?.hasPushToken) await within(forgetPushToken(), 4000);
       await getState().logout();
     },
 

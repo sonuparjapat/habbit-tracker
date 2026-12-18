@@ -1,0 +1,95 @@
+import Constants from 'expo-constants';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ADS_ENABLED } from '../ads';
+import { Btn, T } from '../components/ui';
+import { syncMusic } from '../sound';
+import { resetProgress, updateSettings, useSave, type Settings } from '../store';
+import { C, FONT } from '../theme';
+
+export const PRIVACY_URL = 'https://web-five-tau-42.vercel.app/games/gravity-room/privacy';
+
+const ROWS: { key: keyof Settings; label: string; hint: string }[] = [
+  { key: 'music', label: 'Music', hint: 'Calm background music' },
+  { key: 'sound', label: 'Sound effects', hint: 'Turns, rolls and wins' },
+  { key: 'vibration', label: 'Vibration', hint: 'Gentle buzz on turns and landings' },
+  { key: 'bold', label: 'Bold outlines', hint: 'Thicker lines on walls, spikes and the hole, easier to see' },
+];
+
+/** Settings, how to play and privacy, sliding up over any screen. */
+export function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const save = useSave();
+  const insets = useSafeAreaInsets();
+
+  const toggle = (key: keyof Settings, value: boolean) => {
+    updateSettings({ [key]: value });
+    if (key === 'music') syncMusic();
+  };
+
+  const confirmReset = () =>
+    Alert.alert('Reset all progress?', 'Your levels, stars and streak will be cleared. Settings stay as they are.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Reset', style: 'destructive', onPress: resetProgress },
+    ]);
+
+  return (
+    <Animated.View entering={FadeIn.duration(150)} style={styles.backdrop}>
+      <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close settings" />
+      <Animated.View entering={SlideInDown.duration(260)} style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
+        <ScrollView>
+          <Text style={T.h2}>Settings</Text>
+          {ROWS.map((r) => (
+            <View key={r.key} style={styles.row}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.label}>{r.label}</Text>
+                <Text style={T.body}>{r.hint}</Text>
+              </View>
+              <Switch
+                value={save.settings[r.key]}
+                onValueChange={(v) => toggle(r.key, v)}
+                trackColor={{ true: C.accent, false: '#C9D6E6' }}
+                thumbColor="#FFFFFF"
+                {...({ activeThumbColor: "#FFFFFF" } as object)} // web preview only: keep the knob white like on Android
+                accessibilityLabel={r.label}
+              />
+            </View>
+          ))}
+
+          <Text style={[T.h2, { marginTop: 22, fontSize: 20 }]}>How to play</Text>
+          <Text style={[T.body, styles.para]}>
+            Turn the whole room left or right. Gravity always pulls down, so after every turn the marble (and any crates) roll until something stops them.
+            Roll the marble into the hole to clear the level. Avoid the red spikes.{'\n\n'}Every level has a par: the fewest turns possible. Reach the hole in
+            par turns, without a hint, for three stars. Undo is allowed but counts as a turn.{'\n\n'}Timed levels (⏱) give you a countdown that starts on
+            your first turn. Hard levels bring more spikes and crates.
+          </Text>
+
+          <Text style={[T.h2, { marginTop: 22, fontSize: 20 }]}>Privacy</Text>
+          <Text style={[T.body, styles.para]}>
+            {ADS_ENABLED
+              ? 'Your progress is saved only on this phone and is removed if you uninstall the game. Ads are provided by Google AdMob; the privacy policy explains what that involves and your choices.'
+              : 'Your progress is saved only on this phone and is removed if you uninstall the game. This version collects no data.'}
+          </Text>
+          <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} accessibilityRole="link">
+            <Text style={styles.link}>Read the privacy policy</Text>
+          </Pressable>
+
+          <Btn title="Reset progress" kind="light" onPress={confirmReset} style={{ marginTop: 24 }} />
+          <Btn title="Done" onPress={onClose} style={{ marginTop: 12 }} />
+          <Text style={[T.body, { textAlign: 'center', marginTop: 16, fontSize: 13 }]}>
+            Gravity Room {Constants.expoConfig?.version ?? ''} · Ajay84sia Studio
+          </Text>
+        </ScrollView>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(59,36,20,0.4)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: C.bgBottom, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, maxHeight: '88%' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#DCE6F2' },
+  label: { fontFamily: FONT.semi, fontSize: 18, color: C.ink },
+  para: { marginTop: 6, lineHeight: 22 },
+  link: { fontFamily: FONT.semi, fontSize: 16, color: C.accent, marginTop: 8, paddingVertical: 8 },
+});

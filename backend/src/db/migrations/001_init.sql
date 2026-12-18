@@ -1,4 +1,4 @@
--- Anchor schema v1. Applied automatically on server start (see src/db/migrate.js).
+-- Holdfast schema v1. Applied automatically on server start (see src/db/migrate.js).
 -- gen_random_uuid() is built into Postgres 13+.
 
 -- ============================== Accounts ==============================

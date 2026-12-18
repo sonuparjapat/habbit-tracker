@@ -404,7 +404,7 @@ authRouter.get('/me/export', requireAuth, perUser(5, 60 * MIN), async (req, res)
     query('SELECT * FROM member_achievements WHERE user_id = $1', [id]),
     query('SELECT kind, message, status, created_at FROM feedback WHERE user_id = $1 ORDER BY created_at', [id]),
   ]);
-  res.setHeader('Content-Disposition', 'attachment; filename="anchor-export.json"');
+  res.setHeader('Content-Disposition', 'attachment; filename="holdfast-export.json"');
   res.json({
     exportedAt: new Date().toISOString(),
     user: stripTv(req.user),

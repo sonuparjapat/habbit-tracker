@@ -76,15 +76,15 @@ test('admin settings: validated, public ones reach the app, can be reset', async
   for (const values of [{ support_email: 'not-an-email' }, { min_app_version: 'v2' }, { nope: 1 }, { default_theme: 'pink' }]) {
     assert.equal((await api('PUT', '/admin/settings', { values }, boss)).status, 400, `rejects ${JSON.stringify(values)}`);
   }
-  r = await api('PUT', '/admin/settings', { values: { support_email: 'help@anchor.app', default_theme: 'light', daily_quotes: ['Stay anchored.'] } }, boss);
+  r = await api('PUT', '/admin/settings', { values: { support_email: 'help@holdfast.app', default_theme: 'dark', daily_quotes: ['Stay anchored.'] } }, boss);
   ok(r);
   assert.equal(r.body.changed.length, 3);
   r = await api('GET', '/config');
-  assert.equal(r.body.settings.support_email, 'help@anchor.app');
-  assert.equal(r.body.settings.default_theme, 'light');
+  assert.equal(r.body.settings.support_email, 'help@holdfast.app');
+  assert.equal(r.body.settings.default_theme, 'dark');
   assert.equal(r.body.settings.daily_quotes[0], 'Stay anchored.');
   for (const key of ['support_email', 'default_theme', 'daily_quotes']) ok(await api('DELETE', `/admin/settings/${key}`, null, boss), 204);
-  assert.equal((await api('GET', '/config')).body.settings.default_theme, 'dark', 'reset restores the default');
+  assert.equal((await api('GET', '/config')).body.settings.default_theme, 'light', 'reset restores the default');
 
   // Tracker limit
   const member = await register('Limits');
@@ -122,7 +122,7 @@ test('admin content: announcements, templates and the feedback inbox', async () 
   const staff = (await login('staff@test.local', 'adminpass123')).token;
 
   // Announcements
-  let r = await api('POST', '/admin/announcements', { title: 'New: budgets!', body: 'Track spending', level: 'success', ctaLabel: 'Try it', ctaUrl: 'https://anchor.app' }, staff);
+  let r = await api('POST', '/admin/announcements', { title: 'New: budgets!', body: 'Track spending', level: 'success', ctaLabel: 'Try it', ctaUrl: 'https://holdfast.app' }, staff);
   ok(r, 201);
   assert.equal(r.body.announcement.live, true);
   const annId = r.body.announcement.id;

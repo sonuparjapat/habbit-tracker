@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "holdfast",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#0A0C11",
+    "backgroundColor": "#F4F5F9",
     "ios": {
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.anchor.discipline",
@@ -47,9 +47,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0A0C11",
+          "backgroundColor": "#F4F5F9",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 140
+          "imageWidth": 140,
+          "dark": {
+            "backgroundColor": "#0A0C11",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       "expo-localization"

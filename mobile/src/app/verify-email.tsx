@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Button, haptic, Icon, Input, Screen, Txt } from '@/components/ui';
+import { Button, haptic, Icon, Input, Screen, Txt, WaitingNote } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { colors } from '@/theme';
 
@@ -71,6 +71,7 @@ export default function VerifyEmail() {
       {error ? <Txt variant="caption" color={colors.red} center>{error}</Txt> : null}
       {info ? <Txt variant="caption" color={colors.green} center>{info}</Txt> : null}
       <Button title="Verify" onPress={submit} loading={loading} disabled={code.length !== 6} />
+      <WaitingNote active={loading} />
       <Button title={cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'} variant="secondary" disabled={cooldown > 0} onPress={resend} />
       <Button title="I’ll do this later" variant="ghost" onPress={leave} />
     </Screen>

@@ -1,0 +1,48 @@
+/**
+ * Ajay84sia Studio's games. Each one gets a public privacy-policy page at
+ * /games/<slug>/privacy (Google Play asks every app for one, even when it collects nothing).
+ *
+ * To add a game: add one entry here. Nothing else to change.
+ *
+ * `ads`: keep false while the released version has no ads. When a version WITH ads is about to be released,
+ * set it to true here first (the policy text switches to the AdMob wording automatically), then update that
+ * game's Play Console "Ads" and "Data safety" answers. See games/README.md → "Adding ads later".
+ */
+export const STUDIO = 'Ajay84sia Studio';
+
+export const GAMES = [
+  {
+    slug: 'sharbat-sort',
+    name: 'Sharbat Sort',
+    packageName: 'com.ajay84sia.sharbatsort',
+    tagline: 'Pour colourful sharbats into glasses until every glass holds one flavour.',
+    ads: false,
+    updated: '18 December 2026',
+  },
+  {
+    slug: 'gravity-room',
+    name: 'Gravity Room',
+    packageName: 'com.ajay84sia.gravityroom',
+    tagline: 'Turn the whole room and let gravity roll the marble into the hole.',
+    ads: false,
+    updated: '18 December 2026',
+  },
+  {
+    slug: 'chor-sipahi',
+    name: 'Chor Sipahi',
+    packageName: 'com.ajay84sia.chorsipahi',
+    tagline: 'The classic Raja, Mantri, Sipahi, Chor chit game: play the computer or your family.',
+    ads: false,
+    updated: '18 December 2026',
+  },
+  {
+    slug: 'echo-loop',
+    name: 'Echo Loop',
+    packageName: 'com.ajay84sia.echoloop',
+    tagline: 'Rewind time and team up with your past selves to escape puzzle rooms.',
+    ads: false,
+    updated: '18 December 2026',
+  },
+];
+
+export const findGame = (slug) => GAMES.find((g) => g.slug === slug);

@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Platform, View } from 'react-native';
 import { TrackerForm } from '@/components/TrackerForm';
-import { Button, Loading, Screen } from '@/components/ui';
+import { Button, Loading, Screen, Txt } from '@/components/ui';
 import { useDeleteTracker, useTracker, useUpdateTracker } from '@/lib/queries';
 import { t } from '@/lib/i18n';
+import { colors } from '@/theme';
 
 export default function EditTracker() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -12,6 +13,11 @@ export default function EditTracker() {
   const remove = useDeleteTracker();
 
   if (isLoading || !tracker) return <Loading variant="form" />;
+
+  // Which button is waiting for the server (archive and save use the same request)
+  const archiving = update.isPending && !!update.variables && 'archived' in update.variables;
+  const saving = update.isPending && !archiving;
+  const busy = update.isPending || remove.isPending;
 
   const doDelete = () =>
     remove.mutate(id, {
@@ -37,7 +43,7 @@ export default function EditTracker() {
       <TrackerForm
         initial={{ type: tracker.type, category: tracker.category, name: tracker.name, icon: tracker.icon, color: tracker.color, config: tracker.config }}
         submitLabel="Save changes"
-        submitting={update.isPending}
+        submitting={saving}
         error={update.error?.message}
         onSubmit={(d) => update.mutate({ name: d.name, category: d.category, icon: d.icon, color: d.color, config: d.config }, { onSuccess: () => router.back() })}
       />
@@ -46,9 +52,12 @@ export default function EditTracker() {
           title={tracker.archived ? 'Unarchive' : 'Archive (hide, keep history)'}
           variant="secondary"
           icon="archive-outline"
+          loading={archiving}
+          disabled={busy}
           onPress={() => update.mutate({ archived: !tracker.archived }, { onSuccess: () => router.back() })}
         />
-        <Button title="Delete tracker" variant="ghost" icon="delete-outline" onPress={confirmDelete} />
+        <Button title="Delete tracker" variant="ghost" icon="delete-outline" loading={remove.isPending} disabled={busy} onPress={confirmDelete} />
+        {remove.error ? <Txt variant="caption" center color={colors.red}>{remove.error.message}</Txt> : null}
       </View>
     </Screen>
   );

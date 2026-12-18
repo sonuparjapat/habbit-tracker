@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, Share, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, Share, View } from 'react-native';
 import { AdSlot } from '@/components/AdSlot';
 import { GuestPrompt } from '@/components/guest';
 import { Button, Card, Chip, Icon, Input, Row, Screen, SectionTitle, Segmented, ToggleRow, Txt } from '@/components/ui';
@@ -8,7 +8,7 @@ import { API_URL, get } from '@/lib/api';
 import { deviceCurrency, deviceTimeZone, useAuth } from '@/lib/auth';
 import { CATEGORIES } from '@/lib/catalog';
 import { setRemindersEnabled } from '@/lib/notifications';
-import { useAppConfig } from '@/lib/config';
+import { APP_VERSION, useAppConfig } from '@/lib/config';
 import { usePrefs } from '@/lib/prefs';
 import { effectiveLanguage, LANGUAGES, t } from '@/lib/i18n';
 import { enablePush, refreshPushToken } from '@/lib/push';
@@ -37,13 +37,13 @@ function confirm(title: string, message: string, onYes: () => void) {
   ]);
 }
 
-function LinkRow({ icon, label, onPress, color = colors.text }: { icon: string; label: string; onPress: () => void; color?: string }) {
+function LinkRow({ icon, label, onPress, color = colors.text, busy }: { icon: string; label: string; onPress: () => void; color?: string; busy?: boolean }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, paddingVertical: 14 })}>
+    <Pressable onPress={onPress} disabled={busy} style={({ pressed }) => ({ opacity: busy ? 0.6 : pressed ? 0.6 : 1, paddingVertical: 14 })}>
       <Row gap={14}>
         <Icon name={icon} size={20} color={color === colors.text ? colors.textMuted : color} />
         <Txt style={{ flex: 1, color }}>{label}</Txt>
-        <Icon name="chevron-right" size={20} color={colors.textDim} />
+        {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="chevron-right" size={20} color={colors.textDim} />}
       </Row>
     </Pressable>
   );
@@ -92,6 +92,8 @@ export default function Profile() {
   const [name, setName] = useState(user?.name ?? '');
   const [showAllCurrencies, setShowAllCurrencies] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [signingOut, setSigningOut] = useState<'here' | 'everywhere' | null>(null);
 
   if (!user)
     return (
@@ -114,11 +116,34 @@ export default function Profile() {
       </Screen>
     );
 
+  /** Save a profile change. Returns a promise, so the tapped switch/chip/button shows a spinner until the server answers. */
   const save = async (data: Parameters<typeof updateProfile>[0]) => {
+    setSaving(true);
     try {
       await updateProfile(data);
     } catch (e: any) {
       alert('Could not save', e?.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const signOutHere = async () => {
+    setSigningOut('here');
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(null);
+    }
+  };
+  const signOutEverywhere = async () => {
+    setSigningOut('everywhere');
+    try {
+      await logoutEverywhere();
+    } catch (e: any) {
+      alert('Could not sign out everywhere', e?.message ?? 'Check your connection and try again.');
+    } finally {
+      setSigningOut(null);
     }
   };
 
@@ -132,6 +157,7 @@ export default function Profile() {
   const devTz = deviceTimeZone();
 
   const exportData = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       const data = await get('/auth/me/export');
@@ -223,7 +249,7 @@ export default function Profile() {
           <Txt variant="label">Currency</Txt>
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {(showAllCurrencies ? currencies : currencies.slice(0, 6)).map((c) => (
-              <Chip key={c} label={c} selected={user.currency === c} onPress={() => save({ currency: c })} />
+              <Chip key={c} label={c} selected={user.currency === c} disabled={saving} onPress={() => (user.currency === c ? undefined : save({ currency: c }))} />
             ))}
             {!showAllCurrencies ? <Chip label="More…" onPress={() => setShowAllCurrencies(true)} /> : null}
           </Row>
@@ -242,7 +268,7 @@ export default function Profile() {
       <SectionTitle>My focus areas</SectionTitle>
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         {CATEGORIES.map((c) => (
-          <Chip key={c.key} label={c.label} selected={user.interests.includes(c.key)} color={c.color} onPress={() => toggleInterest(c.key)} />
+          <Chip key={c.key} label={c.label} selected={user.interests.includes(c.key)} color={c.color} disabled={saving} onPress={() => toggleInterest(c.key)} />
         ))}
       </Row>
 
@@ -308,15 +334,15 @@ export default function Profile() {
         <ToggleRow label="Tips & product emails" hint="Occasional, never spam." value={user.marketingOptIn} onChange={(v) => save({ marketingOptIn: v })} />
       </Card>
       <Card padded={false} style={{ paddingHorizontal: 20, marginTop: 12 }}>
-        <LinkRow icon="download-outline" label={busy ? 'Preparing export…' : 'Export my data'} onPress={exportData} />
+        <LinkRow icon="download-outline" label={busy ? 'Preparing export…' : 'Export my data'} busy={busy} onPress={exportData} />
         <Divider />
         <LinkRow icon="shield-account-outline" label="Privacy Policy" onPress={() => router.push('/legal/privacy' as Href)} />
         <Divider />
         <LinkRow icon="file-document-outline" label="Terms of Use" onPress={() => router.push('/legal/terms' as Href)} />
-          <Divider />
-          <LinkRow icon="lifebuoy" label="Help & support" onPress={() => void contactSupport()} />
-          <Divider />
-          <LinkRow icon="message-text-outline" label="Send feedback or report a bug" onPress={() => router.push('/feedback' as Href)} />
+        <Divider />
+        <LinkRow icon="lifebuoy" label="Help & support" onPress={() => void contactSupport()} />
+        <Divider />
+        <LinkRow icon="message-text-outline" label="Send feedback or report a bug" onPress={() => router.push('/feedback' as Href)} />
       </Card>
 
       <SectionTitle>Security</SectionTitle>
@@ -326,18 +352,20 @@ export default function Profile() {
         <LinkRow
           icon="cellphone-remove"
           label="Sign out of all devices"
-          onPress={() => confirm('Sign out everywhere?', 'You’ll need to sign in again on every device, including this one.', () => void logoutEverywhere())}
+          busy={signingOut === 'everywhere'}
+          onPress={() => confirm('Sign out everywhere?', 'You’ll need to sign in again on every device, including this one.', () => void signOutEverywhere())}
         />
       </Card>
 
       <AdSlot placement="profile" />
 
       <View style={{ gap: 4, marginTop: 32 }}>
-        <Button title="Sign out" variant="secondary" icon="logout" onPress={() => confirm('Sign out?', 'You can sign back in any time.', () => void signOut())} />
+        <Button title="Sign out" variant="secondary" icon="logout" loading={signingOut === 'here'} disabled={!!signingOut} onPress={() => confirm('Sign out?', 'You can sign back in any time.', () => void signOutHere())} />
         <Button title="Delete account" variant="ghost" icon="delete-outline" onPress={() => router.push('/account/delete')} />
       </View>
       <Txt variant="caption" center style={{ marginTop: 24, color: colors.textDim, fontSize: 12 }}>
-        Holdfast 1.0 · {API_URL.replace(/^https?:\/\//, '')}
+        Holdfast {APP_VERSION}
+        {__DEV__ ? ` · ${API_URL.replace(/^https?:\/\//, '')}` : ''}
       </Txt>
     </Screen>
   );

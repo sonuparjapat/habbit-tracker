@@ -73,7 +73,7 @@ function ListEditor({ items, onChange, placeholder }: { items: string[]; onChang
         <Row key={`${i}-${it}`} gap={12} style={{ backgroundColor: colors.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border }}>
           <Icon name="check-circle-outline" size={18} color={colors.primary} />
           <Txt style={{ flex: 1, fontSize: 15 }}>{it}</Txt>
-          <Pressable hitSlop={10} onPress={() => onChange(items.filter((_, j) => j !== i))}>
+          <Pressable hitSlop={14} accessibilityRole="button" accessibilityLabel={`Remove ${it}`} onPress={() => onChange(items.filter((_, j) => j !== i))}>
             <Icon name="close" size={18} color={colors.textMuted} />
           </Pressable>
         </Row>
@@ -153,6 +153,8 @@ export function TrackerForm({
       <Card style={{ gap: 18 }}>
         <Row gap={14}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change icon and colour"
             onPress={() => setShowLook((s) => !s)}
             style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: draft.color + '26', alignItems: 'center', justifyContent: 'center' }}>
             <Icon name={draft.icon} size={28} color={draft.color} />
@@ -170,6 +172,8 @@ export function TrackerForm({
               {ICONS.map((ic) => (
                 <Pressable
                   key={ic}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Icon ${ic.replace(/-/g, ' ')}`}
                   onPress={() => set({ icon: ic })}
                   style={{
                     width: 44,
@@ -254,7 +258,7 @@ function TradingFields({ cfg, setCfg, currency }: { cfg: TradingConfig; setCfg: 
         </Row>
         <ToggleRow
           label="Stop when target is hit"
-          hint="Locks your day once you reach the target — the cure for overconfidence."
+          hint="Locks your day once you reach the target — a guard against overconfidence."
           value={cfg.stopAfterTarget}
           onChange={(stopAfterTarget) => setCfg({ stopAfterTarget })}
         />

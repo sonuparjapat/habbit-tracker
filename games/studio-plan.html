@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio master plan</title>
+<meta name="claude:search" content="Master plan for a small mobile game and app studio: a roadmap of what to build in order, audience analysis for India and worldwide players, a filterable catalogue of original offline game ideas, a multi-game collection app, and daily-need app ideas with a backend. Includes a quality checklist and Google Play policy rules. Like a product roadmap and game design idea bank.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a1330);--ink:light-dark(#1b1530,#f4f1ff);--soft:light-dark(#5b5570,#bdb6d6);
+--card:light-dark(#fff7f2,#251c42);--line:light-dark(#f1e2d8,#352a5a);
+--tom:#ff5a36;--sun:#ffd23f;--teal:#0fb5a3;--teal2:light-dark(#0b6e63,#4fe0cd);--dot:light-dark(#c2410c,#ff8a65);--plum:light-dark(#2a1f4f,#110c22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:#c73a1a;color:#fff}
+.hero h1{font-size:clamp(36px,5.4vw,54px)}
+.hero p{font-size:18px;max-width:46em;margin:14px 0 0}
+.facts{display:flex;flex-wrap:wrap;gap:26px;margin-top:22px}
+.facts b{display:block;font:700 36px/1 Fredoka,sans-serif;color:#fff}
+.facts span{font-size:14px}
+nav.scroll{display:flex;gap:8px;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-weight:800;font-size:14px;padding:10px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);min-height:44px;display:flex;align-items:center}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:6}}
+h2.sec{font-size:clamp(26px,3.4vw,36px)}
+.lead{color:var(--soft);margin:8px 0 0;max-width:64em}
+.dark{background:var(--plum);color:#fff}.dark .lead{color:#d9d3f2}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:18px;padding:0;list-style:none;counter-reset:o}
+.steps li{background:rgba(255,255,255,.08);border-radius:16px;padding:14px 16px;counter-increment:o}
+.steps li::before{content:counter(o);font:700 26px/1 Fredoka,sans-serif;color:var(--sun);display:block;margin-bottom:6px}
+.steps b{display:block;font-size:17px}.steps span{font-size:14px;color:#d9d3f2}.steps em{font-style:normal;color:var(--sun);font-weight:800;font-size:13px}
+.phase{margin-top:26px;font:700 20px Fredoka,sans-serif;color:var(--sun)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:18px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.box h3{font-size:22px;margin-bottom:8px}
+.box ul{margin:0;padding-left:20px}.box li{margin-bottom:6px}
+.bar{background:var(--bg);border-bottom:1px solid var(--line);padding-block:12px}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input[type=search]{flex:1 1 220px;font:16px Nunito,sans-serif;padding:11px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+input:focus-visible,button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button,select{font:700 14px Nunito,sans-serif;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--tom);border-color:var(--tom);color:#fff}
+.count{font-weight:800;color:var(--tom)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.card h3{font-size:21px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;font-size:13px;font-weight:800}
+.meta span{padding:3px 10px;border-radius:999px;background:var(--line)}
+.meta .u{background:var(--sun);color:#1b1530}.meta .s{background:#0b6e63;color:#fff}
+.meta .r1{background:#d8f5e8;color:#0b5d3b}.meta .r2{background:#fff0c2;color:#6b4a00}.meta .r3{background:#ffd9d2;color:#8a1c0b}
+.card p{margin:0;font-size:15.5px}
+.card dl{margin:0;display:grid;gap:4px;font-size:14.5px}
+.card dt{font-weight:800;color:var(--teal2);display:inline}
+.card dd{display:inline;margin:0;color:var(--soft)}
+.card dd::after{content:"";display:block}
+.dots{letter-spacing:2px;color:var(--dot)}
+.empty{padding:40px 0;color:var(--soft);font-size:18px}
+.pack{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pack span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;padding:8px 14px;font-weight:700}
+.check{columns:2 320px;column-gap:28px;padding-left:20px;margin:14px 0 0}.check li{margin-bottom:8px;break-inside:avoid}
+.note{font-size:14px;color:var(--soft);margin-top:10px}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <h1>Ajay84sia Studio master plan</h1>
+    <p>What we build, in what order, and why. Games first, chosen for how much they make people come back, worldwide; (offline, ads-ready, one at a time, each 100% checked), then a multi-game collection app, then daily-need apps with a backend. Every item follows Google Play policy from day one.</p>
+    <div class="facts">
+      <div><b id="nG">0</b><span>game ideas</span></div>
+      <div><b id="nU">0</b><span>with a unique twist</span></div>
+      <div><b id="nA">0</b><span>daily-need app ideas</span></div>
+      <div><b>4</b><span>games built (Sharbat Sort, Gravity Room, Chor Sipahi, Echo Loop)</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#roadmap">Roadmap</a><a href="#picksBand">New picks</a><a href="#audience">Audience</a><a href="#games">Games</a><a href="#collection">Collection app</a><a href="#apps">Apps with backend</a><a href="#standard">Quality and Play rules</a>
+</nav>
+
+<section class="band dark" id="roadmap">
+  <div class="wrap">
+    <h2 class="sec">Roadmap</h2>
+    <p class="lead">One at a time. Each game ships only after every box in the quality checklist is ticked; while one game sits in Play's 14-day closed test, the next one is built. Durations are rough, for one developer working with Claude.</p>
+    <div class="phase">Phase 1 · Games (about 6 months)</div>
+    <ol class="steps" id="road1"></ol>
+    <div class="phase">Phase 2 · Collection app (about 1–2 months)</div>
+    <ol class="steps" id="road2"></ol>
+    <div class="phase">Phase 3 · Apps with a backend (from month 6)</div>
+    <ol class="steps" id="road3"></ol>
+  </div>
+</section>
+
+<section class="band" id="picksBand">
+  <div class="wrap">
+    <h2 class="sec">Engagement-first picks (worldwide)</h2>
+    <p class="lead">Chosen with one question: will a stranger anywhere in the world say "just one more" and come back tomorrow? Puzzle is the only big mobile genre growing in both downloads and revenue in 2026 (<a href="https://www.pocketgamer.biz/the-mobile-games-market-in-2026-why-puzzle-is-growing-while-the-market-declines/">PocketGamer.biz</a>), and block, merge and word-style puzzles lead. The first three are the next builds, in this order. The rest of the roadmap follows the same order.</p>
+    <div class="grid" id="picksGrid"></div>
+  </div>
+</section>
+
+<section class="band" id="audience">
+  <div class="wrap">
+    <h2 class="sec">What players want</h2>
+    <p class="lead">The patterns behind long-lasting casual games, and what is different about Indian players. These shape every idea below.</p>
+    <div class="two" id="aud"></div>
+  </div>
+</section>
+
+<div class="bar" id="games">
+  <div class="wrap">
+    <input type="search" id="q" placeholder="Search games: bird, car, police, space, cricket…" aria-label="Search games">
+    <select id="genre" aria-label="Genre"></select>
+    <select id="effort" aria-label="Build effort">
+      <option value="0">Any effort</option><option value="1">Quick (1–2 weeks)</option><option value="2">Medium (3–5 weeks)</option><option value="3">Big (6+ weeks)</option>
+    </select>
+    <div class="chips" id="audf" role="group" aria-label="Audience"></div>
+    <div class="chips"><button id="uniq" aria-pressed="false">Unique twist only</button></div>
+    <span class="count" id="count"></span>
+  </div>
+</div>
+<main class="band">
+  <div class="wrap">
+    <h2 class="sec">All game ideas</h2>
+    <p class="lead">Every one is an original design: game types are free for anyone to make, but we never copy a specific game's name, characters, art, levels or look. Shooting and cops-and-robbers ideas stay cartoon-style with no blood, so they keep a family content rating.</p>
+    <div class="grid" id="grid"></div>
+  </div>
+</main>
+
+<section class="band dark" id="collection">
+  <div class="wrap">
+    <h2 class="sec">Collection app: many games, one download</h2>
+    <p class="lead">One app that holds the classic board, card and party games families play together, so players don't need ten downloads. It ships with the most-loved games and grows by update; one listing, one closed test, no repetitive-content risk. Working name: <b>Khel Ghar</b> (name to be checked on Play before use).</p>
+    <div class="pack" id="pack"></div>
+    <p class="lead" style="margin-top:16px">Built on the same toolkit as the single games: offline, vs computer at three levels plus pass-and-play on one phone, a daily challenge per game, saved stats, and first-time instructions inside every game.</p>
+  </div>
+</section>
+
+<div class="bar" id="apps">
+  <div class="wrap">
+    <input type="search" id="aq" placeholder="Search apps: milk, rent, tuition, medicine…" aria-label="Search apps">
+    <select id="acat" aria-label="App category"></select>
+    <select id="arisk" aria-label="Play policy risk"><option value="">Any policy risk</option><option value="L">Low risk</option><option value="M">Medium risk</option><option value="H">High risk</option></select>
+    <span class="count" id="acount"></span>
+  </div>
+</div>
+<section class="band">
+  <div class="wrap">
+    <h2 class="sec">Apps with a backend: daily problems worth solving</h2>
+    <p class="lead">After the games: real tools for everyday problems, built like Holdfast (Expo app, Node + Postgres backend, admin panel). Each card notes the Play policy risk, because sensitive areas (health, money, location, children) need extra forms and care.</p>
+    <div class="grid" id="agrid"></div>
+  </div>
+</section>
+
+<section class="band" id="standard" style="background:var(--card)">
+  <div class="wrap">
+    <h2 class="sec">Quality and Play rules for every release</h2>
+    <p class="lead">The full checklist lives in <b>games/README.md</b>. The short version:</p>
+    <ul class="check" id="check"></ul>
+    <p class="note">Ads-ready from day one: each game has an ADS_ENABLED switch, the privacy page reads an "ads" flag per game, and store text never promises "no ads". Adding ads later is a planned change per game (AdMob, consent form, privacy and Data safety update), not a rewrite.</p>
+  </div>
+</section>
+
+<script>
+{
+const G={P:'Puzzle',U:'Unique puzzle',A:'Arcade',R:'Racing & driving',B:'Birds & animals',C:'Board & classic',W:'Word',E:'Brain & learning',I:'Idle & merge',Z:'Relax & creative',S:'Sports',T:'Strategy',Y:'Physics',D:'Desi themes',X:'Action',L:'Ball',H:'Home & escape',N:'Nature & trees',K:'Space',Q:'Thief & police',F:'Food & cooking',J:'Music & rhythm',V:'Party & pass-and-play',M:'Fantasy'};
+const AUD={K:'Kids',T:'Teens',A:'Adults',F:'Family',S:'Seniors'};
+// n name · g genre · a audiences · u unique twist · e effort 1-3 · p pitch · h hook · l levels
+const ideas=[
+['Patang','D','KTAF',1,2,'Fly your kite over rooftops and cut rival kites by crossing strings at the right moment.','Festival seasons, new kites and strings to unlock, a rooftop map across cities.','Wind and rival patterns generated per level; bosses every 10.'],
+['Dabba Route','D','TAS',1,2,'Route colour-coded tiffin boxes through a city train map so each reaches the right office by lunch.','Calm logic with a ticking clock; new train lines open as you progress.','Hand-made early levels, then generated maps with guaranteed solutions.'],
+['Rickshaw Rush','D','KTAF',1,2,'Top-down auto-rickshaw weaving through busy streets, picking up and dropping passengers on time.','Fares buy upgrades and paint jobs; daily rush hour challenge.','Street layouts and traffic density scale with level.'],
+['Monsoon Umbrellas','D','KTAFS',1,2,'Rain shifts direction; place umbrellas and tarps so the whole market crowd stays dry.','Each storm is a short puzzle; perfect-dry earns three stars.','Rain patterns plus stall layouts generated, difficulty by wind changes.'],
+['Chai Galli','I','TAF',1,2,'Merge cups into kulhad chai, then snacks, then a full menu, growing a tiny stall into a famous lane.','Earnings while away, funny regular customers, a street that visibly grows.','Endless merge economy; chapters unlock new shops.'],
+['Rangoli Mirror','U','KAFS',1,2,'Draw on one slice and it mirrors into a full rangoli; match the target in as few strokes as possible.','Beautiful bloom on every finish, festival packs, a daily rangoli.','Targets generated from symmetric stroke sets; rules add colours, ink limits, rotation.'],
+['Echo','U','TA',1,3,'Play a level, rewind, and your last run becomes a ghost helper; solve doors and switches with your own echoes.','Big "aha" moments, great for sharing short clips.','Hand-designed levels (about 60 at launch) plus monthly packs.'],
+['Gravity Room','U','KTAF',1,1,'Rotate the whole room so the ball rolls past spikes into the hole.','Two-second idea, endless variety, perfect for the metro.','Generated mazes with solver check; new hazards every 15 levels.'],
+['Shadow Builder','U','TAS',1,2,'Stack simple blocks under a lamp so their shadow on the wall matches a target shape.','Quiet, clever, no timer; picture collection to complete.','Targets made from random valid stacks, so every level is solvable.'],
+['Time Freeze Street','U','KTA',1,2,'Freeze time for a moment to let your character cross roads, rivers and train tracks.','Limited freezes per level create tension; star ratings for fewest freezes.','Lanes and speeds generated; themed worlds (village, city, station).'],
+['Mirror Twins','U','TA',1,2,'Move two characters with one swipe in mirrored worlds; both must reach their goals together.','Simple controls, brain-bending levels.','Generated paired grids with solver check.'],
+['Planet Gardener','U','KAFS',1,2,'Rotate a tiny planet so each plant gets the sunlight it needs before nightfall.','Calm, pretty, a garden that keeps growing between levels.','Plant needs and planet shapes generated.'],
+['Clockwork','U','TAS',1,1,'Place and rotate gears so the last gear turns the right way and speed.','Satisfying clicks and spins; hints by watching motion.','Generated gear boards with guaranteed solutions.'],
+['Ink Drop','U','KAFS',1,2,'Tilt the paper so drops of ink spread and fill the outline of a picture.','Every level finishes as an art card for your gallery.','Picture outlines plus ink amounts generated.'],
+['Night Market Lights','U','TAS',1,1,'Connect wires so every stall lights up without overloading a circuit.','Glowing reveal of the whole market at the end of each chapter.','Generated circuit grids, rising complexity.'],
+['Paint Roller Cube','U','KTA',1,1,'Roll a paint cube so every tile is painted exactly once.','Short, clean levels; perfect runs earn gold.','Generated paths with a solver; new tile types over time.'],
+['Domino Chain','Y','KTAF',0,2,'Place a few dominoes so the whole chain topples and rings the bell.','The fall is the reward; replays are fun to watch.','Generated layouts with physics check.'],
+['Migration','B','KTAF',1,2,'Lead a flock across the sky; tap to change formation so all birds fit through gaps.','Grow your flock, visit new continents, collect bird species.','Endless sky with chapters and missions.'],
+['Monsoon Bird','B','KTAF',0,1,'Guide a small bird through rain, catching insects and dodging lightning.','Day–night cycle, new birds, beat your best distance.','Endless with milestone missions.'],
+['Owl Night Post','B','KTAF',1,2,'A night owl delivers letters house to house, navigating wind and lamplight.','Village grows as deliveries complete; cosy music.','Delivery routes generated per level.'],
+['Ant Bridge','B','KTAF',1,2,'Tap to place ants that link into bridges so the colony crosses gaps.','Limited ants per level make every placement matter.','Generated gaps and obstacles with physics check.'],
+['Aquarium Keeper','B','KAFS',0,2,'Breed and care for fish, decorate tanks, unlock rare species.','Fish keep living while you are away; collection to finish.','Idle progression and tank themes.'],
+['Cat Rooftop Hop','B','KTA',0,1,'One-tap jumps for a cat across rooftops and washing lines.','Skins, combos, beat your best.','Endless with generated rooftops.'],
+['Paper Plane Glide','A','KTAF',0,1,'Hold to rise, release to dive, gliding a paper plane through city skylines.','Collect city stamps; daily distance challenge.','Endless chapters by city.'],
+['Tower Stack','A','KTAF',0,1,'Tap at the right moment to stack blocks; perfect stacks grow combos.','Thirty-second rounds, skins, beat your height.','Endless; speed rises with height.'],
+['Arrow Spin','A','KTA',0,1,'Shoot arrows into a spinning target without hitting earlier ones.','Boss targets every 5 levels, unlockable bows.','Generated rotation patterns.'],
+['Color Gate Runner','A','KTA',0,1,'Pass only through gates that match your current colour.','Fast, simple, endless; daily seed.','Generated gate sequences.'],
+['Rope Swing','A','KTA',0,1,'Tap to grab ropes and swing across gaps and rooftops.','Momentum feels great; costumes to unlock.','Endless with generated rope spacing.'],
+['Space Patrol','X','KTA',0,2,'Vertical shooter: dodge, upgrade your ship, beat a boss each world.','Upgrade tree and bosses pull players forward.','Hand-made wave scripts per world.'],
+['Mango Slice','A','KTAF',0,1,'Swipe to slice falling fruits, avoid the chillies.','Combos, fruit collection, quick rounds.','Endless with rising speed.'],
+['Rocket Lander','A','TA',0,1,'Feather the thrust to land softly on planets with different gravity.','Tension and precision; fuel-saving stars.','Generated terrain per planet.'],
+['Bubble Pop Path','A','KTAFS',0,1,'Aim and pop bubbles of the same colour to clear the board.','Gentle, colourful, endless levels.','Generated layouts with solvability check.'],
+['Lane Swipe','R','KTA',0,1,'Swipe lanes to dodge traffic on an endless highway.','Car collection, near-miss bonuses.','Endless with generated traffic.'],
+['Parking Pro','R','TAFS',0,1,'Steer cars into tight parking spots without scratching others.','Levels feel like small wins; cars to collect.','Hand-shaped early levels, then generated lots.'],
+['Traffic Signal','R','KTAFS',0,1,'Tap to stop or release cars at crossings so nothing crashes.','Busy junctions build calm tension.','Generated traffic waves per junction.'],
+['Drift Rings','R','TA',0,1,'One-touch drifting around poles on endless roads.','Smooth feel, skins, beat your best.','Endless generated courses.'],
+['Rail Switch','R','KTAFS',1,1,'Flip rail switches so each train reaches the station of its colour.','Gets wonderfully busy; calm music.','Generated track networks.'],
+['Cargo Truck Hills','Y','KTA',0,2,'Drive a loaded truck over bumpy hills without spilling the crates.','Physics fun; truck and cargo upgrades.','Generated hill profiles.'],
+['River Ferry','R','KTAF',0,1,'Ferry passengers across a river, dodging logs and currents.','Bigger boats, more passengers, new rivers.','Generated currents per level.'],
+['Sharbat Sort','P','KTAFS',1,1,'Game 1, in development: pour colourful sharbats between glasses until each holds one flavour, at a street-stall.','Relaxing, endless, satisfying pours; daily sharbat streak.','Generated puzzles, solver-checked (1,000 levels verified).'],
+['Ball Sort','P','KTAFS',0,1,'Move balls between tubes so each tube holds one colour.','Endless calm logic.','Generated, solver-checked.'],
+['Block Fit','P','KTAFS',0,1,'Drop shapes on a grid; full rows and columns clear.','Combos and best scores; levels with target shapes.','Endless plus generated goals.'],
+['Sudoku','P','AS',0,1,'Classic 9×9 in four difficulties with notes, hints and undo.','Daily puzzle, streaks, best times.','Generated with unique-solution check.'],
+['Pipe Connect','P','KTAFS',0,1,'Link same-colour dots with pipes that never cross and fill the board.','Hundreds of tidy levels.','Generated, solver-checked.'],
+['Sliding Tiles','P','KTAFS',0,1,'Slide tiles into order, from 3×3 up to 6×6, numbers or pictures.','Picture packs to unlock.','Shuffled from solved states, always solvable.'],
+['Unblock','P','KTAFS',0,1,'Slide blocks aside to free the key block.','Short, clean "aha" levels.','Generated, solver-checked.'],
+['Number Merge','P','KTA',0,1,'Slide tiles; equal numbers merge and double toward a target.','Best scores and undo tokens.','Endless.'],
+['Picture Cross','P','TAS',0,1,'Fill grid cells using number clues to reveal pixel pictures.','Picture album to complete.','Generated from pixel art with unique-solution check.'],
+['Tile Triple','P','KTAFS',0,1,'Tap tiles into a tray; three of a kind clear.','Colourful themed boards.','Generated stacked layouts.'],
+['Tile Pairs','P','AS',0,1,'Match free pairs of tiles until the board is clear.','Calm, classic, great for seniors.','Generated layouts with solvability check.'],
+['Bolts & Plates','P','KTA',0,1,'Unscrew bolts in the right order so plates fall free.','Satisfying drops; quick levels.','Generated stacks with solver.'],
+['Untangle','P','KTAS',0,1,'Drag points until no lines cross.','Pure, calm logic.','Generated planar graphs.'],
+['Tangram','P','KAFS',0,1,'Fit seven shapes into a silhouette.','Shape album; daily silhouette.','Silhouettes built from valid tangram sets.'],
+['Hexa Stacks','P','KTA',0,2,'Place hexagon stacks so matching colours merge and clear.','Combos and chain reactions.','Generated boards.'],
+['Light Flip','P','TAS',0,1,'Tap a tile to flip it and its neighbours; turn every light on.','Elegant, short, clever.','Generated, solver-checked.'],
+['Laser Mirrors','P','KTA',0,1,'Rotate mirrors to guide the laser to every target.','Glowing beams look great in clips.','Generated with path solver.'],
+['Pipe Rotate','P','KTAFS',0,1,'Rotate pipe pieces so water flows from source to every house.','Visible water flow is the reward.','Generated connected grids.'],
+['Treasure Dig','P','TAS',0,1,'Number clues reveal where it is safe to dig for treasure.','Classic logic with a treasure theme.','Generated boards, first click always safe.'],
+['Jigsaw India','D','AFS',0,1,'Jigsaw puzzles of original illustrations of Indian places and festivals.','Album to complete; adjustable piece count.','Each illustration cut into puzzles of 16–200 pieces.'],
+['Ludo','C','KTAFS',0,2,'Classic Ludo vs the computer or pass-and-play for up to 4 on one phone.','Family fun everywhere; board and token themes.','Endless matches; three bot levels.'],
+['Snakes & Ladders','C','KAFS',0,1,'Roll and race with friends or the computer.','Themed boards, quick matches.','Many board layouts.'],
+['Chess','C','TAS',0,3,'Play the computer at five levels, plus daily "mate in 2" puzzles.','Rating that climbs as you win.','Built-in engine; puzzles generated from engine search.'],
+['Carrom','C','KTAFS',0,2,'Flick the striker to pocket coins vs the computer or pass-and-play.','Physics feel; boards and strikers.','Endless matches; bot levels.'],
+['Four in a Row','C','KTAF',0,1,'Drop discs to make four in a row vs computer or a friend.','Quick matches; smart bot.','Endless matches.'],
+['Dots & Boxes','C','KTAF',0,1,'Draw lines to close boxes vs a friend or the computer.','Classic paper game, nicely animated.','Grid sizes and bot levels.'],
+['Tic-Tac-Toe Plus','C','KTAF',1,1,'Tic-tac-toe on a big 9-board grid where your move picks the opponent\'s next board.','Simple rules, real strategy.','Endless matches; bot levels.'],
+['Solitaire','C','AS',0,1,'Classic card patience with draw-1 and draw-3 and a daily deal.','Daily deal, winning streaks.','Generated deals, winnable mode.'],
+['Bagh-Chal','C','TAFS',1,2,'Traditional tigers-and-goats board game: tigers hunt, goats trap them.','A rare classic that few apps do well.','Bot levels and puzzle positions.'],
+['Pallanguzhi','C','KAFS',1,1,'Traditional South Indian counting board game, sowing seeds around the pits.','Nostalgic, calm, culturally rich.','Bot levels and variants.'],
+['Checkers','C','KTAFS',0,1,'Classic draughts vs computer or a friend.','Quick matches, smart bot.','Endless matches.'],
+['Reversi','C','TAS',0,1,'Flip discs to own the board.','Easy to learn, deep to master.','Bot levels.'],
+['Word Link','W','TAS',0,2,'Swipe letters in a circle to fill a crossword.','Hundreds of levels, calm progress.','Generated from a word list.'],
+['Word Search','W','KAFS',0,1,'Find hidden words in themed grids.','Theme packs: food, festivals, nature.','Generated grids.'],
+['Shabd Paheli','W','AFS',1,2,'Hindi word puzzles and riddles in Devanagari.','Few good Hindi word games exist.','Generated from a Hindi word list plus hand-written riddles.'],
+['Muhavare','W','AFS',1,1,'Complete Hindi idioms and proverbs from pictures and clues.','Nostalgic, funny, shareable.','Hand-written packs of idioms.'],
+['Spelling Star','W','KF',0,1,'Hear a word, spell it, earn stars.','Kids love stickers; parents love learning.','Graded word lists; uses the phone\'s offline voice.'],
+['Anagram Race','W','TA',0,1,'Make as many words as you can from seven letters before time ends.','Best scores; daily letters.','Generated letter sets.'],
+['Math Sprint','E','KTA',0,1,'Fast mental-maths rounds that get quicker as you improve.','Personal bests and streaks.','Generated questions by level.'],
+['Memory Cards','E','KFS',0,1,'Flip cards and match pairs; bigger grids, fewer flips.','Calm, good for all ages.','Grid sizes and themes.'],
+['Tables Adventure','E','KF',0,1,'Learn times tables by journeying across a map.','Map progress, rewards per table.','Generated questions per table.'],
+['Flags & Capitals','E','KTAS',0,1,'Quiz on flags, capitals and maps of the world.','Collect the whole world.','Bundled country data.'],
+['Reaction Trainer','E','TA',0,1,'Tap when the colour changes; train your reflexes.','Beat your best time.','Endless.'],
+['Logic Grid','E','AS',0,2,'Classic "who owns the cat" logic-grid riddles.','Thoughtful, satisfying.','Generated puzzles with unique solutions.'],
+['Typing Hero','E','TA',0,1,'Type falling words before they land.','Speed and accuracy goals.','Word lists by level.'],
+['Merge Garden','I','KAFS',0,2,'Merge seeds into plants, plants into magical trees; the garden grows.','Earnings while away, always something to merge.','Endless merge chains and garden zones.'],
+['Tiny Farm','I','KAFS',0,2,'Plant, harvest and expand a small farm with friendly animals.','Crops ready later bring players back.','Idle progression and new fields.'],
+['Railway Empire','I','TA',1,2,'Grow a small station into a giant rail network across India.','Earnings while away; new routes and trains.','Idle progression and map regions.'],
+['Colour by Number','Z','KAFS',0,1,'Fill original illustrations and mandalas by numbers.','Relaxing; album to complete.','Bundled original art.'],
+['Tidy Up','Z','KAFS',0,1,'Sort items into shelves, drawers and bags until everything fits.','Satisfying order; cosy rooms.','Hand-made rooms plus generated item sets.'],
+['Zen Sand','Z','AS',0,1,'Rake patterns in sand and place stones in a calm garden.','No goals required; daily calm.','Free play plus pattern challenges.'],
+['Pottery Wheel','Z','KAFS',0,2,'Shape clay on a spinning wheel, then paint and fire it.','Shelf of creations to fill.','Target shapes per level.'],
+['Gully Cricket','S','KTAF',0,2,'Time your shots to chase targets in quick street-cricket matches.','Huge appeal; made-up teams and grounds.','Generated target chases by level.'],
+['Penalty Kick','S','KTA',0,1,'Flick to shoot past a goalkeeper; save at the other end.','Quick matches, tournaments.','Generated keeper patterns.'],
+['Kabaddi Raid','S','KTAF',1,2,'Swipe to dodge defenders and tag them in a raid, then dash back.','A sport almost no games cover.','Generated defender patterns.'],
+['Archery','S','KTA',0,1,'Aim against the wind to hit moving targets.','Precision and medals.','Generated wind and targets.'],
+['Bowling','S','KTAFS',0,1,'Swipe to bowl and knock down pins.','Friendly scores; pass-and-play.','Lanes and spins.'],
+['Fort Defence','T','TA',1,2,'Defend hill forts by placing towers along winding paths.','Upgrade trees and new forts.','Hand-made maps plus endless mode.'],
+['Lane Battle','T','TA',0,2,'Send units down three lanes to push against the computer.','Quick strategic matches.','Bot levels and unit unlocks.'],
+['Card Quest','T','TA',0,3,'Single-player deck-building adventure through a fantasy map.','Every run is different.','Generated maps and enemy decks.'],
+['Bridge Builder','Y','TAS',0,2,'Build a bridge with limited sticks so a car can cross.','Creative solutions, stars for cheap bridges.','Hand-made gaps with physics check.'],
+['Ball Maze Tilt','Y','KTAF',0,1,'Tilt the phone to roll a ball through a maze to the hole.','Simple, tactile, endless.','Generated mazes.'],
+['Basket Toss','Y','KTA',0,1,'Flick paper balls into a bin while a fan blows.','Short, funny, addictive.','Generated wind per level.'],
+['Stack Animals','Y','KAF',0,1,'Stack wobbly animals into a tower without it falling.','Funny physics, animal collection.','Generated shapes.'],
+["Bank Shot","L","KTAF",1,1,"Bounce one ball off walls to hit every target in as few bounces as possible.","Each level is a tiny geometry puzzle; replays to beat your bounce count.","Generated rooms with a solver that finds the minimum bounces."],
+["Peg Drop","L","KTAFS",0,1,"Drop a ball through pegs and guide it into the glowing cup by placing a few pegs yourself.","Physics surprises every drop; stars for fewest pegs.","Generated peg boards with a physics check (no betting, no chance-based rewards)."],
+["Mini Golf Galli","L","KTAF",0,2,"Top-down mini golf through rooftops, temples and markets.","Hole-in-one hunting, course collections.","Hand-designed holes plus generated practice courses."],
+["Pinball Bazaar","L","KTA",1,2,"Pinball on tables themed as a busy market, a station and a fairground.","Table missions and high scores.","Several tables with missions per table."],
+["Keepy Up","L","KTA",0,1,"Tap to keep the ball in the air while wind and birds interfere.","30-second rounds, unlockable balls.","Endless with rising difficulty."],
+["Pool Lite","L","TAS",0,2,"Simple 2D pool vs the computer or a friend on one phone.","Trick-shot challenges between matches.","Bot levels plus trick-shot puzzles."],
+["Haveli Escape","H","TAS",1,2,"Escape-room puzzles inside an old haveli: find clues, combine items, open the next room.","A story that unfolds room by room.","Hand-made rooms released in chapters."],
+["Room Fit","H","KTAFS",0,1,"Fit every piece of furniture into a small room (a packing puzzle).","Calm, clever, very satisfying when it all fits.","Generated rooms from valid packings."],
+["Makeover Merge","H","KAFS",0,2,"Solve merge puzzles to renovate rooms of a family home.","Seeing the house change keeps players coming back.","Merge levels unlock room by room."],
+["Brick Tower","Y","KTA",0,1,"Stack wobbly bricks into a tower that survives an earthquake test.","Physics tension and funny collapses.","Generated brick sets and target heights."],
+["Seed to Forest","N","KAFS",1,2,"Plant seeds on a grid; each tree spreads by simple rules. Cover the land in as few plantings as possible.","Calm \"aha\" puzzles with a growing forest.","Generated maps with solver-checked minimum plantings."],
+["Banyan","N","AS",1,2,"Grow one great tree: choose where branches go to catch sunlight and shelter birds.","A tree that keeps growing over days (idle progress).","Endless growth with season events."],
+["Firefly Night","N","KAFS",1,1,"Connect glowing fireflies into the target constellation without crossing lines.","Beautiful night scenes, relaxing.","Generated constellations."],
+["Beekeeper","N","KTAF",1,1,"Draw routes so every bee visits its flowers and returns to the hive.","A buzzing garden comes alive as you solve.","Generated gardens with path solver."],
+["Rain Garden","N","KAFS",0,1,"Dig channels so rainwater reaches every plant before the sun returns.","Visible water flow is the reward.","Generated terrain with flow check."],
+["Cow Crossing","B","KTAF",0,1,"Help animals cross busy roads and rivers safely.","Collect every animal; daily crossing.","Generated lanes and speeds."],
+["Monkey Mango","B","KTAF",0,1,"Swing a monkey tree to tree collecting mangoes.","Momentum feels great; costumes.","Endless jungle with missions."],
+["Snake Garden","B","KTAFS",0,1,"The classic grow-the-snake game, with garden mazes and goals per level.","Simple, nostalgic, endless.","Hand-made mazes plus endless mode."],
+["Jungle Lens","B","KAFS",1,2,"As a wildlife photographer, spot hidden animals in rich jungle scenes.","Photo album of species to complete.","Illustrated scenes with hidden-animal lists."],
+["Pet Shelter","B","KAFS",0,2,"Rescue, care for and rehome animals at your shelter.","Animals waiting for you; warm stories.","Idle progression with care tasks."],
+["Fish School","B","KTA",0,1,"Guide a school of fish past sharks and nets; the school grows as you collect.","Growing flock, new seas.","Endless ocean with missions."],
+["Orbit","K","TAS",1,2,"Slingshot a probe around planets using gravity to reach the target.","Beautiful arcs; \"one more try\".","Generated solar systems with a solver check."],
+["Satellite Link","K","TAS",1,1,"Rotate satellites so the signal reaches every city on Earth.","Glowing beams, clever routing.","Generated networks."],
+["Asteroid Miner","K","TA",0,2,"Mine asteroids, upgrade your ship and travel further.","Upgrades and earnings while away.","Idle progression and sectors."],
+["Moon Base","K","KTAF",0,2,"Build and connect a moon base so every module gets air and power.","A base that keeps growing.","Building puzzles plus idle growth."],
+["Comet Catch","K","KTA",0,1,"One-tap: hop between orbits to catch comets.","Quick rounds, beat your best.","Endless."],
+["Mela Shooting Range","G","KTAF",1,1,"A fairground stall: shoot balloons and bottles with a toy gun before time runs out.","Nostalgic mela feel, prizes to collect.","Generated target patterns per round."],
+["Holi Water Wars","G","KTAF",1,2,"Colourful Holi water-gun battles: splash friendly rivals with colour, dodge their pichkaris.","Seasonal favourite, bright and fun (no violence).","Arena levels with bot difficulty."],
+["Ricochet","G","TA",1,1,"One shot bounces off walls to hit every robot target.","Clever angles, satisfying chains.","Generated rooms with a path solver."],
+["Alien Defence","G","KTA",0,2,"Cartoon aliens march in; place and upgrade turrets to defend the village.","Strategy plus satisfying shooting.","Waves per level, endless mode."],
+["Slingshot Siege","G","KTA",0,2,"Fling stones to topple towers of blocks (original characters and look).","Physics destruction is fun.","Hand-made towers plus generated ones."],
+["Chor Sipahi","Q","KTAF",1,1,"The classic Raja-Mantri-Chor-Sipahi chit game: pass-and-play or vs computer, the Sipahi guesses the Chor.","Every Indian family knows it; perfect for get-togethers.","Rounds with scoring; bot players read bluffs."],
+["Heist Planner","Q","TA",1,2,"Plan the perfect museum heist: time your moves to avoid guards and cameras (cartoon style).","Clever stealth puzzles with a fun story.","Hand-made heists plus generated vaults."],
+["Police Chase","Q","KTA",0,1,"Chase the thief through city blocks, cutting him off at junctions.","Fast, readable chases.","Generated city grids."],
+["Detective Dhoondh","Q","TAS",1,2,"Solve small mysteries: read clues, question suspects, deduce who did it.","Story cases and a detective rank.","Hand-written cases plus generated logic cases."],
+["Cat Burglar","Q","KTA",1,1,"A sneaky cat steals fish from the kitchen without waking the dog.","Funny stealth puzzles.","Generated kitchens with patrol routes."],
+["Logic Pack","E","AS",0,2,"Classic number-logic puzzle types (bridges, sums, inequalities, loops) in one app.","Daily puzzle per type, difficulty grades.","Generated with unique-solution checks."],
+["Who Is Lying","E","TAS",1,1,"Each suspect makes statements; work out who is telling the truth.","Short, clever, shareable.","Generated truth tables with unique answers."],
+["Riddle Raja","W","KTAFS",0,1,"Riddles in Hindi and English with gentle hints.","Daily riddle, share with family.","Hand-written riddle packs."],
+["Illusion Lab","E","KTA",1,1,"Spot what really is: optical-illusion puzzles where your eyes lie.","Wow moments made for sharing.","Hand-designed illusions plus generated variants."],
+["Chaat Corner","F","KTAF",1,2,"Run a busy chaat stall: take orders, assemble plates, serve before customers leave.","Time pressure, upgrades, funny customers.","Day-by-day levels with new dishes."],
+["Roti Flip","F","KTAF",1,1,"Flip rotis at the perfect moment as the tawa heats up.","Rhythm and timing, quick rounds.","Endless with speed-ups."],
+["Mithai Match","F","KTAFS",0,2,"Match-3 with Indian sweets, festival boards and boosters (original look).","Hundreds of levels, festival events.","Hand-tuned plus generated boards."],
+["Dosa Master","F","KTA",1,1,"Spread the batter in a perfect circle; score by roundness.","Pure skill, satisfying.","Endless with harder tawas."],
+["Tabla Tap","J","KTAF",1,2,"Tap along to original tabla and dhol rhythms.","Learning real rhythms feels great.","Original beat patterns per level."],
+["Melody Lanes","J","KTA",0,2,"Tap falling notes to play original melodies.","New songs unlock as you improve.","Original tracks generated in code (no licensed music)."],
+["Peacock Dance","J","KF",1,1,"Make the peacock dance by tapping on the beat.","Cute and musical.","Beat patterns per level."],
+["Dumb Charades","V","KTAF",1,1,"Party charades with timers, teams and card packs (movies-free generic topics).","Every family gathering needs it.","Card packs: animals, actions, food, places."],
+["Forehead Guess","V","KTAF",0,1,"Hold the phone to your forehead and guess the word from friends' clues.","Loud, funny group play.","Themed card packs."],
+["Antakshari Timer","V","TAF",1,1,"Letters, teams, scores and a timer for antakshari nights (no lyrics included).","A family tradition made easier.","Random letters and rules variants."],
+["Dragon Egg Merge","M","KTA",0,2,"Merge eggs into baby dragons and grow a dragon valley.","Collect every dragon; earnings while away.","Idle merge chains."],
+["Spell Words","M","TA",1,2,"Cast spells by forming words; longer words, stronger magic.","RPG battles powered by vocabulary.","Enemy waves per chapter."],
+["Diya Lights","D","KAFS",1,1,"Light every diya by connecting them with a single unbroken flame path.","Diwali glow, calm puzzles.","Generated grids with Hamiltonian-path check."],
+["Rakhi Knots","D","KAFS",1,1,"Untangle colourful threads so no two cross.","Festive and relaxing.","Generated tangles."],
+["Kite Market","D","KTAF",1,2,"Run a kite shop before Makar Sankranti: build kites, sell, upgrade.","Seasonal rush, idle growth.","Day-by-day levels."]
+];
+const built={'Sharbat Sort':'Built','Gravity Room':'Built','Chor Sipahi':'Built','Echo Loop':'Built'};
+const road1=[["Sharbat Sort","Liquid-sort puzzle, sharbat-stall theme. Built and checked, 500+ levels.","Done · waiting for Play"],["Gravity Room","Rotate the room, roll the marble home. Built and checked, 500+ levels.","Done · waiting for Play"],["Chor Sipahi","Family chit game with clever bots and a 4-player family mode. Built and checked. A nice family game, but not a flagship, so it moves into the Khel Ghar collection.","Done · waiting for Play"],["Echo Loop","Time-loop puzzle: your past runs become echo helpers. Built and checked: 600 rooms, every par proven by an exact solver, Hard rooms that need one more echo, daily room, hints, share.","Done · waiting for Play"],["Lexicon Run","Word roguelike: spell words, buy rule-bending relics, climb harder rounds. The \"one more run\" game.","Week 7–9"],["Alibi","Daily detective mysteries with a clue grid and exactly one answer.","Week 10–11"],["Block Fit","The world's top-downloaded puzzle style, with a daily board and rescue puzzles.","Week 12–13"],["Snip","Fold paper, punch holes, predict the unfolded pattern.","Week 14"],["Life Lab","Cell-growth puzzles: plant a few cells so the pattern grows into the target.","Week 15–16"],["Robot Routes","Program a robot with command cards; a coding-logic ladder for all ages.","Week 17–18"],["Prism","Light and mirrors: glowing, beautiful and clever.","Week 19–20"],["Dice Kingdoms","Dice roguelike runs with upgrades and a daily seed.","Week 21–23"],["Brain Gym","A 5-minute daily workout of six mini-games with a Brain Score.","Week 24"]];
+const road2=[["Khel Ghar v1","Chor Sipahi, Ludo, Saanp-Seedhi, Carrom, Chess, Four in a Row, Dots & Boxes in one app.","Week 26–30"],["Seasonal specials","Patang before Makar Sankranti, cricket around big tournaments, festival rangoli: short, timed releases.","When the season comes"],["Khel Ghar updates","One new game per update: Bagh-Chal, Pallanguzhi, Solitaire, Dumb Charades…","Every 2–3 weeks"]];
+const road3=[["TripSplit","Group trip expenses with a shareable link: the first worldwide app with a backend.","Month 8"],["Recall","Spaced-repetition flashcards with shared decks.","Month 9"],["Quick Poll","Make a poll, share a link, no sign-up for voters.","Month 10"],["More from the list below","Chosen by what users ask for most in feedback (Doodh Hisaab, Tuition Manager and Rent Ledger stay on the list for India).","Ongoing"]];
+const audience=[["Thinking worldwide, not only India",["Flagship games use no culture-specific art or words, so they work in every country. Indian-themed games go in the collection app and seasonal releases.","All text lives in one file, ready to translate. Start with English and Hindi, then Spanish, Portuguese, Indonesian, French, German, Arabic and Japanese. Layouts must work right-to-left.","The Play listing (title and short description) is translated for the top languages: a cheap, big boost to downloads.","Most of the world uses budget Android phones with little memory and patchy internet: small downloads, fast start, fully offline.","Ads pay most in the US, UK, Canada, Germany, Japan and Australia, so word, logic and chess games that those players love come first.","A \"Share my result\" button uses the phone's own share sheet (no permissions, no data collected) and brings in new players for free."]],["Why players keep a game for months",["A first win within 10 seconds and no reading needed: the first level teaches by doing.","A gentle difficulty curve with a new idea every 10–20 levels, so it never feels repetitive.","Something to come back for daily: a daily puzzle, a streak, a growing garden or tree.","Visible progress: stars, a level map, collections, unlocks.","Short sessions (30 seconds to 3 minutes) that fit a commute or a queue.","Satisfying feedback: smooth animation, sound and vibration on every action."]],["What Indian players especially value",["Works offline and is a small download: patchy networks, metros and budget phones.","Familiar culture done with care: festivals, cricket, street food, chit and board games.","Playing together on one phone (pass-and-play) for family and friends.","Hindi alongside English; simple words, big touch targets.","Free to play; rewarded \"watch for a hint\" ads are accepted far more than forced ads.","Shareable moments for WhatsApp: a finished puzzle, a high score, a daily result."]],["What players worldwide reward",["Calm, satisfying puzzle genres (sort, merge, block, connect) that suit any age.","Clean, colourful, readable art and accessibility options (colour-blind symbols, sound off).","Fair difficulty: every level solvable, hints instead of paywalls.","Respect: no fake urgency, no ads in the middle of a level, honest store listings.","Offline play is a real selling point on flights and in low-signal areas."]],["What we avoid (rejection or uninstall risk)",["Copies of famous games or their names, characters, art and levels.","Gambling-style mechanics: betting, casino chips, paid loot boxes.","Realistic violence: shooting stays cartoon, on targets, robots or water guns.","Games aimed at children under 13 until we are ready for Google's Families rules.","Real cricket teams, players, film titles or songs (all licensed).","Many near-identical reskins: every game must be clearly different."]]];
+const pack=["Ludo","Saanp-Seedhi","Carrom","Chess","Checkers","Four in a Row","Dots & Boxes","Tic-Tac-Toe Plus","Bagh-Chal","Pallanguzhi","Chor Sipahi","Solitaire","Memory Cards","Number Merge","Word Search","Dumb Charades","Sudoku"];
+const apps=[["Doodh Hisaab","Home & family","Families and milkmen argue over daily milk counts and the monthly bill.","Tap each day's delivery (or skip); monthly bill and payment status shared between family and milkman.","India","L","Simple data, no payments inside the app.",2],["Bai & Cook Tracker","Home & family","Tracking leave, advances and salary for house help is messy.","Attendance, leave, advances and a clear monthly salary sheet.","India","L","Personal data about workers: keep it private, allow deletion.",1],["Rent Ledger","Money","Small landlords lose track of rent, deposits and receipts.","Tenants, rent due dates, reminders, payment log and PDF receipts.","India + worldwide","M","Financial records but no money movement; clear privacy policy.",2],["Roommate Split","Money","Shared flat and hostel costs cause fights.","Shared expenses, who owes whom, settle with a UPI link (no payments inside).","India + worldwide","L","Opening UPI apps by link is fine; never handle payments ourselves.",2],["Bill Reminder","Money","Missed EMIs, recharges, rent and subscriptions cost late fees.","Add bills once; reminders before every due date; monthly overview.","India + worldwide","L","No bank or SMS access (SMS reading is a restricted permission).",1],["Kirana Udhaar","Small business","Shopkeepers track customer credit in notebooks.","Customer credit ledger, WhatsApp reminder messages, daily totals.","India","M","Crowded space; stand out with offline-first speed and Hindi.",2],["Bill Maker","Small business","Small sellers need quick, clean invoices.","Invoice and quotation maker with items, tax fields and PDF share.","India + worldwide","L","Tax rules are the user's responsibility; state it clearly.",2],["Token Queue","Small business","Patients and customers wait hours not knowing their turn.","Clinics and shops issue tokens; customers see their live position on their phone.","India","L","Realtime backend; no health data stored, just token numbers.",3],["Salon & Clinic Booking","Small business","Small businesses take bookings by phone calls.","Simple booking page, calendar, reminders for the business and customers.","India + worldwide","L","Clear cancellation and data deletion.",3],["Tuition Manager","Education","Tuition teachers juggle fees, attendance and homework on paper.","Students, batches, fee due and paid, attendance, homework notes, parent view.","India","M","Users include parents of minors: no ads aimed at kids, minimal child data.",2],["Exam Revision Cards","Education","Students forget what they learn before exams.","Spaced-repetition flashcards with shared decks for common exams.","India + worldwide","L","Original or user-made content only.",2],["Speak English Daily","Education","Hindi speakers want everyday English confidence.","Daily short lessons, phrase practice, progress streaks.","India","L","Original lesson content; microphone only if speaking practice is added (with a declared reason).",3],["Medicine Reminder + Family","Health & care","Elders miss doses; family members worry.","Dose reminders, \"taken\" button, family gets an alert if a dose is missed.","India + worldwide","M","Health-adjacent: no medical advice, Health apps declaration, careful data handling.",2],["I Am OK","Health & care","Elders living alone may go unchecked for days.","A daily \"I'm OK\" tap; family is alerted if it is missed.","India + worldwide","M","Clear consent from both sides; no location unless the user turns it on.",2],["Family BP & Sugar Log","Health & care","Readings are scattered on paper before doctor visits.","Log readings for family members; charts and a PDF to show the doctor.","India + worldwide","H","Health data: Health apps declaration, strong privacy and security, no diagnosis.",2],["Vehicle Papers","Vehicles","People forget insurance, PUC and service dates.","Vehicles with expiry dates and service logs; reminders.","India","L","Store dates, not document photos, unless the user chooses.",1],["Warranty Keeper","Home & family","Bills and warranty cards get lost.","Photo of the bill, product, warranty end; reminders before expiry.","India + worldwide","L","Photos via the system picker (no storage permission needed).",1],["Family Calendar","Home & family","Birthdays, anniversaries and festivals slip by.","Shared family calendar with Indian festival dates and reminders.","India","L","Festival dates calculated or curated carefully.",2],["Shared Grocery List","Home & family","The family buys duplicates or forgets items.","Realtime shared list with categories and \"who is buying\".","India + worldwide","L","Simple and safe.",1],["Meal Planner","Home & family","Deciding daily meals and shopping is tiring.","Weekly Indian meal plans, recipes, and an auto grocery list.","India","L","Original recipes only.",2],["Kisan Diary","Farming","Farmers do not track crop costs and income.","Crop calendar, expenses, sales and profit per season, in Hindi.","India","L","No price predictions or financial advice.",2],["Pashu Care","Farming","Cattle health, vaccination and milk yield are not recorded.","Animals, vaccination reminders, milk yield log.","India","L","No veterinary advice; reminders only.",2],["Society Board","Community","Building notices and maintenance get lost in WhatsApp groups.","Notices, maintenance dues, complaints and status for small societies.","India","M","User posts need moderation tools (report and block).",3],["Local Helpers","Community","Finding a trusted plumber or electrician nearby is hard.","Neighbour-recommended local helpers with ratings.","India","H","User reviews need moderation; no fake reviews; safety disclaimers.",3],["Daily Wage Book","Work","Contractors track worker attendance and pay on paper.","Workers, attendance, advances and weekly pay sheets.","India","L","Worker data stays private to the contractor.",2],["Freelancer Desk","Work","Freelancers lose track of clients, hours and invoices.","Clients, time tracking, invoices and payment status.","Worldwide","L","No payments inside the app.",2],["Job Hunt Board","Work","Job seekers lose track of applications and follow-ups.","Applications pipeline, interview dates, reminders.","India + worldwide","L","Simple and safe.",1],["Plant Care","Lifestyle","Home plants die from forgotten watering.","Plants with watering and fertiliser reminders and growth photos.","Worldwide","L","Simple and safe.",1],["Pet Care Log","Lifestyle","Vaccines, food and vet visits are hard to track.","Pets, vaccines, vet visits, weight and reminders.","India + worldwide","L","No veterinary advice.",1],["Event RSVP","Community","Family functions are organised over chaotic calls.","Event page, guest list, RSVPs, reminders, shared photos.","India","M","Shared photos and guest data: privacy controls and deletion.",2],["Carpool Office","Travel","Office commutes are costly and crowded.","Find colleagues on your route, share rides, split costs.","India","H","Location and safety: strict verification, safety features, location declarations.",3],["Study Timetable","Education","Students plan poorly and fall behind.","Exam countdown, subject timetable, focus timer, streaks.","India + worldwide","L","Simple and safe.",1]];
+const check=["Hook test (every game must pass): an \"aha\" within 30 seconds · rounds of 1–3 minutes with outcomes that vary and near-misses · skill that visibly improves, not just luck · a reason to return tomorrow (daily puzzle, streak or unlock) · a result worth sharing (system share sheet, no permissions needed) · no words in the puzzle, or all text in one file ready to translate.","Worldwide ready: no culture-specific words in the puzzle, all text in one translatable file, right-to-left safe, small and fast on budget phones.","Level 1 teaches by doing, plus \"How to play\" in Settings.","Hundreds of levels, or endless, with a new twist every 10–20 levels.","A real challenge from level 3: every level measurably harder than the last (proven in tests), hard levels on a schedule, and a par or target for 3 stars.","Fair timed levels where the game suits it: about 1.4 × par moves at 2.0–2.6 s each plus 20 s to read, rounded up; the clock starts on the first tap and pauses in the background; each time-up gives +25% time on the next try, so no level ever blocks progress.","Every generated level checked solvable by tests.","Daily challenge and stars; undo, restart and hints.","Animations, original sound and music (made in code), vibration, all switchable.","Back button, small and large screens, killed mid-level, offline, silent mode, low-end phones.","Crash-safe screen; splash held until ready; taps during animations are safe.","No data collected; backup off; only the permissions the game truly needs.","Privacy page per game; store text never promises \"no ads\".","Own icon, splash, 8 real screenshots, feature graphic and a listing where every claim is true.","Original name checked on Play; no copied games, art or music.","Typecheck, lint, expo-doctor, tests, Android export and a full play-through, all clean."];
+const ACAT=["Home & family","Money","Small business","Education","Health & care","Vehicles","Farming","Community","Work","Lifestyle","Travel"];
+apps.push(...[["TripSplit","Travel","Friends on a trip lose track of who paid for what.","Create a trip, add expenses in any currency, see who owes whom, share a read-only link. Offline entries sync later.","Worldwide","L","No money moves through the app.",2],["SubWatch","Money","People pay for subscriptions and free trials they forgot.","Add subscriptions by hand, get a reminder before each renewal, see the monthly total and a cancel checklist.","Worldwide","L","Manual entry only, no bank access, so no sensitive data.",1],["Recall","Education","Learners forget what they study.","Flashcards with spaced repetition, decks shared by link, sync across phones.","Worldwide","L","Shared decks need a report button and content rules.",2],["Time & Invoice","Work","Freelancers lose billable hours and chase late payments.","A timer per client, one-tap PDF invoice, paid tracking and reminders.","Worldwide","M","Financial records but no payments processed.",2],["Garage Log","Vehicles","Owners forget service dates and lose repair receipts.","A log per vehicle, reminders by date or distance, fuel cost chart, receipts stored privately.","Worldwide","L","Receipt photos are private to the user.",2],["Family Board","Home & family","Chores and pocket money cause daily arguments.","A chore list, points or stars, allowance totals, shared by the whole family.","Worldwide","M","Parents hold the account (adult audience), because of children's-data rules.",2],["Quick Poll","Community","Group chats can't agree on a date or place.","Make a poll in 10 seconds and share a link. Friends vote without installing or signing up, with live results.","Worldwide","M","Public links need rate limits and abuse protection.",2],["Pantry Plan","Lifestyle","Food is wasted and nobody knows what's for dinner.","A pantry list with expiry reminders, recipes from what you have, and a shared household shopping list.","Worldwide","L","Recipes must be our own or licensed.",3],["Pet Pal","Lifestyle","Vet visits, vaccines and feeding get forgotten.","Pet profiles, vaccine and medicine reminders, a weight chart and vet notes.","Worldwide","L","Simple personal data.",1],["Warranty Vault","Money","Receipts and warranties vanish when you need them.","A photo of the receipt plus product and expiry, a reminder before the warranty ends, easy export.","Worldwide","L","Photos stay private to the user.",2]]);
+const picks=[["Echo Loop","Built",5,3,"Play a room, rewind, and your last run becomes a ghost that repeats your moves. Stand on a switch as your ghost while the present you walks through the door. Later rooms need three or four ghosts working together.","Every room is a 1–3 minute \"aha\" puzzle. Par for the fewest loops, a daily room the same for everyone, and a result you can share.","No language needed. Rooms are generated and checked by a solver, so they never run out. Works the same on every phone."],["Lexicon Run","Build next",4,3,"A word roguelike: draw 10 letter tiles, spell words to beat a target score, then spend coins on relics that bend the rules (double vowels, long-word bonus, letter swaps). Each run climbs through harder rounds.","\"One more run\": every run is different, near-misses everywhere, unlocks between runs, a daily seeded run for everyone.","English first (the biggest market), then Spanish, French, German, Portuguese and Hindi packs. Word lists from public-domain sources."],["Alibi","Build next",5,2,"A fresh murder mystery every day. Read short statements, use a clue grid to rule out suspects, then name who, where and with what. Every case has exactly one answer, verified by code.","A daily case and streak, a case-file collection, ranks from Rookie to Chief Inspector, harder tiers for experts.","Cases are built from name, place and object lists, so adding a language or local flavour is easy. Loved by adults who play crosswords and Sudoku."],["Block Fit","Soon",3,2,"Drop shapes onto a board and clear lines, the puzzle style with the most downloads worldwide. Our twist: a daily board the same for everyone, combo meters, and rescue puzzles where a half-full board must be cleared in 3 moves.","Endless high-score mode, 500+ rescue boards, a daily board; sessions of one or two minutes.","Proven global demand (block puzzles top the 2026 download charts per Singular coverage). No language, runs on very low-end phones."],["Snip","Soon",5,2,"Fold a sheet of paper, punch holes, then predict how it looks unfolded. Pick the right pattern, or place the punches yourself to match a target.","30-second puzzles with a satisfying unfolding reveal that makes \"one more\" automatic.","Pure spatial reasoning, no words. Fun for kids and adults. The generator is exact, so every puzzle is valid."],["Life Lab","Soon",5,2,"Cells live and die by simple rules. Place a few starter cells so the pattern grows into the target shape.","Mind-bending \"how did that work?\" moments and beautiful animations people want to share.","Curious teens and adults everywhere; no language; a solver checks every lab."],["Robot Routes","Soon",4,2,"Program a little robot with command cards (move, turn, loop, if) to reach the goal. Later stages need loops and functions, and stars reward the fewest cards.","A gentle ladder from easy for beginners to genuinely hard optimisation.","Parents and schools look for coding-logic games. No language, and offline suits classrooms with poor internet."],["Prism","Soon",4,2,"Aim light beams through mirrors, splitters and colour filters until every sensor glows.","A beautiful glow on every solve, 600 generated stages, and stars for the fewest mirrors.","Language-free and stunning in screenshots, which helps store conversion everywhere."],["Dice Kingdoms","Later",3,3,"Roll five dice, lock the ones you like and combine them into attacks to beat monsters. Choose an upgrade after each fight, so each run builds a different strategy.","Roguelike runs of 10–15 minutes, a daily challenge seed, unlockable dice and heroes.","Dice roguelites are a global trend. Dice are for combat only: never betting, to stay clear of the gambling policy."],["Brain Gym","Later",3,2,"A 5-minute daily workout of six quick mini-games (memory grid, speed maths, pattern spotting, odd-one-out, focus, word scramble) with a Brain Score and weekly chart.","A daily streak, a weekly league against your past self, and a new mini-game every month.","Adults and seniors in every country. We make no medical claims (Google Play health policy): just \"sharpen up and have fun\"."],["Nonogram Gallery","Later",4,2,"Fill the grid using the number clues to reveal a hidden picture. Every finished picture joins your gallery.","Collect pictures by theme (animals, world landmarks, festivals), a daily picture, 1000+ generated with unique solutions.","Number-picture fans are large in Japan, Europe and the US. Calm and offline, great for older players."],["Chess Tactics Rush","Later",5,2,"Thousands of real chess puzzles: find the winning move, climb a rating ladder, or race the clock in a 3-minute rush.","A rating that moves with every puzzle, streaks, themes (forks, pins, mates) and a daily puzzle.","Chess is the most universal mind game. The Lichess puzzle data is CC0 (free to bundle). Needs an open-source chess rules library."],["Merge Isles","Later",2,3,"Merge items to grow a tiny island: palm trees into huts into harbours. Visiting boats bring orders that set goals.","Earnings while away, events, and visible growth. Merge is the fastest-growing puzzle sub-genre (merge revenue up about 74% in H1 2026, AppMagic data via PocketGamer.biz).","Best fit for future ad income. Must avoid pressure tricks (energy timers, fake urgency), which hurt reviews."],["Gear Train","Later",4,2,"Place gears so every wheel spins the right way. Neighbours turn in opposite directions, and one jammed gear stops the whole machine.","A quick \"click\" of satisfaction and machine worlds to unlock.","Language-free, with steampunk art that stands out in the store."]];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('nG').textContent=ideas.length;$('nU').textContent=ideas.filter(x=>x[3]).length;$('nA').textContent=apps.length;
+const steps=r=>r.map(([n,w,t])=>`<li><b>${esc(n)}</b><span>${esc(w)}</span><br><em>${esc(t)}</em></li>`).join('');
+$('road1').innerHTML=steps(road1);$('road2').innerHTML=steps(road2);$('road3').innerHTML=steps(road3);
+$('aud').innerHTML=audience.map(([t,items])=>`<div class="box"><h3>${esc(t)}</h3><ul>${items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('');
+$('pack').innerHTML=pack.map(p=>`<span>${esc(p)}</span>`).join('');
+$('check').innerHTML=check.map(c=>`<li>${esc(c)}</li>`).join('');
+const EFF=['','Quick build','Medium build','Big build'];
+$('picksGrid').innerHTML=picks.map(([n,t,m,e,c,l,w],i)=>`<article class="card"><h3>${i+1}. ${esc(n)}</h3><div class="meta"><span class="${t==='Build next'?'u':t==='Built'?'s':''}">${esc(t)}</span><span>${EFF[e]}</span><span>Mind challenge ${m}/5</span></div><p>${esc(c)}</p><dl><dt>Why they come back: </dt><dd>${esc(l)}</dd><dt><br>Worldwide: </dt><dd>${esc(w)}</dd></dl></article>`).join('');
+$('genre').innerHTML='<option value="">All genres</option>'+Object.entries(G).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
+$('acat').innerHTML='<option value="">All categories</option>'+ACAT.map(c=>`<option>${esc(c)}</option>`).join('');
+$('audf').innerHTML=Object.entries(AUD).map(([k,v])=>`<button data-a="${k}" aria-pressed="false">${esc(v)}</button>`).join('');
+const st={q:'',g:'',e:0,a:'',u:false,aq:'',ac:'',ar:''};
+try{Object.assign(st,JSON.parse(localStorage.getItem('plan-filter')||'{}'))}catch(e){}
+const eff=['','Quick','Medium','Big'];const RISK={L:['r1','Low Play risk'],M:['r2','Medium Play risk'],H:['r3','High Play risk']};
+function draw(){
+  const q=st.q.trim().toLowerCase();
+  const list=ideas.filter(([n,g,a,u,e,p,h])=>(!st.g||g===st.g)&&(!st.e||e===+st.e)&&(!st.a||a.includes(st.a))&&(!st.u||u)&&(!q||(n+' '+G[g]+' '+p+' '+h).toLowerCase().includes(q)));
+  $('count').textContent=list.length+' of '+ideas.length;
+  $('grid').innerHTML=list.length?list.map(([n,g,a,u,e,p,h,l])=>`<article class="card"><h3>${esc(n)}</h3><div class="meta"><span>${esc(G[g])}</span>${built[n]?`<span class="s">${built[n]}</span>`:''}${u?'<span class="u">Unique twist</span>':''}<span><span class="dots">${'●'.repeat(e)}</span> ${eff[e]}</span></div><p>${esc(p)}</p><dl><dt>Keeps them playing: </dt><dd>${esc(h)}</dd><dt>Levels: </dt><dd>${esc(l)}</dd><dt>For: </dt><dd>${[...a].map(x=>AUD[x]).join(', ')}</dd></dl></article>`).join(''):'<p class="empty">No games match. Try clearing a filter.</p>';
+  const aq=st.aq.trim().toLowerCase();
+  const al=apps.filter(([n,c,pr,so,wh,r])=>(!st.ac||c===st.ac)&&(!st.ar||r===st.ar)&&(!aq||(n+' '+c+' '+pr+' '+so).toLowerCase().includes(aq)));
+  $('acount').textContent=al.length+' of '+apps.length;
+  $('agrid').innerHTML=al.length?al.map(([n,c,pr,so,wh,r,rn,e])=>`<article class="card"><h3>${esc(n)}</h3><div class="meta"><span>${esc(c)}</span><span class="${RISK[r][0]}">${RISK[r][1]}</span><span>${esc(wh)}</span><span><span class="dots">${'●'.repeat(e)}</span> ${eff[e]}</span></div><dl><dt>Problem: </dt><dd>${esc(pr)}</dd><dt>App: </dt><dd>${esc(so)}</dd><dt>Play notes: </dt><dd>${esc(rn)}</dd></dl></article>`).join(''):'<p class="empty">No apps match. Try clearing a filter.</p>';
+  $('q').value=st.q;$('genre').value=st.g;$('effort').value=String(st.e);$('uniq').setAttribute('aria-pressed',st.u);
+  $('aq').value=st.aq;$('acat').value=st.ac;$('arisk').value=st.ar;
+  document.querySelectorAll('#audf button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===st.a));
+  try{localStorage.setItem('plan-filter',JSON.stringify(st))}catch(e){}
+}
+$('q').addEventListener('input',e=>{st.q=e.target.value;draw()});
+$('genre').addEventListener('change',e=>{st.g=e.target.value;draw()});
+$('effort').addEventListener('change',e=>{st.e=+e.target.value;draw()});
+$('uniq').addEventListener('click',()=>{st.u=!st.u;draw()});
+$('audf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.a=st.a===b.dataset.a?'':b.dataset.a;draw()});
+$('aq').addEventListener('input',e=>{st.aq=e.target.value;draw()});
+$('acat').addEventListener('change',e=>{st.ac=e.target.value;draw()});
+$('arisk').addEventListener('change',e=>{st.ar=e.target.value;draw()});
+draw();
+}
+</script>
+</body>
+</html>

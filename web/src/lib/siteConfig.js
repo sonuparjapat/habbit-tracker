@@ -8,7 +8,7 @@ import { API_URL, APP_NAME, PLAY_STORE_URL, SUPPORT_EMAIL } from './config';
 export async function getSiteConfig() {
   'use cache';
   cacheLife('minutes');
-  const fallback = { appName: APP_NAME, supportEmail: SUPPORT_EMAIL, playStoreUrl: PLAY_STORE_URL };
+  const fallback = { appName: APP_NAME, supportEmail: SUPPORT_EMAIL, playStoreUrl: PLAY_STORE_URL, developerName: '' };
   try {
     const res = await fetch(`${API_URL}/config`, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) return fallback;
@@ -17,6 +17,7 @@ export async function getSiteConfig() {
       appName: appName || fallback.appName,
       supportEmail: settings.support_email || fallback.supportEmail,
       playStoreUrl: settings.play_store_url || fallback.playStoreUrl,
+      developerName: settings.developer_name || '',
     };
   } catch {
     return fallback;

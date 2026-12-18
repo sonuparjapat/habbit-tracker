@@ -215,9 +215,9 @@ export const HI: Record<string, string> = {
   'Create a free account to save your trackers and keep your streaks safe across devices.': 'मुफ़्त अकाउंट बनाइए ताकि आपके ट्रैकर सेव रहें और streak हर डिवाइस पर सुरक्षित रहे।',
   'An account keeps your rules, streaks and history safe, and syncs them across devices.': 'अकाउंट आपके नियम, streak और इतिहास सुरक्षित रखता है और हर डिवाइस पर सिंक करता है।',
   'You’re browsing as a guest.': 'आप मेहमान के रूप में देख रहे हैं।',
-  'Free forever. Your trackers and streaks are saved securely and synced.': 'हमेशा मुफ़्त। आपके ट्रैकर और streak सुरक्षित सेव और सिंक रहते हैं।',
+  'Free to use. Your trackers and streaks are saved securely and synced.': 'इस्तेमाल मुफ़्त। आपके ट्रैकर और streak सुरक्षित सेव और सिंक रहते हैं।',
   'Your trackers live here': 'आपके ट्रैकर यहाँ रहते हैं',
-  'Your rules are waiting. Stay anchored.': 'आपके नियम इंतज़ार कर रहे हैं। टिके रहिए।',
+  'Your rules are waiting. Hold fast.': 'आपके नियम इंतज़ार कर रहे हैं। टिके रहिए।',
 
   // Sign in / sign up
   'Sign in': 'साइन इन करें',
@@ -356,7 +356,7 @@ export const HI: Record<string, string> = {
   'Daily profit target': 'रोज़ का मुनाफ़ा लक्ष्य',
   'Max daily loss': 'रोज़ का अधिकतम नुकसान',
   'Stop when target is hit': 'लक्ष्य पूरा होते ही रुकें',
-  'Locks your day once you reach the target — the cure for overconfidence.': 'लक्ष्य पूरा होते ही दिन लॉक कर देता है — ज़्यादा आत्मविश्वास का इलाज।',
+  'Locks your day once you reach the target — a guard against overconfidence.': 'लक्ष्य पूरा होते ही दिन लॉक कर देता है — ज़्यादा आत्मविश्वास का इलाज।',
   'Protect yourself': 'ख़ुद को बचाएँ',
   'Weekly loss limit': 'हफ़्ते के नुकसान की सीमा',
   'Monthly loss limit': 'महीने के नुकसान की सीमा',

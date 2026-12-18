@@ -157,7 +157,7 @@ In development the app reaches the backend on the computer running Metro (same W
 
 | App | File | Variable | Required | Example / notes |
 |---|---|---|---|---|
-| backend | `backend/.env` | `DATABASE_URL` | ✅ | `postgres://user:pass@host:5432/anchor` |
+| backend | `backend/.env` | `DATABASE_URL` | ✅ | `postgres://user:pass@host:5432/holdfast` |
 | | | `JWT_SECRET` | ✅ | 48+ random bytes, hex |
 | | | `NODE_ENV` | ✅ | `production` (also turns database SSL on; `DB_SSL=false` to override) |
 | | | `BACKEND_URL` | ✅ | `https://api.yourdomain.com` |

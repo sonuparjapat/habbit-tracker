@@ -1,6 +1,6 @@
-# Anchor website + admin panel — production image
-#   docker build -t anchor-web --build-arg NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api --build-arg NEXT_PUBLIC_SITE_URL=https://yourdomain.com ./web
-#   docker run -p 3000:3000 anchor-web
+# Holdfast website + admin panel — production image
+#   docker build -t holdfast-web --build-arg NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api --build-arg NEXT_PUBLIC_SITE_URL=https://yourdomain.com ./web
+#   docker run -p 3000:3000 holdfast-web
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -8,7 +8,7 @@ RUN npm ci
 COPY . .
 # NEXT_PUBLIC_* values are baked in at build time
 ARG NEXT_PUBLIC_API_URL
-ARG NEXT_PUBLIC_APP_NAME=Anchor
+ARG NEXT_PUBLIC_APP_NAME=Holdfast
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_PLAY_STORE_URL
 ARG NEXT_PUBLIC_SUPPORT_EMAIL

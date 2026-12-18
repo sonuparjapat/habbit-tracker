@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -253,6 +253,30 @@ export function SectionTitle({ children, action, onAction }: { children: ReactNo
 
 /* --------------------------------- Controls ------------------------------- */
 
+/**
+ * For controls whose action may wait for the server: if the action returns a promise,
+ * the control is "busy" until it finishes — it shows a spinner and ignores extra taps,
+ * so a slow server never looks frozen and nothing is sent twice.
+ */
+function usePending() {
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const run = (action: () => unknown) => {
+    if (running.current) return; // already waiting: ignore the extra tap
+    const result = action();
+    if (result && typeof (result as Promise<unknown>).then === 'function') {
+      running.current = true;
+      setBusy(true);
+      const done = () => {
+        running.current = false;
+        setBusy(false);
+      };
+      (result as Promise<unknown>).then(done, done);
+    }
+  };
+  return { busy, run };
+}
+
 export function Button({
   title,
   onPress,
@@ -264,7 +288,8 @@ export function Button({
   small,
 }: {
   title: string;
-  onPress: () => void;
+  /** Return a promise (an async function) to show a spinner until it finishes. */
+  onPress: () => unknown;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
   icon?: string;
   loading?: boolean;
@@ -272,22 +297,25 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   small?: boolean;
 }) {
+  const pending = usePending();
+  const isLoading = loading || pending.busy;
   const isGradient = variant === 'primary' || variant === 'danger' || variant === 'success';
   const grad = variant === 'danger' ? gradients.red : variant === 'success' ? gradients.green : gradients.primary;
   const fg = isGradient ? '#FFFFFF' : variant === 'ghost' ? colors.textMuted : colors.text;
   const inner = (
     <Row gap={8} style={{ justifyContent: 'center' }}>
-      {loading ? <ActivityIndicator color={fg} size="small" /> : icon ? <Icon name={icon} size={18} color={fg} /> : null}
+      {isLoading ? <ActivityIndicator color={fg} size="small" /> : icon ? <Icon name={icon} size={18} color={fg} /> : null}
       <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16 }}>{t(title)}</Text>
     </Row>
   );
   const pad = { paddingVertical: small ? 10 : 16, paddingHorizontal: small ? 14 : 20 };
   return (
     <Pressable
-      disabled={disabled || loading}
+      disabled={disabled || isLoading}
+      accessibilityState={{ disabled: !!(disabled || isLoading), busy: isLoading }}
       onPress={() => {
         haptic.tap();
-        onPress();
+        pending.run(onPress);
       }}
       style={({ pressed }) => [
         { opacity: disabled ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
@@ -315,6 +343,24 @@ export function Button({
   );
 }
 
+/**
+ * Shown under a button that has been waiting a while: the free server may be waking up.
+ * Appears only after `after` milliseconds, so normal quick requests never show it.
+ */
+export function WaitingNote({ active, after = 6000 }: { active: boolean; after?: number }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setShow(active), active ? after : 0);
+    return () => clearTimeout(id);
+  }, [active, after]);
+  if (!active || !show) return null;
+  return (
+    <Txt variant="caption" center style={{ marginTop: 4 }}>
+      Waking up the server — the first request can take up to a minute. Hang tight…
+    </Txt>
+  );
+}
+
 export function Input({ label, hint, style, ...props }: TextInputProps & { label?: string; hint?: string }) {
   return (
     <View style={{ gap: 6 }}>
@@ -337,25 +383,31 @@ export function Chip({
   onPress,
   color = colors.primary,
   icon,
+  disabled,
 }: {
   label: string;
   selected?: boolean;
-  onPress?: () => void;
+  /** Return a promise to show a spinner until it finishes. */
+  onPress?: () => unknown;
   color?: string;
   icon?: string;
+  disabled?: boolean;
 }) {
+  const pending = usePending();
   return (
     <Pressable
+      disabled={disabled || pending.busy}
       onPress={() => {
         haptic.tap();
-        onPress?.();
+        if (onPress) pending.run(onPress);
       }}
       style={[
         styles.chip,
         selected && { backgroundColor: color + '26', borderColor: color },
+        (disabled || pending.busy) && !selected && { opacity: 0.5 },
       ]}>
       <Row gap={6}>
-        {icon ? <Txt>{icon}</Txt> : null}
+        {pending.busy ? <ActivityIndicator size="small" color={color} /> : icon ? <Txt>{icon}</Txt> : null}
         <Text style={{ color: selected ? colors.text : colors.textMuted, fontWeight: '600', fontSize: 14 }}>{t(label)}</Text>
       </Row>
     </Pressable>
@@ -396,23 +448,33 @@ export function ToggleRow({
   hint,
   value,
   onChange,
+  disabled,
 }: {
   label: string;
   hint?: string;
   value: boolean;
-  onChange: (v: boolean) => void;
+  /** Return a promise to show a spinner (and keep the switch locked) until it finishes. */
+  onChange: (v: boolean) => unknown;
+  disabled?: boolean;
 }) {
+  const pending = usePending();
+  // While saving, show the position the member asked for, so the tap feels instant
+  const [asked, setAsked] = useState(value);
+  const shown = pending.busy ? asked : value;
   return (
     <Row style={{ justifyContent: 'space-between', paddingVertical: 6 }}>
       <View style={{ flex: 1, paddingRight: 12 }}>
         <Txt variant="h3">{label}</Txt>
         {hint ? <Txt variant="caption">{hint}</Txt> : null}
       </View>
+      {pending.busy ? <ActivityIndicator size="small" color={colors.primary} style={{ marginRight: 10 }} /> : null}
       <Switch
-        value={value}
+        value={shown}
+        disabled={disabled || pending.busy}
         onValueChange={(v) => {
           haptic.tap();
-          onChange(v);
+          setAsked(v);
+          pending.run(() => onChange(v));
         }}
         trackColor={{ true: colors.primary, false: colors.surfaceHigh }}
         thumbColor={colors.text}
@@ -424,11 +486,11 @@ export function ToggleRow({
 export function Stepper({ value, onChange, step = 1, min = 0 }: { value: number; onChange: (v: number) => void; step?: number; min?: number }) {
   return (
     <Row gap={10}>
-      <Pressable style={styles.stepBtn} onPress={() => { haptic.tap(); onChange(Math.max(min, value - step)); }}>
+      <Pressable style={styles.stepBtn} hitSlop={6} accessibilityRole="button" accessibilityLabel={t('Decrease')} disabled={value <= min} onPress={() => { haptic.tap(); onChange(Math.max(min, value - step)); }}>
         <Icon name="minus" size={18} />
       </Pressable>
       <Txt variant="mono" style={{ minWidth: 36, textAlign: 'center' }}>{value}</Txt>
-      <Pressable style={styles.stepBtn} onPress={() => { haptic.tap(); onChange(value + step); }}>
+      <Pressable style={styles.stepBtn} hitSlop={6} accessibilityRole="button" accessibilityLabel={t('Increase')} onPress={() => { haptic.tap(); onChange(value + step); }}>
         <Icon name="plus" size={18} />
       </Pressable>
     </Row>
@@ -442,6 +504,8 @@ export function Checkbox({ checked, onChange, children }: { checked: boolean; on
         haptic.tap();
         onChange(!checked);
       }}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
       hitSlop={6}
       style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
       <View

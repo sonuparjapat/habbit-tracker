@@ -47,8 +47,13 @@ export function setMaintenanceHandler(fn: () => void) {
   onMaintenance = fn;
 }
 
+/** Longest we wait for one answer. Generous, because a sleeping free server can take ~50 s to wake up. */
+const TIMEOUT_MS = 60_000;
+
 export async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     res = await fetch(API_URL + path, {
       method,
@@ -59,13 +64,17 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
         'X-App-Language': language(),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
     });
   } catch {
+    if (controller.signal.aborted) throw new ApiError(0, 'The server is taking too long to answer. Please try again in a moment.', 'TIMEOUT');
     throw new ApiError(
       0,
       __DEV__ ? `Can't reach the server at ${API_URL}. Is the backend running?` : 'Can’t connect right now. Check your internet connection and try again.',
       'NETWORK',
     );
+  } finally {
+    clearTimeout(timer);
   }
 
   if (res.status === 204) return undefined as T;
@@ -74,7 +83,10 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
     const err = data?.error ?? {};
     if (res.status === 401 && authToken) onUnauthorized?.();
     if (res.status === 503 && err.code === 'MAINTENANCE') onMaintenance?.();
-    throw new ApiError(res.status, err.message ?? `Request failed (${res.status})`, err.code ?? 'ERROR', err.details);
+    // The hosting service answers 502/503/504 itself while the server is starting up
+    if (!err.message && res.status >= 502 && res.status <= 504)
+      throw new ApiError(res.status, 'The server is waking up. Please try again in a few seconds.', 'WAKING_UP');
+    throw new ApiError(res.status, err.message ?? 'Something went wrong. Please try again.', err.code ?? 'ERROR', err.details);
   }
   return data as T;
 }

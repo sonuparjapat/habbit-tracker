@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, View } from 'react-native';
 import { HabitCard, SpendingCard, TradingCard } from '@/components/cards';
 import { Report } from '@/components/Report';
 import { AlertCard, Button, Card, ErrorView, Icon, Loading, Row, Screen, SectionTitle, Txt } from '@/components/ui';
@@ -19,6 +19,8 @@ import {
 import { colors } from '@/theme';
 import { t } from '@/lib/i18n';
 
+const tr = t; // (inside the trades list, t is a trade)
+
 function confirmDelete(title: string, msg: string, onYes: () => void) {
   if (Platform.OS === 'web') {
     if (globalThis.confirm?.(t(msg))) onYes();
@@ -33,7 +35,9 @@ function SpendingDetail({ tracker, today, currency }: { tracker: SpendingTracker
   const { data: expenses } = useExpenses(tracker.id, '90d');
   const del = useDeleteExpense();
   const remove = (e: Expense) =>
-    confirmDelete('Delete expense?', `Delete ${money(e.amount, currency)} (${e.category}) from ${shortDate(e.spentOn)}?`, () => del.mutate(e.id));
+    confirmDelete('Delete expense?', `Delete ${money(e.amount, currency)} (${e.category}) from ${shortDate(e.spentOn)}?`, () =>
+      del.mutate(e.id, { onError: (err) => Alert.alert(t('Could not delete'), err.message) }),
+    );
 
   return (
     <View>
@@ -58,7 +62,7 @@ function SpendingDetail({ tracker, today, currency }: { tracker: SpendingTracker
       {expenses?.length === 0 ? <Txt variant="caption">Nothing logged in the last 90 days.</Txt> : null}
       <View style={{ gap: 8 }}>
         {expenses?.slice(0, 60).map((e) => (
-          <Pressable key={e.id} onLongPress={() => remove(e)}>
+          <Pressable key={e.id} onLongPress={() => remove(e)} disabled={del.isPending && del.variables === e.id} style={{ opacity: del.isPending && del.variables === e.id ? 0.45 : 1 }}>
             <Card padded={false} style={{ padding: 16 }} accent={e.isRuleBreak ? colors.red + '55' : undefined}>
               <Row style={{ justifyContent: 'space-between' }} gap={12}>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -69,7 +73,7 @@ function SpendingDetail({ tracker, today, currency }: { tracker: SpendingTracker
                     {e.isRuleBreak ? ` · ⚠️ ${e.breaks.map((b) => b.label).join(', ')}` : ''}
                   </Txt>
                 </View>
-                <Txt variant="mono">{money(e.amount, currency)}</Txt>
+                {del.isPending && del.variables === e.id ? <ActivityIndicator size="small" color={colors.textMuted} /> : <Txt variant="mono">{money(e.amount, currency)}</Txt>}
               </Row>
             </Card>
           </Pressable>
@@ -95,7 +99,7 @@ export default function TrackerDetail() {
         options={{
           title: tracker.name,
           headerRight: () => (
-            <Pressable onPress={() => router.push(`/tracker/${id}/edit`)} hitSlop={12}>
+            <Pressable onPress={() => router.push(`/tracker/${id}/edit`)} hitSlop={14} accessibilityRole="button" accessibilityLabel={t('Tracker settings')}>
               <Icon name="cog-outline" size={22} />
             </Pressable>
           ),
@@ -139,7 +143,7 @@ function TradingDetail({ tracker, today, currency }: { tracker: TradingTracker; 
     confirmDelete(
       'Delete trade?',
       `Delete this ${money(t.net, currency, { sign: true })} trade from ${shortDate(t.tradeDate)}? Rule breaks for that day are recalculated.`,
-      () => del.mutate(t.id),
+      () => del.mutate(t.id, { onError: (err) => Alert.alert(tr('Could not delete'), err.message) }),
     );
 
   return (
@@ -191,7 +195,7 @@ function TradingDetail({ tracker, today, currency }: { tracker: TradingTracker; 
         {trades?.slice(0, 50).map((t) => {
           const emo = emotionOf(t.emotionBefore);
           return (
-            <Pressable key={t.id} onLongPress={() => removeTrade(t)}>
+            <Pressable key={t.id} onLongPress={() => removeTrade(t)} disabled={del.isPending && del.variables === t.id} style={{ opacity: del.isPending && del.variables === t.id ? 0.45 : 1 }}>
               <Card padded={false} style={{ padding: 14 }} accent={t.isRuleBreak ? colors.red + '66' : undefined}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <View style={{ gap: 2, flex: 1 }}>
@@ -203,7 +207,7 @@ function TradingDetail({ tracker, today, currency }: { tracker: TradingTracker; 
                       {t.isRuleBreak ? ` · ⚠️ ${t.breaks.map((b) => b.label ?? b.rule).join(', ')}` : ''}
                     </Txt>
                   </View>
-                  <Txt variant="mono" color={pnlColor(t.net, colors)}>{money(t.net, currency, { sign: true })}</Txt>
+                  {del.isPending && del.variables === t.id ? <ActivityIndicator size="small" color={colors.textMuted} /> : <Txt variant="mono" color={pnlColor(t.net, colors)}>{money(t.net, currency, { sign: true })}</Txt>}
                 </Row>
               </Card>
             </Pressable>

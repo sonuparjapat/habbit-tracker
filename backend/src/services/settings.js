@@ -25,6 +25,7 @@ const DEFAULT_QUOTES = [
 export const SETTINGS = {
   // General
   support_email: { group: 'General', label: 'Support email', type: 'email', default: '', public: true, description: 'Shown in the app (Profile → Help & support) and on the website’s legal pages.' },
+  developer_name: { group: 'General', label: 'Developer name', type: 'text', default: '', public: true, description: 'Your name or company exactly as shown on Google Play ("Developer name"). Shown in the Privacy Policy and Terms.' },
   website_url: { group: 'General', label: 'Website URL', type: 'url', default: '', public: true, description: 'Your public website, e.g. https://yourdomain.com. The app links to /privacy and /terms on it.' },
   play_store_url: { group: 'General', label: 'Google Play link', type: 'url', default: '', public: true, description: 'Shown on the website once the app is live.' },
 
@@ -113,11 +114,11 @@ export const SETTINGS = {
     label: 'Default app theme',
     type: 'select',
     options: [
-      { value: 'dark', label: 'Dark' },
       { value: 'light', label: 'Light' },
+      { value: 'dark', label: 'Dark' },
       { value: 'system', label: 'Follow the phone setting' },
     ],
-    default: 'dark',
+    default: 'light',
     public: true,
     description: 'Used until a member picks their own theme in Profile → Appearance.',
   },

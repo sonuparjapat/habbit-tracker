@@ -73,7 +73,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           </Gradient>
           <Txt variant="title" center>{mode === 'login' ? 'Welcome back' : 'Create your account'}</Txt>
           <Txt variant="caption" center style={{ maxWidth: 300 }}>
-            {mode === 'login' ? 'Your rules are waiting. Stay anchored.' : 'Free forever. Your trackers and streaks are saved securely and synced.'}
+            {mode === 'login' ? 'Your rules are waiting. Hold fast.' : 'Free to use. Your trackers and streaks are saved securely and synced.'}
           </Txt>
         </View>
 
@@ -91,7 +91,12 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               onSubmitEditing={canSubmit ? submit : undefined}
               style={{ paddingRight: 52 }}
             />
-            <Pressable onPress={() => setShowPassword((s) => !s)} hitSlop={10} style={{ position: 'absolute', right: 16, top: 41 }}>
+            <Pressable
+              onPress={() => setShowPassword((s) => !s)}
+              hitSlop={14}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              style={{ position: 'absolute', right: 16, top: 41 }}>
               <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
             </Pressable>
           </View>
@@ -104,7 +109,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             <View style={{ gap: 14, marginTop: 4 }}>
               <Checkbox checked={acceptTerms} onChange={setAcceptTerms}>
                 <Txt variant="caption" color={colors.text}>
-                  I agree to the Terms of Use and Privacy Policy, and confirm I’m at least 13 years old
+                  I agree to the Terms of Use and Privacy Policy, and confirm I’m at least 18 years old
                 </Txt>
               </Checkbox>
               <Row gap={16} style={{ marginLeft: 36 }}>

@@ -9,6 +9,12 @@ export function supportEmail() {
   return cfg?.settings?.support_email || DEFAULT_CONFIG.settings.support_email;
 }
 
+/** Developer name from Admin → App settings (as shown on Google Play). */
+export function developerName() {
+  const cfg = queryClient.getQueryData<AppConfig>(CONFIG_KEY);
+  return cfg?.settings?.developer_name || '';
+}
+
 /** Opens the user's email app — or the in-app feedback form when no support email is set. */
 export async function contactSupport(subject = 'Help with Holdfast') {
   const email = supportEmail();

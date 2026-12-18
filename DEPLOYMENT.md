@@ -37,8 +37,8 @@ You don't need to create any tables: the API creates and upgrades them on every 
 ## 2. API
 ```bash
 # Option A — Docker (App Runner, Render, Railway, any server)
-docker build -t anchor-api ./backend
-docker run -p 4000:4000 --env-file backend/.env anchor-api
+docker build -t holdfast-api ./backend
+docker run -p 4000:4000 --env-file backend/.env holdfast-api
 
 # Option B — plain Node (EC2 / Lightsail)
 cd backend && npm ci --omit=dev && NODE_ENV=production node src/index.js   # keep it running with pm2 or systemd
@@ -53,7 +53,7 @@ Then check email works: `npm run email:test -- you@gmail.com`, or use **Admin �
 
 ## 3. Website + admin panel
 - **Amplify / Vercel:** connect the repo, set the root to `web`, and add env vars `NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api` and `NEXT_PUBLIC_SITE_URL=https://yourdomain.com`. Then add the website address to the backend’s `CORS_ORIGIN`.
-- **Docker:** `docker build -t anchor-web --build-arg NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api ./web`, then `docker run -p 3000:3000 anchor-web`.
+- **Docker:** `docker build -t holdfast-web --build-arg NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api ./web`, then `docker run -p 3000:3000 holdfast-web`.
 
 Then open `https://yourdomain.com/admin`, sign in, and go to **App settings**. Fill in:
 - **Support email**

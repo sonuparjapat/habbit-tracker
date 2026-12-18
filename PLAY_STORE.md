@@ -6,7 +6,7 @@ Everything to fill in Google Play Console for **Holdfast** (`com.anchor.discipli
 
 - [ ] Backend live on Render, with `BREVO_API_KEY` set → **Admin → System → Send test email** works
 - [ ] Website live (Vercel) → `/privacy`, `/terms` and `/delete-account` open
-- [ ] **Admin → App settings**: support email, website URL, Play Store URL (after the listing exists)
+- [ ] **Admin → App settings**: support email, **developer name (exactly as on Google Play)**, website URL, Play Store URL (after the listing exists)
 - [ ] Production build: `npx eas-cli@latest build -p android --profile production` (produces the `.aab`)
 - [ ] Install the **preview APK** on a real phone and try: guest browsing → sign up → email code → create habit → check in → forest → quick trading log → light/dark switch → delete account
 
@@ -28,7 +28,7 @@ Everything to fill in Google Play Console for **Holdfast** (`com.anchor.discipli
 > 🌳 GROW YOUR FOREST: every day you keep your promises plants a tree. Break your rules and it withers. Watch a bare field become an ancient forest.
 > 🏆 XP, levels and badges for every promise kept.
 > 📊 Honest weekly and monthly reports: your best days, your weak spots and where you break your rules.
-> 🔔 Gentle reminders, only at the times you choose and only if you allow them.
+> 🔔 Reminders only if you allow them: at the times you choose, plus an optional evening check-in.
 > 🌗 Light and dark mode.
 > 🔒 Private by design: no contacts, no location, no camera. Your data is never sold. Delete your account any time.
 >
@@ -42,14 +42,14 @@ Everything to fill in Google Play Console for **Holdfast** (`com.anchor.discipli
 
 | Form | Answer |
 |---|---|
-| Privacy policy | `https://<your-site>/privacy` |
+| Privacy policy | `https://web-five-tau-42.vercel.app/privacy` (or your own domain) |
 | App access | "All features are available without login (guest mode). To review signed-in features, use: `review@<your-domain>` / `<password>`" (create this account first) |
 | Ads | **No** (until you turn on AdMob; see §5) |
-| Content rating | Questionnaire → Utility/Productivity, no violence or gambling → likely **Everyone** |
-| Target audience | **18+**. Trading and money features are not meant for children, and choosing 18+ avoids the Families policy. |
+| Content rating | Category: **Utility, Productivity, Communication or Other**. Answer honestly: violence **No**; sexuality **No**; language **No**; **references to alcohol/tobacco: Yes**, because members can track cutting down smoking or drinking (it is never promoted); gambling **No** (trading is only *recorded*, no betting or real money in the app); users interact or share content **No**; shares location **No**; digital purchases **No**. The rating may come out as Teen / 12+. That is fine, and correct answers matter more than the label. |
+| Target audience | **18 and over only.** The app, Terms and sign-up all say 18+. Trading, money and alcohol/smoking limits are adult topics, and this keeps the app out of the Families policy. "Could the app unintentionally appeal to children?" → **No**. |
 | News app | No |
-| Health apps | Not a medical app. Choose "habit / fitness tracking" if asked. |
-| Financial features | None. The app only *records* trades the user made elsewhere. It does not give investment advice or connect to brokers. |
+| Health apps | Tick only general wellness items that fit (e.g. activity/fitness or habit tracking). Do **not** tick medical, diagnosis or treatment items. The app gives no medical advice (it says so in the Terms). |
+| Financial features | If there is an option for personal budgeting or expense tracking, tick only that one. Otherwise choose "My app doesn't provide any financial features". The app only *records* trades and expenses the member typed in. It doesn't move money, give loans, give investment advice or connect to brokers or banks. |
 | Account deletion | In-app: Profile → Delete account. Web: `https://<your-site>/delete-account` |
 
 ### Data safety form

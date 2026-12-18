@@ -140,11 +140,14 @@ function TemplateEditor({ initial, onClose, onSaved }) {
 
   const remove = async () => {
     if (!(await confirm({ title: `Delete “${t.name}”?`, message: 'Trackers already created from it are not affected.', confirmLabel: 'Delete', danger: true }))) return;
+    setSaving(true);
     try {
       await del(`/admin/templates/${t.id}`);
       onSaved();
     } catch (e) {
       setError(e.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -182,7 +185,7 @@ function TemplateEditor({ initial, onClose, onSaved }) {
         </details>
         {error ? <div className="error">{error}</div> : null}
         <div className="row between">
-          {!isNew ? <button className="btn btn-danger" onClick={remove}>Delete</button> : <span />}
+          {!isNew ? <button className="btn btn-danger" onClick={remove} disabled={saving}>Delete</button> : <span />}
           <div className="row">
             <button className="btn" onClick={onClose}>Cancel</button>
             <button className="btn btn-primary" onClick={save} disabled={saving || !t.name || !t.slug}>{saving ? 'Saving…' : 'Save'}</button>

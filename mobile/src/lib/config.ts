@@ -10,6 +10,7 @@ import type { Level } from './types';
  */
 export interface AppSettings {
   support_email: string;
+  developer_name: string;
   website_url: string;
   play_store_url: string;
   signups_enabled: boolean;
@@ -64,6 +65,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   announcements: [],
   settings: {
     support_email: process.env.EXPO_PUBLIC_SUPPORT_EMAIL || '',
+    developer_name: '',
     website_url: '',
     play_store_url: '',
     signups_enabled: true,
@@ -76,7 +78,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     feature_gamification: true,
     ads_enabled: false,
     daily_quotes: ['Small promises, kept daily, build unshakable self-trust.'],
-    default_theme: 'dark',
+    default_theme: 'light',
     hindi_enabled: false,
     nudge_enabled: true,
     nudge_hour: 20,

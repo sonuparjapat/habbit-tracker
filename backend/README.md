@@ -1,4 +1,4 @@
-# Anchor backend: how it works
+# Holdfast backend: how it works
 
 Node.js + Express + PostgreSQL, in plain JavaScript (ES modules). This page explains the whole backend in about 10 minutes of reading.
 

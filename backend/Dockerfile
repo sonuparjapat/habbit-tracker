@@ -1,6 +1,6 @@
-# Anchor API — production image
-#   docker build -t anchor-api ./backend
-#   docker run -p 4000:4000 --env-file backend/.env anchor-api
+# Holdfast API — production image
+#   docker build -t holdfast-api ./backend
+#   docker run -p 4000:4000 --env-file backend/.env holdfast-api
 # Tables are created automatically on start.
 FROM node:22-alpine
 

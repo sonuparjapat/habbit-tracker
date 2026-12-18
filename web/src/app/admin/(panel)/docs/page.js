@@ -19,7 +19,7 @@ const SECTIONS = [
       'Super admins are only ever created on the server: npm run create-admin -- you@example.com "password".',
       'The app is called Holdfast. Emails and the website take the name from the server settings (APP_NAME on Render, NEXT_PUBLIC_APP_NAME on Vercel); the phone app name is set in the app build. If you ever rename it, change all three.',
       'The ☀️ / 🌙 button next to the logo switches the admin panel between light and dark (saved in this browser).',
-      'While the panel waits for the server you see shimmering placeholders and a thin glowing bar at the very top. If they stay for a while the free server is probably waking up — give it up to a minute. Members in the app see the same: placeholders, then a "Waking up the server — your data is safe" note, and their saved data stays on screen meanwhile.',
+      'While the panel waits for the server you see shimmering placeholders and a thin glowing bar at the very top. If they stay for a while the free server is probably waking up — give it up to a minute. Members in the app see the same: placeholders, then a "Waking up the server — your data is safe" note, and their saved data stays on screen meanwhile. Every button, switch and chip that talks to the server shows a small spinner and ignores extra taps until the answer arrives, so nothing is sent twice. Check-ins work instantly even offline.',
       'Every list (users, feedback, audit log, announcements, templates, starter packs, notifications, offline sync, security) has a search box and pages. Searching or changing a filter jumps back to page 1.',
     ],
   },
@@ -74,6 +74,7 @@ const SECTIONS = [
     title: 'Offline sync — nothing a member does is lost',
     body: [
       'The app opens instantly with the data saved on the phone, even while the server is asleep, and refreshes when it answers.',
+      'If the server is waking up, members see a friendly "The server is waking up — try again in a few seconds" instead of an error code, and no request waits longer than 60 seconds. Signing out always works, even offline.',
       'Check-ins, journals, weekly-review answers and "badges seen" update the screen at once and wait in the phone’s outbox until the server is reachable. Sign-in, trades and expenses always go to the server live (rules must be judged right then).',
       'On the server every change is stored first, then applied. The same change sent twice is applied once; an old change arriving after a newer one is skipped ("Replaced by newer").',
       'Offline sync page: "Retrying" = a temporary problem, retried automatically every 2 minutes. "Rejected" = it can never work (e.g. the tracker was deleted) — the member is told. "Gave up" = failed 10 times. Use Retry, Discard or "Retry all now".',
@@ -108,10 +109,11 @@ const SECTIONS = [
     title: 'App settings — the main switches',
     body: [
       'General: support email, website and Play Store links (used in the app and emails).',
+      'Developer name: type it exactly as Google Play shows it ("Developer name" on your store page). The Privacy Policy and Terms say "Holdfast is made by …" with this name, as Google requires. Leave it empty and they say "the Holdfast team".',
       'Features: trading, money trackers, gamification, weekly review, focus timer, rating prompt, ads — switch any of them off instantly.',
       'Maintenance mode pauses the app for members with your message; staff can still work. Sign-ups can be paused separately.',
       'Minimum / latest app version: older apps see "Update available"; below the minimum they must update.',
-      'Look & feel: the default light / dark theme (members can override it in Profile).',
+      'Look & feel: the default theme for members who haven’t picked one — Light out of the box (members can switch to Dark or “follow the phone” in Profile → Appearance).',
       '"Reset" on any setting puts the built-in default back.',
     ],
   },
@@ -145,6 +147,16 @@ const SECTIONS = [
       'Emails not arriving? System → Email shows how many were sent / failed and the exact reason for the last failure, with how to fix it. The most common cause: Brevo blocks unknown server IPs — in Brevo go to Settings → Security → Authorised IPs and turn the restriction off. Also check the spam folder.',
       'Database changes run by themselves when the backend starts. Every push to GitHub runs the automatic checks (tests, app typecheck, website build).',
       'Turn on daily database backups in your database host. Free hosting sleeps after 15 minutes idle — an uptime monitor calling /health every 10 minutes keeps it awake.',
+    ],
+  },
+  {
+    id: 'games',
+    icon: '🎮',
+    title: 'Ajay84sia Studio games (website pages)',
+    body: [
+      'This website also hosts the privacy policy of every offline game: /games lists them and /games/<game>/privacy is the link you paste into that game\'s Play Console "Privacy policy" field.',
+      'To add a game, add one entry to web/src/lib/games.js and redeploy. The games collect no data, so they need no backend and nothing in this admin panel.',
+      'If a game ever adds ads, analytics or sign-in, update its entry and the policy text before releasing that version.',
     ],
   },
 ];

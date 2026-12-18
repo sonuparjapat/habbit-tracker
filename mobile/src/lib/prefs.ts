@@ -50,7 +50,7 @@ const defaults: PrefsData = {
   dismissedUpdate: null,
   tourDone: false,
   theme: 'default',
-  adminTheme: 'dark',
+  adminTheme: 'light',
   firstOpenAt: null,
   lastRatingAskAt: null,
   language: null,

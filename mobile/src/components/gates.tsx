@@ -34,7 +34,7 @@ export function AppGates({ children }: { children: ReactNode }) {
   if (settings.maintenance_mode && !isStaff)
     return (
       <FullScreen icon="wrench" title="We’ll be right back" message={settings.maintenance_message || `${appName} is being improved. Please check back shortly.`}>
-        <Button title="Try again" icon="refresh" onPress={() => void refreshConfig()} />
+        <Button title="Try again" icon="refresh" onPress={refreshConfig} />
         {settings.support_email ? <Button title="Contact support" variant="ghost" onPress={() => void contactSupport()} /> : null}
       </FullScreen>
     );

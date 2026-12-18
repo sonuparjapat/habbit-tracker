@@ -1,0 +1,82 @@
+# Ajay84sia Studio — games
+
+Every game is a separate Expo app in this folder (`games/<name>/`), published as its own Play Store app with the package `com.ajay84sia.<name>`.
+The master plan (roadmap, all game and app ideas, audience analysis): `studio-plan.html`, also kept as a claude.ai page.
+
+| # | Game | Folder | Status |
+|---|---|---|---|
+| 1 | Sharbat Sort | `liquid-sort/` | Built and checked. Waiting for: push, EAS build, phone test, Play closed test |
+| 2 | Gravity Room | `gravity-room/` | Built and checked (500+ levels). Waiting for: push, EAS build, phone test, Play closed test |
+| 3 | Chor Sipahi | `chor-sipahi/` | Built and checked (500+ tables, family mode). Waiting for: push, EAS build, phone test, Play closed test |
+| 4 | Echo Loop | `echo-loop/` | Built and checked (600 rooms, every par proven by the exact solver, daily room, share). Waiting for: push, EAS build, phone test, Play closed test |
+
+We work **one game at a time**: the next game starts only after the current one passes every box below.
+
+---
+
+## Definition of done (every game, every box)
+
+### Gameplay and levels
+- [ ] The core rule is fun in the first 10 seconds. Level 1 needs no reading.
+- [ ] **First-time instructions:** level 1–2 guide the player by showing what to tap, plus "How to play" in Settings.
+- [ ] **A real challenge from level 3 on.** Only levels 1–2 are easy (they're the tutorial). Every level after that is measurably harder than the last, proven in tests by average solution length per stage. Each level picks the hardest of several candidates.
+- [ ] **Variety:** Hard levels on a schedule (for example every 5th), **timed levels** where the game type suits it, and a target (par, score or moves) for 3 stars.
+- [ ] **Fair timers:** sized for an ordinary player: about 1.4 × par moves × 2.0–2.6 s, plus 20 s to read, rounded up. Tests check both bounds. The clock starts on the first tap and pauses in the background. **Each time's-up gives +25% time on the next try (up to double)**, so no level can block progress.
+- [ ] Hundreds of levels or an endless mode. A new idea or twist is added every 10–20 levels, so the game lasts for weeks.
+- [ ] Every generated level is **checked solvable** by code, with automated tests over at least the first 300 levels.
+- [ ] Stars or a score per level, a level map, and a **daily challenge** generated from the date (no server).
+- [ ] Undo, restart, and a hint where it fits. There's always a way out of "stuck".
+
+### Feel
+- [ ] Animations on every important action: pick, move, success, win. Haptics on taps and wins.
+- [ ] Original sound effects and music made by code (`scripts/make-sounds.mjs`). Music loops seamlessly and pauses when the app is in the background.
+- [ ] Settings: music, sound, vibration, plus accessibility (for example symbols for colour-blind players).
+
+### Edge cases
+- [ ] The Android back button works on every screen (closes sheets, goes back, then leaves the app).
+- [ ] Rotation is locked to portrait. Small phones (360 px wide) and tablets both fit.
+- [ ] App killed mid-level: progress isn't lost. Saves from older versions still load (fields merged with defaults).
+- [ ] No internet: everything still works.
+- [ ] Phone on silent: sounds respect it. Low-end phones: no level takes long to generate (measure the worst case).
+- [ ] A crash shows a friendly recovery screen, never a white screen. The splash screen stays until the game is ready.
+- [ ] Double taps and taps during animations can't break the game state.
+
+### Privacy and permissions (Play)
+- [ ] **No data collected** (unless the game is meant to, and that's declared). Android backup is off, so uninstalling clears everything.
+- [ ] `app.json` → `blockedPermissions` covers microphone, foreground services, storage, overlay and AD_ID. Check the final permission list with `npx expo config --type prebuild`.
+- [ ] Every audio or plugin option checked for hidden permissions (expo-audio adds a microphone permission unless told not to).
+- [ ] A privacy page exists: one entry in `web/src/lib/games.js` → `/games/<slug>/privacy`.
+- [ ] Screens never promise "no ads". They read `ADS_ENABLED` (see below), so text stays true either way.
+
+### Store and quality
+- [ ] Our own icon (all Android sizes plus monochrome) and splash. No Expo placeholders anywhere.
+- [ ] 8 screenshots from the real game (1080×1920), a feature graphic (1024×500), and a 512 icon, in `store-assets/`.
+- [ ] `PLAY_STORE.md` with the listing text and every Play Console answer. Every claim in the listing is true.
+- [ ] Original name, checked against the Play Store. No copied game names, art, characters or levels.
+- [ ] Typecheck, lint, `expo-doctor` 20/20, tests, Android export, and a full play-through in a phone-sized browser with no console errors.
+- [ ] Accessibility labels on every button. Touch targets at least 44 px.
+- [ ] The status table above is updated, and the memory note is updated.
+
+---
+
+## Adding ads later (one planned change per game)
+Ads will be the main income, so every game is built **ads-ready** from day one:
+- The game has `src/ads.ts` with `ADS_ENABLED = false`. Screens read it instead of hard-coding "no ads".
+- The privacy page reads `ads` from `web/src/lib/games.js`. The AdMob wording is already written.
+- Store listings never promise "no ads". Google adds the "Contains ads" label itself.
+
+When a game is ready for ads:
+1. Create the AdMob app and ad units: rewarded ("watch to get a hint or extra glass") first, then a small banner on the level map. **Never** show ads during play or on the first launch.
+2. `npx expo install react-native-google-mobile-ads`, add its config plugin with the AdMob app ID, and use **test ad IDs** while developing.
+3. Show Google's consent form (UMP) on first launch where the law requires it, with a "Privacy choices" button in Settings.
+4. Remove `com.google.android.gms.permission.AD_ID` from `blockedPermissions` in `app.json`.
+5. Set `ADS_ENABLED = true`.
+6. In `web/src/lib/games.js` set `ads: true` and update `updated`, then push the website **before** the release.
+7. Play Console: Ads → **Yes**. Data safety → Device or other IDs: collected and shared, for advertising. Approximate location (from IP), if your ad setup uses it. Then release.
+
+---
+
+## Starting the next game
+1. `npx create-expo-app@latest <name> --template blank-typescript` inside `games/`.
+2. Copy the shared parts from the previous game: `src/store.ts` (saving), `src/sound.ts`, `src/ads.ts`, `src/components/ui.tsx`, `ErrorBoundary.tsx`, `Confetti.tsx`, `SettingsSheet.tsx`, `scripts/make-sounds.mjs`, and the `app.json` permission and plugin setup.
+3. New engine in `src/engine/` with tests. Each game's look, name, sounds and icon are its own, never a reskin.

@@ -31,7 +31,7 @@ export default function ForestScreen() {
   if (!data) return <Screen edges={['bottom']}><EmptyState icon="tree-outline" title="The forest is resting" message="Games are switched off right now." /></Screen>;
 
   const progress = data.next ? (data.alive - data.stage.min) / (data.next.min - data.stage.min) : 1;
-  const fieldWidth = Math.min(width, 520) - 40 - 40; // screen padding + card padding
+  const fieldWidth = Math.min(width, 520) - 40 - 40 - 2; // screen padding + card padding + card border
 
   return (
     <Screen edges={['bottom']} onRefresh={refetch} refreshing={isRefetching} contentStyle={{ paddingTop: 12 }}>
