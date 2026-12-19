@@ -50,7 +50,7 @@ export default function App() {
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (settingsOpen) return setSettingsOpen(false), true;
-      if (route.name === 'case') return setRoute(route.puzzle.kind === 'daily' ? { name: 'home' } : { name: 'cases' }), true;
+      if (route.name === 'case') return setRoute(route.puzzle.kind === 'case' ? { name: 'cases' } : { name: 'home' }), true;
       if (route.name === 'cases') return setRoute({ name: 'home' }), true;
       return false;
     });
@@ -58,6 +58,10 @@ export default function App() {
   }, [route, settingsOpen]);
 
   const playCase = (num: number) => setRoute({ name: 'case', puzzle: { kind: 'case', num }, key: Date.now() });
+  const playTraining = () => {
+    setSettingsOpen(false);
+    setRoute({ name: 'case', puzzle: { kind: 'training' }, key: Date.now() });
+  };
 
   return (
     <SafeAreaProvider>
@@ -70,14 +74,21 @@ export default function App() {
             onCases={() => setRoute({ name: 'cases' })}
             onDaily={() => setRoute({ name: 'case', puzzle: { kind: 'daily' }, key: Date.now() })}
             onSettings={() => setSettingsOpen(true)}
+            onTraining={playTraining}
           />
         ) : route.name === 'cases' ? (
           <CasesScreen onBack={() => setRoute({ name: 'home' })} onPlay={playCase} />
         ) : (
           // `key` gives every case a fresh screen
-          <CaseScreen key={route.key} puzzle={route.puzzle} onBack={() => setRoute(route.puzzle.kind === 'daily' ? { name: 'home' } : { name: 'cases' })} onNext={playCase} />
+          <CaseScreen
+            key={route.key}
+            puzzle={route.puzzle}
+            onBack={() => setRoute(route.puzzle.kind === 'case' ? { name: 'cases' } : { name: 'home' })}
+            onNext={playCase}
+            onTraining={playTraining}
+          />
         )}
-        {settingsOpen && ready ? <SettingsSheet onClose={() => setSettingsOpen(false)} /> : null}
+        {settingsOpen && ready ? <SettingsSheet onClose={() => setSettingsOpen(false)} onTraining={playTraining} /> : null}
         </ErrorBoundary>
       </View>
     </SafeAreaProvider>

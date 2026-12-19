@@ -489,3 +489,86 @@ export function nextHint(c: Case, marks: Marks): { g: Exclude<GridKey, 'c'>; a: 
   }
   return null;
 }
+
+/**
+ * Mark one square: `next` is the new value. With auto-cross on, a ✓ also crosses out the empty squares
+ * in its row and column of that block (one person per room, one room per person, and so on).
+ * Returns new marks; the old ones are not changed.
+ */
+export function applyMark(marks: Marks, n: number, g: Exclude<GridKey, 'c'>, a: number, b: number, next: number, autoCross: boolean): Marks {
+  const out: Marks = { sr: marks.sr.slice(), st: marks.st.slice(), rt: marks.rt.slice() };
+  const m = out[g];
+  m[a * n + b] = next;
+  if (next === 1 && autoCross) {
+    for (let x = 0; x < n; x++) {
+      if (x !== b && m[a * n + x] === 0) m[a * n + x] = -1;
+      if (x !== a && m[x * n + b] === 0) m[x * n + b] = -1;
+    }
+  }
+  return out;
+}
+
+/** The tap cycle: empty → ✕ → ✓ → empty. */
+export const nextMark = (v: number) => (v === 0 ? -1 : v === -1 ? 1 : 0);
+
+// ---------- the training case ----------
+/**
+ * A small fixed case that a coach walks through step by step, so new players learn by doing:
+ * every mark is made by the player on a glowing square, with the reason shown.
+ */
+export function trainingCase(): Case {
+  const hotel = SETTINGS[0];
+  const room = (name: string) => hotel.rooms.find((r) => r.name === name) as Thing;
+  const item = (name: string) => hotel.items.find((t) => t.name === name) as Thing;
+  const c: Case = {
+    id: 'training',
+    number: 0,
+    n: 3,
+    mode: 'easy',
+    setting: hotel,
+    suspects: ['Ava', 'Ben', 'Cora'].map((name, i) => ({ name, initial: name[0], color: SUSPECT_COLORS[i] })),
+    rooms: [room('Kitchen'), room('Library'), room('Ballroom')],
+    items: [item('umbrella'), item('camera'), item('flashlight')],
+    treasure: 'the Golden Pen',
+    clues: [
+      { k: 'sr', s: 1, r: 0, yes: true },
+      { k: 'sr', s: 0, r: 2, yes: false },
+      { k: 'rt', r: 2, t: 0, yes: true },
+      { k: 'st', s: 0, t: 1, yes: true },
+      { k: 'cr', r: 2, yes: true },
+    ],
+    texts: ['Ben was in the Kitchen.', 'Ava was never in the Ballroom.', 'The umbrella was seen in the Ballroom.', 'Ava was carrying the camera.', 'The thief was in the Ballroom.'],
+    room: [1, 0, 2],
+    item: [1, 2, 0],
+    thief: 2,
+  };
+  return c;
+}
+
+export type CoachStep = {
+  text: string;
+  /** The square the player must mark (it glows), and the mark it needs. */
+  cell?: { g: Exclude<GridKey, 'c'>; a: number; b: number };
+  want?: 1 | -1;
+  /** The clue this step uses (it lights up). */
+  clue?: number;
+  /** The last step: make the accusation. */
+  accuse?: boolean;
+};
+
+export const TRAINING: CoachStep[] = [
+  { text: 'Welcome, detective! The Golden Pen was stolen at the Grand Hotel. Ava, Ben and Cora were there. Each was in a different room and carried a different thing. One of them is the thief. Let’s find out who, where and with what.' },
+  { text: 'The grid is your notebook. Each row is a person. The columns are the rooms and the things they carried. The lower part matches rooms with things. Tap a square once for ✕ (no), twice for ✓ (yes).' },
+  { clue: 0, cell: { g: 'sr', a: 1, b: 0 }, want: 1, text: 'Clue 1 says Ben was in the Kitchen. The glowing square is where Ben’s row meets the Kitchen 🍳 column. Tap it twice to put a ✓.' },
+  { text: 'Well done! The rest of Ben’s row and the Kitchen column got ✕ by themselves: each person was in one room, and each room had one person.' },
+  { clue: 1, cell: { g: 'sr', a: 0, b: 2 }, want: -1, text: 'Clue 2: Ava was never in the Ballroom 💃. Tap Ava’s Ballroom square once for ✕.' },
+  { cell: { g: 'sr', a: 0, b: 1 }, want: 1, text: 'Look at Ava’s row: the Kitchen and the Ballroom are crossed out. Only the Library 📚 is left, so Ava was in the Library. Put a ✓ there.' },
+  { cell: { g: 'sr', a: 2, b: 2 }, want: 1, text: 'Now Cora: the Kitchen and the Library are taken, so Cora was in the Ballroom. Put a ✓.' },
+  { clue: 3, cell: { g: 'st', a: 0, b: 1 }, want: 1, text: 'Clue 4: Ava was carrying the camera 📷. Put a ✓ where Ava’s row meets the camera column.' },
+  { clue: 2, cell: { g: 'rt', a: 2, b: 0 }, want: 1, text: 'Clue 3: the umbrella ☂️ was seen in the Ballroom. The lower part of the grid matches rooms with things. Put a ✓ where the Ballroom column meets the umbrella row.' },
+  { cell: { g: 'st', a: 2, b: 0 }, want: 1, text: 'Now combine two facts: Cora was in the Ballroom, and the umbrella was in the Ballroom. So Cora had the umbrella! Put a ✓.' },
+  { cell: { g: 'st', a: 1, b: 2 }, want: 1, text: 'Ben is the only one without a thing, and only the flashlight 🔦 is left. Put a ✓.' },
+  { cell: { g: 'rt', a: 1, b: 1 }, want: 1, text: 'Ava was in the Library with the camera, so the camera was in the Library. Put a ✓.' },
+  { cell: { g: 'rt', a: 0, b: 2 }, want: 1, text: 'Last square: Ben was in the Kitchen with the flashlight. Put a ✓.' },
+  { clue: 4, accuse: true, text: 'Clue 5: the thief was in the Ballroom. Who was in the Ballroom? Cora! Press Accuse and pick Cora, the Ballroom and the umbrella.' },
+];

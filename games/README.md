@@ -22,7 +22,7 @@ We work **one game at a time**: the next game starts only after the current one 
 
 ### Gameplay and levels
 - [ ] The core rule is fun in the first 10 seconds. Level 1 needs no reading.
-- [ ] **First-time instructions:** level 1–2 guide the player by showing what to tap, plus "How to play" in Settings.
+- [ ] **A worked example, not just text:** the first play is coached. A coach box explains one step at a time, the thing to touch glows or a hand shows the move, and the player does every step themselves (wrong taps get a gentle "tap the glowing square"). It can be skipped, and replayed any time from Home and Settings ("How to play"). A text card alone is never enough: players reported they couldn't understand Alibi from one.
 - [ ] **A real challenge from level 3 on.** Only levels 1–2 are easy (they're the tutorial). Every level after that is measurably harder than the last, proven in tests by average solution length per stage. Each level picks the hardest of several candidates.
 - [ ] **Variety:** Hard levels on a schedule (for example every 5th), **timed levels** where the game type suits it, and a target (par, score or moves) for 3 stars.
 - [ ] **Fair timers:** sized for an ordinary player: about 1.4 × par moves × 2.0–2.6 s, plus 20 s to read, rounded up. Tests check both bounds. The clock starts on the first tap and pauses in the background. **Each time's-up gives +25% time on the next try (up to double)**, so no level can block progress.
@@ -59,6 +59,7 @@ We work **one game at a time**: the next game starts only after the current one 
 - [ ] `PLAY_STORE.md` with the listing text and every Play Console answer. Every claim in the listing is true.
 - [ ] Original name, checked against the Play Store. No copied game names, art, characters or levels.
 - [ ] Typecheck, lint of the whole game folder (`npx eslint .`, scripts and tests too), `expo-doctor` 20/20, tests, Android export, and a full play-through in a phone-sized browser with no console errors.
+- [ ] That play-through runs on a **development** build (`npx expo export -p web --dev`, or `npx expo start --web` for games that load Skia lazily). A production build deletes React's warnings, so it hid "Cannot update a component while rendering a different component" in Alibi, which then showed as a red error on the phone. Never save or call a store function inside a `setState(prev => …)` updater: React runs updaters while drawing.
 - [ ] Skia games: the drawing code lives in a plain `world.ts` and `tests/world.test.mjs` draws every place/level with a **strict fake Skia** that fails on `undefined`, NaN or a missing paint or colour. Native Skia crashes the app on those ("Value is undefined, expected an Object") while the browser silently ignores them, so the browser test alone can't catch it. Pick colours from lists with a wrap-safe index (`-1 % 3` is `-1` in JavaScript).
 - [ ] Accessibility labels on every button. Touch targets at least 44 px.
 - [ ] The status table above is updated, and the memory note is updated.

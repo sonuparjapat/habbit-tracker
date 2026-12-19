@@ -5,9 +5,9 @@ import { CASES, settingOf } from '../engine/alibi';
 import { dailyDone, rankOf, solvedCount, totalStars, useSave } from '../store';
 import { C, FONT } from '../theme';
 
-type Props = { onPlay: (num: number) => void; onCases: () => void; onDaily: () => void; onSettings: () => void };
+type Props = { onPlay: (num: number) => void; onCases: () => void; onDaily: () => void; onSettings: () => void; onTraining: () => void };
 
-export function HomeScreen({ onPlay, onCases, onDaily, onSettings }: Props) {
+export function HomeScreen({ onPlay, onCases, onDaily, onSettings, onTraining }: Props) {
   const save = useSave();
   const stars = totalStars(save);
   const { rank, next } = rankOf(stars);
@@ -45,9 +45,12 @@ export function HomeScreen({ onPlay, onCases, onDaily, onSettings }: Props) {
         }
         actions={
           <View style={{ gap: 12 }}>
+            {/* a new player learns by doing first: the training case, with a coach */}
+            {!save.seenIntro ? <Btn title="Learn to play" sub="A coach shows you, step by step (1 minute)" onPress={onTraining} /> : null}
             <Btn
               title={allDone ? 'All 600 cases solved!' : inProgress ? `Continue case ${nextCase}` : `Case ${nextCase}`}
               sub={allDone ? 'Replay any case from the case files' : `${place.icon} ${place.title}`}
+              kind={save.seenIntro ? 'primary' : 'light'}
               onPress={() => (allDone ? onCases() : onPlay(nextCase))}
             />
             <Btn
@@ -57,6 +60,7 @@ export function HomeScreen({ onPlay, onCases, onDaily, onSettings }: Props) {
               onPress={onDaily}
             />
             <Btn title="Case files" sub={`${solvedCount(save)} of ${CASES} solved`} kind="light" onPress={onCases} />
+            {save.seenIntro ? <Btn title="How to play" sub="Replay the training case" kind="light" onPress={onTraining} /> : null}
           </View>
         }
       />

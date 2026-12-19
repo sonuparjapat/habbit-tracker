@@ -19,7 +19,7 @@ const ROWS: { key: Toggle; label: string; hint: string }[] = [
 ];
 
 /** Settings, how to play and privacy, sliding up over any screen. */
-export function SettingsSheet({ onClose }: { onClose: () => void }) {
+export function SettingsSheet({ onClose, onTraining }: { onClose: () => void; onTraining: () => void }) {
   const save = useSave();
   const insets = useSafeAreaInsets();
 
@@ -70,6 +70,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           </View>
 
           <Text style={[T.h2, { marginTop: 22, fontSize: 20 }]}>How to play</Text>
+          <Btn title="Play the training case" sub="A coach walks you through it (1 minute)" onPress={onTraining} style={{ marginTop: 10 }} />
           <Text style={[T.body, styles.para]}>
             Something precious has been stolen. Everyone in the case was in a different room and carried a different item, and one of them is the
             thief. Every clue is true.{'\n\n'}Tap a square in the grid to mark ✕ (no), tap again for ✓ (yes), and again to clear it. Combine facts across

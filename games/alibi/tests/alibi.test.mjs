@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CASES, accuse, caseFor, clearCache, dailyCase, emptyMarks, intro, isSolved, nextHint, reveal, shapeOf, solve, starsFor, truth } from '../src/engine/alibi.ts';
+import { CASES, TRAINING, accuse, applyMark, caseFor, clearCache, dailyCase, emptyMarks, intro, isSolved, nextHint, nextMark, reveal, shapeOf, solve, starsFor, trainingCase, truth } from '../src/engine/alibi.ts';
 
 /** Is this clue true for a given answer? */
 function holds(cl, room, item, thief) {
@@ -132,4 +132,33 @@ test('a daily case for every day of a year, the same for everyone, harder on Sun
   assert.ok(seen.size > 360, 'daily cases repeat');
   clearCache();
   assert.equal(dailyCase('2027-03-04', 4).texts.join('|'), dailyCase('2027-03-04', 4).texts.join('|'));
+});
+
+test('the training case: clues are true, logic solves it, and the coach steps fill the grid correctly', () => {
+  const c = trainingCase();
+  for (const cl of c.clues) assert.ok(holds(cl, c.room, c.item, c.thief), JSON.stringify(cl));
+  assert.ok(isSolved(solve(c.n, c.clues).grid), 'logic alone solves the training case');
+  assert.equal(c.texts.length, c.clues.length);
+  let marks = emptyMarks(c.n);
+  for (const [i, step] of TRAINING.entries()) {
+    assert.ok(step.text.length > 20, `step ${i} has words`);
+    if (step.clue !== undefined) assert.ok(step.clue >= 0 && step.clue < c.clues.length, `step ${i} clue`);
+    if (!step.cell) continue;
+    const { g, a, b } = step.cell;
+    assert.equal(step.want, truth(c, g, a, b), `step ${i} asks for the true mark`);
+    // the player taps the glowing square until it shows the wanted mark (auto-cross is on in training)
+    let taps = 0;
+    while (marks[g][a * c.n + b] !== step.want) {
+      assert.ok(++taps <= 2, `step ${i} reachable in at most two taps`);
+      marks = applyMark(marks, c.n, g, a, b, nextMark(marks[g][a * c.n + b]), true);
+    }
+    // nothing on the grid may be wrong at any point
+    for (const k of ['sr', 'st', 'rt']) for (let x = 0; x < c.n; x++) for (let y = 0; y < c.n; y++) {
+      const m = marks[k][x * c.n + y];
+      if (m !== 0) assert.equal(m, truth(c, k, x, y), `after step ${i}: ${k} ${x},${y}`);
+    }
+  }
+  for (const k of ['sr', 'st', 'rt']) assert.ok(marks[k].every((v) => v !== 0), `grid ${k} complete`);
+  assert.ok(TRAINING[TRAINING.length - 1].accuse);
+  assert.ok(accuse(c, 2, 2, 0).solved, 'Cora, Ballroom, umbrella');
 });

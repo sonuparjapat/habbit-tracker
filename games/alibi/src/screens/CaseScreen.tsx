@@ -1,27 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
 import { Grid, type Cell } from '../components/Grid';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn, useWide } from '../components/ui';
-import { accuse, CASES, caseFor, dailyCase, intro, nextHint, reveal, starsFor, type Case, type Marks } from '../engine/alibi';
+import { accuse, applyMark, CASES, caseFor, dailyCase, intro, nextHint, nextMark, reveal, starsFor, TRAINING, trainingCase, type Case, type Marks } from '../engine/alibi';
 import { play, vibrate } from '../sound';
 import { finishCase, finishDaily, markIntroSeen, progressFor, saveProgress, todayKey, useSave, type Progress } from '../store';
 import { C, FONT } from '../theme';
 
-export type Puzzle = { kind: 'case'; num: number } | { kind: 'daily' };
+export type Puzzle = { kind: 'case'; num: number } | { kind: 'daily' } | { kind: 'training' };
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const copy = (p: Progress): Progress => JSON.parse(JSON.stringify(p)) as Progress;
 
 /** One case: read the clues, fill in the grid, then accuse who, where and with what. */
-export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack: () => void; onNext: (num: number) => void }) {
+type Props = { puzzle: Puzzle; onBack: () => void; onNext: (num: number) => void; onTraining: () => void };
+
+export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
   const save = useSave();
   const { width, height } = useWindowDimensions();
   const wide = useWide();
   // the case itself never changes while this screen is open
-  const [c] = useState<Case>(() => (puzzle.kind === 'daily' ? dailyCase(todayKey(), new Date().getDay()) : caseFor(puzzle.num)));
+  const training = puzzle.kind === 'training';
+  const [c] = useState<Case>(() => (puzzle.kind === 'training' ? trainingCase() : puzzle.kind === 'daily' ? dailyCase(todayKey(), new Date().getDay()) : caseFor(puzzle.num)));
+  // the training case is never saved: it always starts fresh
   const [p, setP] = useState<Progress>(() => progressFor(c.id, c.n));
+  const [coach, setCoach] = useState(0); // training: which coach step we are on
+  const step = training ? TRAINING[Math.min(coach, TRAINING.length - 1)] : null;
   const [undo, setUndo] = useState<Marks[]>([]);
   const [hint, setHint] = useState<{ cell: Cell; text: string; clue: number | null; wrong: boolean } | null>(null);
   const [accusing, setAccusing] = useState(false);
@@ -29,7 +35,7 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   const [note, setNote] = useState<string | null>(null);
   const [wrongMsg, setWrongMsg] = useState<string | null>(null);
   const [solved, setSolved] = useState<{ stars: number; seconds: number } | null>(null);
-  const [intro1, setIntro1] = useState(!save.seenIntro);
+  const [intro1, setIntro1] = useState(!save.seenIntro && !training);
   const [paused, setPaused] = useState(false);
   const [active, setActive] = useState(true);
   const [story, setStory] = useState(false); // the full story text is shown on tap
@@ -37,17 +43,22 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
 
   // the clock runs only while you are working on the case (not behind a card, not in the background)
   const running = !solved && !intro1 && !paused && active;
+  // The latest progress, so the clock can save it. Saving must never happen inside a
+  // setState updater: React runs those while drawing, and the save redraws App too.
+  const pRef = useRef(p);
+  useEffect(() => {
+    pRef.current = p;
+  }, [p]);
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => {
-      setP((prev) => {
-        const next = { ...prev, seconds: prev.seconds + 1 };
-        if (next.seconds % 5 === 0) saveProgress(next);
-        return next;
-      });
+      const next = { ...pRef.current, seconds: pRef.current.seconds + 1 };
+      pRef.current = next;
+      setP(next);
+      if (next.seconds % 5 === 0 && !training) saveProgress(next);
     }, 1000);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, training]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
     return () => sub.remove();
@@ -68,30 +79,37 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   const change = (fn: (q: Progress) => void) => {
     const next = copy(p);
     fn(next);
+    pRef.current = next;
     setP(next);
-    saveProgress(next);
+    if (!training) saveProgress(next);
   };
 
   const tap = (cell: Cell) => {
     const n = c.n;
     const i = cell.a * n + cell.b;
-    const v = p.marks[cell.g][i];
-    const nv = v === 0 ? -1 : v === -1 ? 1 : 0; // empty → ✕ → ✓ → empty
+    // training: only the glowing square can be marked, so every step is learned in order
+    if (step) {
+      const target = step.cell;
+      if (!target) {
+        flash(step.accuse ? 'The grid is done. Press Accuse!' : 'Read the coach box, then press Next.');
+        return;
+      }
+      if (target.g !== cell.g || target.a !== cell.a || target.b !== cell.b) {
+        flash('Tap the glowing square.');
+        vibrate.bad();
+        return;
+      }
+    }
+    const nv = nextMark(p.marks[cell.g][i]); // empty → ✕ → ✓ → empty
     setUndo((u) => [...u.slice(-49), JSON.parse(JSON.stringify(p.marks)) as Marks]);
     if (hint && hint.cell.g === cell.g && hint.cell.a === cell.a && hint.cell.b === cell.b) setHint(null);
+    // a ✓ crosses out the rest of its row and column when auto-cross is on (always on in training)
     change((q) => {
-      const m = q.marks[cell.g];
-      m[i] = nv;
-      // auto-cross: a ✓ crosses out the rest of its row and column in that block
-      if (nv === 1 && save.settings.autoCross) {
-        for (let x = 0; x < n; x++) {
-          if (x !== cell.b && m[cell.a * n + x] === 0) m[cell.a * n + x] = -1;
-          if (x !== cell.a && m[x * n + cell.b] === 0) m[x * n + cell.b] = -1;
-        }
-      }
+      q.marks = applyMark(q.marks, n, cell.g, cell.a, cell.b, nv, save.settings.autoCross || training);
     });
     play(nv === 1 ? 'check' : nv === -1 ? 'cross' : 'tap');
     vibrate.tap();
+    if (step?.cell && nv === step.want) setCoach(coach + 1);
   };
 
   const doUndo = () => {
@@ -124,10 +142,14 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       setAccusing(false);
       setHint(null);
       setSolved({ stars, seconds: p.seconds });
-      if (puzzle.kind === 'daily') finishDaily(stars, p.seconds);
+      if (puzzle.kind === 'training') markIntroSeen();
+      else if (puzzle.kind === 'daily') finishDaily(stars, p.seconds);
       else finishCase(puzzle.num, stars, p.seconds);
       play('win');
       vibrate.win();
+    } else if (training) {
+      play('bad');
+      setWrongMsg('Not quite. Look at the grid: who has a ✓ under the Ballroom, and which thing is theirs?');
     } else {
       change((q) => void (q.mistakes += 1));
       play('bad');
@@ -150,7 +172,7 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   const units = 2 * c.n + 1.25 + 0.15; // cells across (rooms + items + the row heading)
   const unitsDown = 2 * c.n + 1.25 + 0.15;
   const size = Math.max(24, Math.min(46, Math.floor(gridBoxW / units), Math.floor(gridBoxH / unitsDown)));
-  const title = puzzle.kind === 'daily' ? 'Daily case' : `Case ${c.number}`;
+  const title = puzzle.kind === 'training' ? 'Training case' : puzzle.kind === 'daily' ? 'Daily case' : `Case ${c.number}`;
   const mode = c.mode === 'hard' ? 'Hard' : c.mode === 'medium' ? 'Medium' : 'Easy';
 
   const header = (
@@ -161,8 +183,7 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
           {title}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {c.setting.icon} {mode} · ⏱ {clock(p.seconds)}
-          {p.mistakes ? ` · ✕ ${p.mistakes}` : ''}
+          {training ? `Step ${Math.min(coach + 1, TRAINING.length)} of ${TRAINING.length} · learn by doing` : `${c.setting.icon} ${mode} · ⏱ ${clock(p.seconds)}${p.mistakes ? ` · ✕ ${p.mistakes}` : ''}`}
         </Text>
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -211,7 +232,7 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       <Text style={styles.cluesTitle}>Clues · tap one to cross it off</Text>
       {c.texts.map((t, i) => {
         const struck = p.struck.includes(i);
-        const lit = hint?.clue === i;
+        const lit = training ? step?.clue === i : hint?.clue === i;
         return (
           <Pressable
             key={i}
@@ -234,11 +255,19 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
 
   const tools = (
     <View style={styles.tools}>
-      <IconBtn icon="↶" label="Undo" onPress={doUndo} disabled={undo.length === 0} />
-      <IconBtn icon="?" label="Hint (costs a star)" onPress={askHint} />
+      {training ? null : (
+        <>
+          <IconBtn icon="↶" label="Undo" onPress={doUndo} disabled={undo.length === 0} />
+          <IconBtn icon="?" label="Hint (costs a star)" onPress={askHint} />
+        </>
+      )}
       <Btn
         title="Accuse"
         onPress={() => {
+          if (step && !step.accuse) {
+            flash('First follow the coach and fill in the grid.');
+            return;
+          }
           setWrongMsg(null);
           setAccusing(true);
         }}
@@ -247,16 +276,33 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
     </View>
   );
 
-  const hintBox = hint ? (
+  const coachBox = step ? (
+    <Animated.View key={coach} entering={FadeInDown.duration(200)} style={styles.coach}>
+      <Text style={styles.coachTitle}>🕵️ Coach</Text>
+      <Text style={styles.coachText}>{step.text}</Text>
+      <View style={styles.coachRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Skip the training" hitSlop={8} onPress={onBack}>
+          <Text style={styles.coachSkip}>Skip training</Text>
+        </Pressable>
+        {!step.cell && !step.accuse ? <Btn title="Next" onPress={() => setCoach(coach + 1)} style={{ paddingVertical: 8, minWidth: 110 }} /> : null}
+      </View>
+    </Animated.View>
+  ) : null;
+
+  const hintBox = coachBox ?? (hint ? (
     <Animated.View entering={FadeInDown.duration(180)} style={[styles.hintBox, hint.wrong && { borderColor: C.bad }]}>
       <Text style={styles.hintText}>{hint.text}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Close hint" hitSlop={10} onPress={() => setHint(null)}>
         <Text style={styles.hintClose}>✕</Text>
       </Pressable>
     </Animated.View>
-  ) : null;
+  ) : null);
 
-  const grid = <Grid c={c} marks={p.marks} hint={hint?.cell ?? null} size={size} onTap={tap} />;
+  // card buttons: stacked upright, side by side sideways (so they stay on screen)
+  const actions = (...btns: ReactNode[]) => <View style={wide ? styles.actionsRow : styles.actionsCol}>{btns}</View>;
+  const fill = wide ? { flex: 1 } : undefined;
+
+  const grid = <Grid c={c} marks={p.marks} hint={step ? (step.cell ?? null) : (hint?.cell ?? null)} size={size} onTap={tap} />;
 
   return (
     <Screen>
@@ -300,9 +346,9 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       {/* who, where, with what */}
       {accusing ? (
         <Overlay back="rgba(20,18,30,0.55)">
-          <Animated.View entering={ZoomIn.duration(220)} style={styles.card}>
+          <Animated.View entering={ZoomIn.duration(220)} style={[styles.card, wide && styles.cardWide]}>
             <Text style={[T.h2, { textAlign: 'center' }]}>Make your accusation</Text>
-            <Text style={styles.pickLabel}>Who took {c.treasure}?</Text>
+            <Text style={[styles.pickLabel, wide && { marginTop: 6 }]}>Who took {c.treasure}?</Text>
             <View style={styles.pickRow}>
               {c.suspects.map((s, i) => (
                 <Choice key={i} on={pick.who === i} label={s.name} onPress={() => {
@@ -311,7 +357,7 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
                   }} dot={s.color} />
               ))}
             </View>
-            <Text style={styles.pickLabel}>Where were they?</Text>
+            <Text style={[styles.pickLabel, wide && { marginTop: 6 }]}>Where were they?</Text>
             <View style={styles.pickRow}>
               {c.rooms.map((r, i) => (
                 <Choice key={i} on={pick.where === i} label={`${r.icon} ${r.name}`} onPress={() => {
@@ -320,7 +366,7 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
                   }} />
               ))}
             </View>
-            <Text style={styles.pickLabel}>What did they carry?</Text>
+            <Text style={[styles.pickLabel, wide && { marginTop: 6 }]}>What did they carry?</Text>
             <View style={styles.pickRow}>
               {c.items.map((t, i) => (
                 <Choice key={i} on={pick.what === i} label={`${t.icon} ${t.name}`} onPress={() => {
@@ -334,9 +380,11 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
                 {wrongMsg}
               </Animated.Text>
             ) : null}
-            <Btn title="Accuse!" disabled={pick.who < 0 || pick.where < 0 || pick.what < 0} onPress={submit} style={{ marginTop: 14 }} />
-            <Btn title="Keep investigating" kind="light" onPress={() => setAccusing(false)} style={{ marginTop: 10 }} />
-            <Text style={[T.body, { textAlign: 'center', fontSize: 13, marginTop: 8 }]}>A wrong accusation costs a star.</Text>
+            {actions(
+              <Btn key="a" title="Accuse!" disabled={pick.who < 0 || pick.where < 0 || pick.what < 0} onPress={submit} style={fill} />,
+              <Btn key="k" title="Keep investigating" kind="light" onPress={() => setAccusing(false)} style={fill} />,
+            )}
+            <Text style={[T.body, { textAlign: 'center', fontSize: 13, marginTop: 8 }]}>{training ? 'In training, a wrong guess costs nothing.' : 'A wrong accusation costs a star.'}</Text>
           </Animated.View>
         </Overlay>
       ) : null}
@@ -344,7 +392,7 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       {/* paused */}
       {paused ? (
         <Overlay back="rgba(20,18,30,0.55)">
-          <Animated.View entering={ZoomIn.duration(200)} style={styles.card}>
+          <Animated.View entering={ZoomIn.duration(200)} style={[styles.card, wide && styles.cardWide]}>
             <Text style={[T.h2, { textAlign: 'center', marginBottom: 12 }]}>Paused</Text>
             <Btn title="Resume" onPress={() => setPaused(false)} />
             <Btn
@@ -368,10 +416,22 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       ) : null}
 
       {/* solved */}
-      {solved ? (
+      {solved && training ? (
         <Overlay back="rgba(20,18,30,0.6)">
           <Confetti />
-          <Animated.View entering={ZoomIn.duration(300)} style={styles.card}>
+          <Animated.View entering={ZoomIn.duration(300)} style={[styles.card, wide && styles.cardWide]}>
+            <Text style={[T.h2, { textAlign: 'center' }]}>Training complete!</Text>
+            <Text style={styles.reveal}>{reveal(c)}</Text>
+            <Text style={[styles.rule, wide && styles.ruleWide]}>🔍 Every case works like this: read a clue, mark ✓ or ✕, and when a row has only one empty square left, that one is the answer.</Text>
+            <Text style={[styles.rule, wide && styles.ruleWide]}>🔗 Combine facts: a person and a thing in the same room belong together.</Text>
+            <Text style={[styles.rule, wide && styles.ruleWide]}>💡 Stuck in a real case? The ? button shows the next square and why (it costs a star).</Text>
+            {actions(<Btn key="s" title="Start case 1" onPress={() => onNext(1)} style={fill} />, <Btn key="m" title="Menu" kind="light" onPress={onBack} style={fill} />)}
+          </Animated.View>
+        </Overlay>
+      ) : solved ? (
+        <Overlay back="rgba(20,18,30,0.6)">
+          <Confetti />
+          <Animated.View entering={ZoomIn.duration(300)} style={[styles.card, wide && styles.cardWide]}>
             <Text style={[T.h2, { textAlign: 'center' }]}>Case closed!</Text>
             <Text style={styles.stars}>{'★'.repeat(solved.stars)}<Text style={{ color: C.line }}>{'★'.repeat(3 - solved.stars)}</Text></Text>
             <Text style={styles.reveal}>{reveal(c)}</Text>
@@ -381,30 +441,30 @@ export function CaseScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
               {p.hints ? ` · ${p.hints} hint${p.hints > 1 ? 's' : ''}` : ''}
             </Text>
             {solved.stars < 3 ? <Text style={[T.body, { textAlign: 'center', fontSize: 13, marginTop: 4 }]}>Solve with no hints and no wrong accusation for 3 stars.</Text> : null}
-            {puzzle.kind === 'case' && puzzle.num < CASES ? <Btn title={`Next case (${puzzle.num + 1})`} onPress={() => onNext(puzzle.num + 1)} style={{ marginTop: 14 }} /> : null}
-            <Btn title="Share" kind="light" onPress={share} style={{ marginTop: 10 }} />
-            <Btn title={puzzle.kind === 'daily' ? 'Menu' : 'All cases'} kind="light" onPress={onBack} style={{ marginTop: 10 }} />
+            {actions(
+              puzzle.kind === 'case' && puzzle.num < CASES ? <Btn key="n" title={`Next case (${puzzle.num + 1})`} onPress={() => onNext(puzzle.num + 1)} style={fill} /> : null,
+              <Btn key="s" title="Share" kind="light" onPress={share} style={fill} />,
+              <Btn key="b" title={puzzle.kind === 'daily' ? 'Menu' : 'All cases'} kind="light" onPress={onBack} style={fill} />,
+            )}
           </Animated.View>
         </Overlay>
       ) : null}
 
-      {/* first time: how to play */}
+      {/* first time here without the training: offer it (it teaches by doing, in about a minute) */}
       {intro1 ? (
         <Overlay back="rgba(20,18,30,0.55)">
-          <Animated.View entering={FadeIn.duration(250)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>How to solve a case</Text>
-            <Text style={styles.rule}>🕵️ Everyone was in a different room and carried a different item. One of them is the thief.</Text>
-            <Text style={styles.rule}>📝 Every clue is true. Tap a square in the grid to mark ✕ (no), tap again for ✓ (yes).</Text>
-            <Text style={styles.rule}>🔗 Combine facts: if Ava was in the Kitchen and the camera was in the Kitchen, Ava had the camera.</Text>
-            <Text style={styles.rule}>⚖️ When you know who, where and with what, press Accuse.</Text>
-            <Text style={styles.rule}>⭐ No hints and no wrong accusation for 3 stars. Every case can be solved by logic alone.</Text>
+          <Animated.View entering={FadeIn.duration(250)} style={[styles.card, wide && styles.cardWide]}>
+            <Text style={[T.h2, { textAlign: 'center' }]}>New to Alibi?</Text>
+            <Text style={styles.rule}>🕵️ A coach walks you through a small case, one square at a time. It takes about a minute.</Text>
+            <Btn title="Show me how (1 minute)" onPress={onTraining} style={{ marginTop: 14 }} />
             <Btn
-              title="Start investigating"
+              title="I know how to play"
+              kind="light"
               onPress={() => {
                 markIntroSeen();
                 setIntro1(false);
               }}
-              style={{ marginTop: 12 }}
+              style={{ marginTop: 10 }}
             />
           </Animated.View>
         </Overlay>
@@ -453,6 +513,7 @@ const styles = StyleSheet.create({
   hintClose: { fontFamily: FONT.bold, fontSize: 16, color: C.soft },
   noteWrap: { position: 'absolute', left: 0, right: 0, top: '40%', alignItems: 'center' },
   note: { backgroundColor: 'rgba(31,36,51,0.92)', color: '#FFFFFF', fontFamily: FONT.semi, fontSize: 15, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 14, overflow: 'hidden', maxWidth: '86%', textAlign: 'center' },
+  cardWide: { maxWidth: 640, padding: 14, paddingHorizontal: 20 },
   card: { backgroundColor: C.card, borderRadius: 26, padding: 20, width: '100%', maxWidth: 460, alignSelf: 'center' },
   pickLabel: { fontFamily: FONT.semi, fontSize: 15, color: C.soft, marginTop: 12, marginBottom: 6 },
   pickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -463,5 +524,13 @@ const styles = StyleSheet.create({
   stars: { fontSize: 40, color: C.gold, textAlign: 'center', marginVertical: 6, letterSpacing: 4 },
   reveal: { fontFamily: FONT.semi, fontSize: 16, color: C.ink, textAlign: 'center', marginBottom: 8, lineHeight: 22 },
   wrong: { fontFamily: FONT.bold, fontSize: 15, color: C.bad, textAlign: 'center', marginTop: 12 },
+  coach: { backgroundColor: '#FFF7E0', borderColor: C.gold, borderWidth: 2, borderRadius: 16, padding: 12, gap: 6 },
+  coachTitle: { fontFamily: FONT.bold, fontSize: 13, color: C.accentDark },
+  coachText: { fontFamily: FONT.semi, fontSize: 15, color: C.ink, lineHeight: 21 },
+  coachRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 36 },
+  coachSkip: { fontFamily: FONT.semi, fontSize: 13, color: C.soft, textDecorationLine: 'underline', paddingVertical: 6 },
+  actionsCol: { gap: 10, marginTop: 14 },
+  actionsRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  ruleWide: { marginTop: 4, fontSize: 14, lineHeight: 19 },
   rule: { fontFamily: FONT.body, fontSize: 15, color: C.ink, marginTop: 10, lineHeight: 21 },
 });
