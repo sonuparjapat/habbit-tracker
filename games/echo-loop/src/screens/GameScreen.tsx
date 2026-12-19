@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming, Z
 import { Board } from '../components/Board';
 import { Controls } from '../components/Controls';
 import { Confetti } from '../components/Confetti';
-import { Btn, IconBtn, Screen, T, Overlay, Sides } from '../components/ui';
+import { Btn, IconBtn, Screen, T, Overlay, Sides, TurnBtn } from '../components/ui';
 import { PLATE, replay, solve, starsFor, stepFrom, occupancy, type Run } from '../engine/echo';
 import { dailyLevel, isHard, LEVEL_COUNT, loadLevel } from '../engine/levels';
 import { play, vibrate } from '../sound';
@@ -187,7 +187,10 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
             {puzzle.kind === 'level' && isHard(puzzle.level) ? <Text style={styles.hard}>Hard</Text> : null}
           </View>
         </View>
-        <IconBtn icon="⟳" label="Restart level" onPress={restart} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TurnBtn />
+          <IconBtn icon="⟳" label="Restart level" onPress={restart} />
+        </View>
       </View>
 
       <View style={styles.ticks} accessible accessibilityLabel={`Tick ${t} of ${level.T}`}>

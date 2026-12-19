@@ -4,7 +4,7 @@ import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
 import { Room, ROLL_MS_PER_CELL, TURN_MS } from '../components/Room';
 import { TurnControls } from '../components/TurnControls';
-import { Btn, IconBtn, Screen, T, Overlay, Sides } from '../components/ui';
+import { Btn, IconBtn, Screen, T, Overlay, Sides, TurnBtn } from '../components/ui';
 import { dailyInfo, extendedLimit, levelInfo, prepareLevel, solve, starsFor, turnRoom, type LevelInfo, type State, type Turn } from '../engine/room';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishLevel, todayKey, useSave } from '../store';
@@ -183,7 +183,10 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
             Turns {moves} · par {info.par}
           </Text>
         </View>
-        <IconBtn icon="⟳" label="Restart level" onPress={restart} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TurnBtn />
+          <IconBtn icon="⟳" label="Restart level" onPress={restart} />
+        </View>
       </View>
 
       <View style={styles.badges}>

@@ -11,6 +11,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { StagesScreen } from './src/screens/StagesScreen';
 import { SettingsSheet } from './src/screens/SettingsSheet';
 import { initSound, syncMusic } from './src/sound';
+import { lockScreen } from './src/screen';
 import { isLoaded, loadSave, useSave } from './src/store';
 import { C } from './src/theme';
 
@@ -33,12 +34,19 @@ export default function App() {
   const [fontsReady] = useFonts({ Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold });
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  useSave(); // re-render once the saved game has loaded
+  const save = useSave(); // re-render once the saved game has loaded
   const ready = fontsReady && isLoaded();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+
+  // Hill Rush always runs sideways (a side-view drive needs the width). With tilt steering it also
+  // stays on the side it is on now, so a strong tilt can never flip the picture over.
+  const tiltOn = isLoaded() && save.settings.controls === 'tilt';
+  useEffect(() => {
+    lockScreen('sideways', tiltOn);
+  }, [tiltOn]);
 
   // Load the saved game and sounds once, then start the music (if it's switched on)
   useEffect(() => {

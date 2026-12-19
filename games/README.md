@@ -36,7 +36,8 @@ We work **one game at a time**: the next game starts only after the current one 
 
 ### Edge cases
 - [ ] The Android back button works on every screen (closes sheets, goes back, then leaves the app).
-- [ ] Auto-rotate: works upright and sideways (`"orientation": "default"`), re-lays itself out when the phone turns mid-game, and nothing sits under the notch. A game that truly needs a wide screen (like Hill Rush) is landscape-only (`"landscape"` + Android `sensorLandscape`, so both sideways directions work). Small phones (360 px wide) and tablets both fit.
+- [ ] Screen direction: the player turns the game with the phone-icon button (home, in play, Settings → Play sideways); the phone's own auto-rotate is ignored, so tilt controls never spin the screen. Games that need width (side-view driving) are sideways-only. Nothing overlaps upright or sideways (HUD, toasts, cards, notch), tilt is read in screen directions, and turning mid-game keeps the level. Small phones (360 px wide) and tablets both fit.
+- [ ] Scenery: a themed backdrop (birds, trees, buildings, mountains, people…) that makes the game feel alive, never behind text or buttons, still with reduced motion and Smooth mode.
 - [ ] App killed mid-level: progress isn't lost. Saves from older versions still load (fields merged with defaults).
 - [ ] No internet: everything still works.
 - [ ] Phone on silent: sounds respect it. Low-end phones: no level takes long to generate (measure the worst case).

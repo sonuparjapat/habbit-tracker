@@ -42,6 +42,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
   const [intro, setIntro] = useState(!save.seenIntro);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const run = useRef<Run | null>(null);
+  const hudH = useRef(120); // height of the top bar + messages, so the camera keeps the car below it
   const live = useRef({ paused: false, intro: !save.seenIntro, width, height, lowFx: save.settings.lowFx, levels: save.levels, vehicle: save.vehicle, bestBefore: 0 });
   useEffect(() => {
     live.current = { ...live.current, paused, intro, width, height, lowFx: save.settings.lowFx };
@@ -117,7 +118,13 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
       const k = Math.min(L.width / VIEW_W, L.height / VIEW_H); // sideways, the view gets wider but the car stays a sensible size
       const p = r.chassis.getPosition();
       camX += (p.x + 0.22 * (L.width / k) + Math.max(0, speedOf(r)) * 0.2 - camX) * Math.min(1, dtReal * 6);
-      camY += (p.y - 0.05 * (L.height / k) - camY) * Math.min(1, dtReal * 5);
+      // the car rides a little below the middle, so jumps have room and never reach the top bar
+      camY += (p.y + (0.1 * L.height) / k - camY) * Math.min(1, dtReal * 5);
+      const carY = (camY - p.y) * k + L.height / 2;
+      const minY = Math.min(hudH.current + 1.2 * k, L.height * 0.6);
+      const maxY = L.height - 1.0 * k;
+      if (carY < minY) camY = p.y + (minY - L.height / 2) / k;
+      else if (carY > maxY) camY = p.y + (maxY - L.height / 2) / k;
       picture.value = drawWorld(r, { w: L.width, h: L.height, k, camX, camY, lowFx: L.lowFx });
       frame++;
       if (frame % 6 === 0) setHud({ metres: Math.floor(r.dist), coins: r.coins, fuel: r.fuel / r.maxFuel, speed: Math.abs(speedOf(r)), over: r.over });
@@ -175,6 +182,16 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
   const title = drive.kind === 'daily' ? 'Daily drive' : stage.name;
   const best = drive.kind === 'daily' ? save.daily.score : save.best[stageKey] ?? 0;
 
+  const wide = width > height; // sideways: the fuel gauge sits in the top row and leaves the sky free
+  const fuelBar = (
+    <View style={styles.fuelRow} accessible accessibilityLabel={`Fuel ${Math.round(hud.fuel * 100)} percent`} pointerEvents="none">
+      <Text style={styles.fuelIcon}>⛽</Text>
+      <View style={styles.fuelTrack}>
+        <View style={[styles.fuelFill, { width: `${Math.max(0, Math.min(100, hud.fuel * 100))}%`, backgroundColor: hud.fuel < 0.25 ? C.bad : C.good }]} />
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.root}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: stage.sky1 }]} />
@@ -182,7 +199,12 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
       <Controls mode={save.settings.controls} setPedal={setPedal} active={playing} />
 
       {/* top bar */}
-      <View style={[styles.top, { paddingTop: insets.top + 6, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]} pointerEvents="box-none">
+      <View
+        style={[styles.top, { paddingTop: insets.top + 6, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]}
+        pointerEvents="box-none"
+        onLayout={(e) => {
+          hudH.current = e.nativeEvent.layout.height;
+        }}>
         <View style={styles.row}>
           <Pressable
             accessibilityRole="button"
@@ -197,6 +219,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
               <View style={styles.bar} />
             </View>
           </Pressable>
+          {wide ? <View style={{ width: Math.min(220, width * 0.24) }}>{fuelBar}</View> : null}
           <View style={{ flex: 1, alignItems: 'center' }} pointerEvents="none">
             <Text style={styles.dist} accessibilityLabel={`${hud.metres} metres`}>
               {hud.metres} m
@@ -211,12 +234,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
             <Text style={styles.coinNum}>{hud.coins}</Text>
           </View>
         </View>
-        <View style={styles.fuelRow} accessible accessibilityLabel={`Fuel ${Math.round(hud.fuel * 100)} percent`} pointerEvents="none">
-          <Text style={styles.fuelIcon}>⛽</Text>
-          <View style={styles.fuelTrack}>
-            <View style={[styles.fuelFill, { width: `${Math.max(0, Math.min(100, hud.fuel * 100))}%`, backgroundColor: hud.fuel < 0.25 ? C.bad : C.good }]} />
-          </View>
-        </View>
+        {wide ? null : fuelBar}
         <View pointerEvents="none" style={styles.toasts}>
           {toasts.map((t) => (
             <Animated.Text key={t.id} entering={ZoomIn.duration(150)} exiting={FadeOut.duration(250)} style={styles.toast}>
@@ -323,8 +341,8 @@ const styles = StyleSheet.create({
   fuelIcon: { fontSize: 16 },
   fuelTrack: { flex: 1, height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
   fuelFill: { height: 12, borderRadius: 6 },
-  toasts: { alignItems: 'center', gap: 2, minHeight: 60 },
-  toast: { fontFamily: FONT.bold, fontSize: 24, color: C.gold, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
+  toasts: { alignItems: 'center', gap: 2, minHeight: 34 },
+  toast: { fontFamily: FONT.bold, fontSize: 21, color: C.gold, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5,10,30,0.72)' },
   overlayIn: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, borderWidth: 1, borderColor: C.cardLight },

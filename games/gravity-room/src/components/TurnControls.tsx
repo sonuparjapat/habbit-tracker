@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { Accelerometer } from 'expo-sensors';
+import { toScreen, useScreenTurn } from '../screen';
 import { C, FONT } from '../theme';
 
 /** How the player turns the room. Chosen in Settings; every option sends the same turns. */
@@ -85,6 +86,7 @@ const TILT_ON = 0.35; // g: how far to tilt for a turn
 const TILT_OFF = 0.12; // g: level it again before the next turn
 
 function TiltPad({ disabled, glow, onTurn }: Omit<Props, 'mode' | 'middle'>) {
+  const turn = useScreenTurn(); // which way the screen faces, so tilting right always means the screen's right
   const [ok, setOk] = useState<boolean | null>(null);
   const [lean, setLean] = useState(0);
   const live = useRef({ onTurn, disabled, zero: null as number | null, armed: true, last: 0 });
@@ -96,6 +98,7 @@ function TiltPad({ disabled, glow, onTurn }: Omit<Props, 'mode' | 'middle'>) {
   useEffect(() => {
     let sub: { remove: () => void } | null = null;
     let cancelled = false;
+    let seen = -1; // which way the screen was turned when the tilt was centred
     const start = async () => {
       const available = await Accelerometer.isAvailableAsync().catch(() => false);
       if (cancelled) return;
@@ -105,8 +108,14 @@ function TiltPad({ disabled, glow, onTurn }: Omit<Props, 'mode' | 'middle'>) {
       }
       try {
         Accelerometer.setUpdateInterval(60);
-        sub = Accelerometer.addListener(({ x }) => {
+        sub = Accelerometer.addListener((raw) => {
           const l = live.current;
+          // read the tilt the way the SCREEN is turned, and re-centre if the screen was turned
+          if (seen !== turn.current) {
+            seen = turn.current;
+            l.zero = null;
+          }
+          const { x } = toScreen(raw.x, raw.y, turn.current);
           l.last = x;
           if (l.zero === null) l.zero = x; // the way you hold the phone now counts as level
           const dx = -(x - l.zero); // Android: tilting the right edge down makes x go negative
@@ -140,7 +149,7 @@ function TiltPad({ disabled, glow, onTurn }: Omit<Props, 'mode' | 'middle'>) {
       app.remove();
       stop();
     };
-  }, []);
+  }, [turn]);
 
   const centre = () => {
     live.current.zero = live.current.last;

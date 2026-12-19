@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Arena, drawWorld } from '../components/Arena';
 import { Confetti } from '../components/Confetti';
 import { Controls, type MoveInput } from '../components/Controls';
-import { Btn, T, Overlay } from '../components/ui';
+import { Btn, T, Overlay, TurnBtn } from '../components/ui';
 import {
   setView, PASSIVES, PASSIVE_MAX, WEAPONS, WEAPON_MAX, chooseUpgrade, createRun, dailySeed, nightLength, resultOf, step,
   type PassiveId, type Result, type UpgradeId, type WeaponId, type World,
@@ -264,6 +264,10 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
         <Overlay back="rgba(5,4,20,0.72)">
           <View style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center', marginBottom: 14 }]}>Paused</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 14 }}>
+              <TurnBtn />
+              <Text style={T.body}>Turn the screen</Text>
+            </View>
             <Btn title="Resume" onPress={() => setPaused(false)} />
             <Btn title="Restart" kind="light" onPress={restart} style={{ marginTop: 10 }} />
             <Btn title="Leave run" kind="light" onPress={onBack} style={{ marginTop: 10 }} />

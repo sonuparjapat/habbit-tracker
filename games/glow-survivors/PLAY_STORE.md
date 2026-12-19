@@ -6,7 +6,7 @@ Everything needed to publish **Glow Survivors** (`com.ajay84sia.glowsurvivors`) 
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/glow-survivors/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/glow-survivors` → `npx eas-cli@latest init`
-- [ ] **Phone test is important for this game** (it was only tested in a browser): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth movement (if it stutters, turn on Settings → Smooth mode), the three controls (joystick, buttons, tilt; tilt only works on a real phone, so check the direction feels right), night 1, a boss fight, pause, the level-up cards, the shop, the daily run and endless mode. Turn the phone sideways and back (auto-rotate on) in the menu and in the middle of a level: everything must fit and nothing may restart.
+- [ ] **Phone test is important for this game** (it was only tested in a browser): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth movement (if it stutters, turn on Settings → Smooth mode), the three controls (joystick, buttons, tilt; tilt only works on a real phone, so check the direction feels right), night 1, a boss fight, pause, the level-up cards, the shop, the daily run and endless mode. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app

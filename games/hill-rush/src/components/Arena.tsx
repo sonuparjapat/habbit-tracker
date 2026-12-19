@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 import { Canvas, createPicture, Picture, PaintStyle, Skia, TileMode, type SkCanvas, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { type SharedValue } from 'react-native-reanimated';
 import { obstacleShape, type Run, type StageDef } from '../engine/hill';
+import { birds, midProps, mountains, nearProps, planet } from './scenery';
 
 /** What the camera sees: screen size in pixels, pixels per metre, the world point at the screen centre, and the clock. */
 export type View2 = { w: number; h: number; k: number; camX: number; camY: number; lowFx: boolean };
@@ -54,15 +55,14 @@ function sky(stage: StageDef, h: number) {
 }
 
 /** A hill silhouette: a polygon along a sine curve, scrolling slower than the ground to give depth. */
+const hillY = (v: View2, parallax: number, amp: number, base: number, wave: number, sx: number) => {
+  const wx = (sx - v.w / 2) / v.k + v.camX * parallax;
+  return base + Math.sin(wx * wave) * amp + Math.sin(wx * wave * 2.3 + 1.7) * amp * 0.4;
+};
 function hills(c: SkCanvas, v: View2, parallax: number, amp: number, base: number, wave: number, hex: string, alpha: number) {
   const pb = Skia.PathBuilder.Make();
-  const ox = v.camX * parallax;
   pb.moveTo(0, v.h);
-  for (let sx = 0; sx <= v.w + 16; sx += 16) {
-    const wx = (sx - v.w / 2) / v.k + ox;
-    const y = base + Math.sin(wx * wave) * amp + Math.sin(wx * wave * 2.3 + 1.7) * amp * 0.4;
-    pb.lineTo(sx, y);
-  }
+  for (let sx = 0; sx <= v.w + 16; sx += 16) pb.lineTo(sx, hillY(v, parallax, amp, base, wave, sx));
   pb.lineTo(v.w + 16, v.h);
   pb.close();
   c.drawPath(pb.build(), fill(hex, alpha));
@@ -101,12 +101,32 @@ export function drawWorld(run: Run, v: View2): SkPicture {
         c.drawCircle(cx - 22, cy + 6, 14, fill('#FFFFFF', 0.7));
       }
     }
-    // far hills
-    hills(c, v, 0.25, 22, v.h * 0.55 + (v.camY * k) * 0.05, 0.05, st.hill, 0.5);
-    hills(c, v, 0.5, 30, v.h * 0.64 + (v.camY * k) * 0.1, 0.08, st.hill, 0.85);
+    // scenery far away: planet, birds, mountains, then two hill lines with houses (or pyramids, domes…) between them
+    const key = run.cfg.stage;
+    const look = { ...v, t: run.t };
+    planet(c, look, key, fill);
+    birds(c, look, key, fill);
+    mountains(c, look, key, fill);
+    hills(c, v, 0.25, 22, v.h * 0.55 + v.camY * k * 0.05, 0.05, st.hill, 0.5);
+    const nearBase = v.h * 0.64 + v.camY * k * 0.1;
+    if (!v.lowFx) midProps(c, look, key, fill, 0.5, (sx) => hillY(v, 0.5, 30, nearBase, 0.08, sx));
+    hills(c, v, 0.5, 30, nearBase, 0.08, st.hill, 0.85);
+
+    // trees and props beside the road (behind the car)
+    const t = run.terrain;
+    const groundAt = (wx: number) => {
+      const i = Math.floor(wx / 0.8);
+      if (i < 0 || i + 1 >= t.ys.length) return null;
+      const f = wx / 0.8 - i;
+      return t.ys[i] * (1 - f) + t.ys[i + 1] * f;
+    };
+    const slopeAt = (wx: number) => {
+      const i = Math.floor(wx / 0.8);
+      return i < 0 || i + 1 >= t.ys.length ? 9 : (t.ys[i + 1] - t.ys[i]) / 0.8;
+    };
+    nearProps(c, look, key, fill, groundAt, slopeAt);
 
     // terrain
-    const t = run.terrain;
     const x0 = v.camX - v.w / 2 / k - 2;
     const x1 = v.camX + v.w / 2 / k + 2;
     const i0 = Math.max(0, Math.floor(x0 / 0.8));

@@ -4,9 +4,10 @@
  * Android backup is switched off in app.json, so uninstalling the game removes all of it.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { ScreenMode } from './screen';
 import { useSyncExternalStore } from 'react';
 
-export type Settings = { music: boolean; sound: boolean; vibration: boolean; notebook: boolean };
+export type Settings = { music: boolean; sound: boolean; vibration: boolean; notebook: boolean } & { screen: ScreenMode };
 export type Save = {
   unlocked: number; // highest level the player may open
   stars: Record<string, number>; // level number → best stars (1–3)
@@ -20,7 +21,7 @@ const fresh = (): Save => ({
   unlocked: 1,
   stars: {},
   daily: { last: null, streak: 0, best: 0 },
-  settings: { music: true, sound: true, vibration: true, notebook: true },
+  settings: { music: true, sound: true, vibration: true, notebook: true, screen: 'upright' },
   names: ['Player 1', 'Player 2', 'Player 3', 'Player 4'],
 });
 

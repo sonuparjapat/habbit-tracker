@@ -4,13 +4,17 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { play, vibrate } from '../sound';
+import { updateSettings, useSave } from '../store';
 import { C, FONT } from '../theme';
+import { Backdrop } from './Backdrop';
 
 /** Warm stall background behind every screen, respecting the phone's notch and home bar. */
-export function Screen({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+/** Every screen: the background colour, the scenery (`home` shows the full scene, others a calm one) and safe margins. */
+export function Screen({ children, style, scene = 'calm' }: { children: ReactNode; style?: StyleProp<ViewStyle>; scene?: 'home' | 'calm' }) {
   const insets = useSafeAreaInsets();
   return (
     <LinearGradient colors={[C.bgTop, C.bgBottom]} style={{ flex: 1 }}>
+      <Backdrop home={scene === 'home'} />
       <View style={[{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }, style]}>{children}</View>
     </LinearGradient>
   );
@@ -137,3 +141,36 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: -6, right: -6, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   badgeText: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 12 },
 });
+
+/** A tiny phone drawing: upright or lying on its side. */
+function PhoneGlyph({ sideways }: { sideways: boolean }) {
+  const color = StyleSheet.flatten(styles.iconText)?.color ?? C.ink;
+  return (
+    <View style={{ width: sideways ? 26 : 17, height: sideways ? 17 : 26, borderRadius: 5, borderWidth: 2.5, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color, position: 'absolute', ...(sideways ? { right: 2 } : { bottom: 2 }) }} />
+    </View>
+  );
+}
+
+/**
+ * Turns the game sideways or back upright. Only this button (or Settings) turns the screen:
+ * the phone's own auto-rotate is ignored, so tilting the phone to play never spins the game.
+ */
+export function TurnBtn() {
+  const save = useSave();
+  const sideways = save.settings.screen === 'sideways';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={sideways ? 'Turn the game upright' : 'Turn the game sideways'}
+      hitSlop={6}
+      onPress={() => {
+        play('tap');
+        vibrate.tap();
+        updateSettings({ screen: sideways ? 'upright' : 'sideways' });
+      }}
+      style={({ pressed }) => [styles.icon, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+      <PhoneGlyph sideways={!sideways} />
+    </Pressable>
+  );
+}

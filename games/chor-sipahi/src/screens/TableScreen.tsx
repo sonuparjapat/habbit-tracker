@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Chit } from '../components/Chit';
 import { Confetti } from '../components/Confetti';
-import { Btn, IconBtn, Overlay, Screen, T, useWide } from '../components/ui';
+import { Btn, IconBtn, Overlay, Screen, T, useWide, TurnBtn } from '../components/ui';
 import {
   botFace,
   botGuess,
@@ -389,11 +389,14 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
         <IconBtn icon="‹" label="Back" onPress={onBack} />
         <View style={{ alignItems: 'center', flex: 1 }}>
           <Text style={T.h2}>{puzzle.kind === 'daily' ? 'Daily table' : `Table ${puzzle.level}`}</Text>
-          <Text style={T.body}>
+          <Text style={T.body} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             Round {Math.min(round + 1, spec.rounds)} of {spec.rounds} · 3★ at {spec.target}+
           </Text>
         </View>
-        <IconBtn icon="⟳" label="Restart table" onPress={restart} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TurnBtn />
+          <IconBtn icon="⟳" label="Restart table" onPress={restart} />
+        </View>
       </View>
 
       <View style={styles.toolbar}>

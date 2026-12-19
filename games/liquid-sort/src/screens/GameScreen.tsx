@@ -3,7 +3,7 @@ import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-nat
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
 import { Glass } from '../components/Glass';
-import { Btn, IconBtn, Screen, T, Overlay, Sides } from '../components/ui';
+import { Btn, IconBtn, Screen, T, Overlay, Sides, TurnBtn } from '../components/ui';
 import { canPour, dailyInfo, extendedLimit, isComplete, isSolved, levelInfo, pour, prepareLevel, solve, starsFor, type Board, type LevelInfo, type Move } from '../engine/puzzle';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishLevel, todayKey, useSave } from '../store';
@@ -236,7 +236,10 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
             Moves {moves} · par {info.par}
           </Text>
         </View>
-        <IconBtn icon="⟳" label="Restart level" onPress={restart} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TurnBtn />
+          <IconBtn icon="⟳" label="Restart level" onPress={restart} />
+        </View>
       </View>
 
       <View style={styles.badges}>

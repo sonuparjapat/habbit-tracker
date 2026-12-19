@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Chit } from '../components/Chit';
-import { Btn, IconBtn, Screen, Split, T } from '../components/ui';
+import { Btn, IconBtn, Screen, Split, T, TurnBtn } from '../components/ui';
 import { todayKey, totalStars, useSave } from '../store';
 import { C, FONT } from '../theme';
 
@@ -12,8 +12,9 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onFamily, onSettings }: 
   const doneToday = save.daily.last === todayKey();
 
   return (
-    <Screen>
-      <View style={{ alignItems: 'flex-end' }}>
+    <Screen scene="home">
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+        <TurnBtn />
         <IconBtn icon="⚙" label="Settings" onPress={onSettings} />
       </View>
       <Split

@@ -4,12 +4,13 @@
  * Android backup is switched off in app.json, so uninstalling the game removes all of it.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { ScreenMode } from './screen';
 import { useSyncExternalStore } from 'react';
 import { META_MAX, metaCost, noMeta, type Meta } from './engine/glow';
 
 export type ControlMode = 'joystick' | 'buttons' | 'tilt';
 export type Toggle = 'music' | 'sound' | 'vibration' | 'lowFx';
-export type Settings = Record<Toggle, boolean> & { controls: ControlMode };
+export type Settings = Record<Toggle, boolean> & { controls: ControlMode } & { screen: ScreenMode };
 export type Save = {
   unlocked: number; // highest night the player may open
   stars: Record<string, number>; // night → best stars (1–3)
@@ -30,7 +31,7 @@ const fresh = (): Save => ({
   bestEndless: 0,
   daily: { last: null, streak: 0, best: 0, score: 0 },
   seenIntro: false,
-  settings: { music: true, sound: true, vibration: true, lowFx: false, controls: 'joystick' },
+  settings: { music: true, sound: true, vibration: true, lowFx: false, controls: 'joystick', screen: 'upright' },
 });
 
 let state: Save = fresh();

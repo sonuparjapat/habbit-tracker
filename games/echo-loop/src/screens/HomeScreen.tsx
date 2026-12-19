@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Board } from '../components/Board';
-import { Btn, IconBtn, Screen, T, Split } from '../components/ui';
+import { Btn, IconBtn, Screen, T, Split, TurnBtn } from '../components/ui';
 import { replay } from '../engine/echo';
 import { loadLevel } from '../engine/levels';
 import { todayKey, totalStars, useSave } from '../store';
@@ -24,8 +24,9 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onSettings }: Props) {
   }, []);
 
   return (
-    <Screen>
-      <View style={{ alignItems: 'flex-end' }}>
+    <Screen scene="home">
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+        <TurnBtn />
         <IconBtn icon="⚙" label="Settings" onPress={onSettings} />
       </View>
       <Split

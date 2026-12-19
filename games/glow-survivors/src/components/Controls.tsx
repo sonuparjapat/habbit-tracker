@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { Accelerometer } from 'expo-sensors';
+import { toScreen, useScreenTurn } from '../screen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ControlMode } from '../store';
 import { C, FONT } from '../theme';
@@ -120,6 +121,7 @@ const TILT_FULL = 0.45; // g of tilt that means full speed
 const TILT_DEAD = 0.05;
 
 function TiltDot({ setMove, active }: Omit<Props, 'mode'>) {
+  const turn = useScreenTurn(); // which way the screen faces, so tilting right always means the screen's right
   const insets = useSafeAreaInsets();
   const [ok, setOk] = useState<boolean | null>(null);
   const [dot, setDot] = useState({ x: 0, y: 0 });
@@ -132,6 +134,7 @@ function TiltDot({ setMove, active }: Omit<Props, 'mode'>) {
   useEffect(() => {
     let sub: { remove: () => void } | null = null;
     let cancelled = false;
+    let seen = -1; // which way the screen was turned when the tilt was centred
     const start = async () => {
       const available = await Accelerometer.isAvailableAsync().catch(() => false);
       if (cancelled) return;
@@ -141,8 +144,14 @@ function TiltDot({ setMove, active }: Omit<Props, 'mode'>) {
       }
       try {
         Accelerometer.setUpdateInterval(33);
-        sub = Accelerometer.addListener(({ x, y }) => {
+        sub = Accelerometer.addListener((raw) => {
           const l = live.current;
+          // read the tilt the way the SCREEN is turned, and re-centre if the screen was turned
+          if (seen !== turn.current) {
+            seen = turn.current;
+            l.zero = null;
+          }
+          const { x, y } = toScreen(raw.x, raw.y, turn.current);
           l.last = { x, y };
           if (!l.zero) l.zero = { x, y }; // the way you hold the phone now counts as level
           // Android: tilting the right edge down makes x go negative; tilting the top edge down makes y go negative
@@ -174,7 +183,7 @@ function TiltDot({ setMove, active }: Omit<Props, 'mode'>) {
       app.remove();
       stop();
     };
-  }, [setMove]);
+  }, [setMove, turn]);
 
   if (ok === false)
     return (

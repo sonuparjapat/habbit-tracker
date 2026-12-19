@@ -6,7 +6,7 @@ Everything needed to publish **Sharbat Sort** (`com.ajay84sia.sharbatsort`) by *
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/sharbat-sort/privacy`
 - [ ] In Play Console → **Settings → Developer account**, set the **Developer name** to `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/liquid-sort` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play about 10 levels, the daily puzzle and settings. Turn the phone sideways and back (auto-rotate on) in the menu and in the middle of a level: everything must fit and nothing may restart.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play about 10 levels, the daily puzzle and settings. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app

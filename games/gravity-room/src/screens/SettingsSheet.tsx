@@ -74,6 +74,19 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               />
             </View>
           ))}
+          <View style={styles.row}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={styles.label}>Play sideways</Text>
+              <Text style={T.body}>The screen turns only when you choose (here or with the phone button), never by itself, so tilting to play is safe.</Text>
+            </View>
+            <Switch
+              value={save.settings.screen === 'sideways'}
+              onValueChange={(v) => updateSettings({ screen: v ? 'sideways' : 'upright' })}
+              trackColor={{ true: C.accent, false: '#C9D6E6' }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="Play sideways"
+            />
+          </View>
 
           <Text style={[T.h2, { marginTop: 22, fontSize: 20 }]}>How to play</Text>
           <Text style={[T.body, styles.para]}>

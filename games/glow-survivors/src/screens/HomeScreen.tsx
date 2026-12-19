@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useEffect } from 'react';
-import { Btn, IconBtn, Screen, Split, T } from '../components/ui';
+import { Btn, IconBtn, Screen, Split, T, TurnBtn } from '../components/ui';
 import { NIGHTS } from '../engine/glow';
 import { totalStars, todayKey, useSave } from '../store';
 import { C, FONT } from '../theme';
@@ -37,11 +37,12 @@ export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSet
   const allCleared = save.unlocked > NIGHTS;
   const endlessOpen = save.unlocked > 3;
   return (
-    <Screen>
+    <Screen scene="home">
       <View style={styles.bar}>
         <Text style={styles.coins} accessibilityLabel={`${save.coins} coins`}>
           ● {save.coins}
         </Text>
+        <TurnBtn />
         <IconBtn icon="⚙" label="Settings" onPress={onSettings} />
       </View>
       <Split

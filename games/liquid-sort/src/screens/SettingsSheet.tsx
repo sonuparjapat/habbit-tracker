@@ -10,7 +10,8 @@ import { C, FONT } from '../theme';
 
 export const PRIVACY_URL = 'https://web-five-tau-42.vercel.app/games/sharbat-sort/privacy';
 
-const ROWS: { key: keyof Settings; label: string; hint: string }[] = [
+type Toggle = Exclude<keyof Settings, 'screen'>; // the on/off switches
+const ROWS: { key: Toggle; label: string; hint: string }[] = [
   { key: 'music', label: 'Music', hint: 'Calm background music' },
   { key: 'sound', label: 'Sound effects', hint: 'Pours, taps and wins' },
   { key: 'vibration', label: 'Vibration', hint: 'Gentle buzz on taps and pours' },
@@ -22,7 +23,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const save = useSave();
   const insets = useSafeAreaInsets();
 
-  const toggle = (key: keyof Settings, value: boolean) => {
+  const toggle = (key: Toggle, value: boolean) => {
     updateSettings({ [key]: value });
     if (key === 'music') syncMusic();
   };
@@ -54,6 +55,19 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               />
             </View>
           ))}
+          <View style={styles.row}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={styles.label}>Play sideways</Text>
+              <Text style={T.body}>The screen turns only when you choose (here or with the phone button), never by itself, so tilting to play is safe.</Text>
+            </View>
+            <Switch
+              value={save.settings.screen === 'sideways'}
+              onValueChange={(v) => updateSettings({ screen: v ? 'sideways' : 'upright' })}
+              trackColor={{ true: C.accent, false: '#E3D3C5' }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="Play sideways"
+            />
+          </View>
 
           <Text style={[T.h2, { marginTop: 22, fontSize: 20 }]}>How to play</Text>
           <Text style={[T.body, styles.para]}>

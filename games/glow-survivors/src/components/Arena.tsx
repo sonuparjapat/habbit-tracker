@@ -94,6 +94,12 @@ function drawEnemy(c: SkCanvas, e: Enemy, sx: number, sy: number, k: number, low
 }
 
 /** Draw one frame of the world into a picture. */
+/** 0..1 from a number: the same input always gives the same answer, so decorations stay put. */
+const spot = (n: number) => {
+  const t = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return t - Math.floor(t);
+};
+
 export function drawWorld(w: World, v: View2): SkPicture {
   setup();
   return createPicture((c) => {
@@ -104,6 +110,53 @@ export function drawWorld(w: World, v: View2): SkPicture {
     const oy = v.h / 2 - py * k;
     const X = (x: number) => x * k + ox;
     const Y = (y: number) => y * k + oy;
+
+    // deep space: soft nebula clouds and far stars move slower than the field, so they feel far away
+    if (!v.lowFx) {
+      const NEB = ['#2A1A6E', '#0E4A5A', '#4A1A5A'];
+      const spanX = v.w + 700;
+      const spanY = v.h + 700;
+      for (let i = 0; i < 3; i++) {
+        const cx = ((((i * 430 - px * k * 0.08) % spanX) + spanX) % spanX) - 350;
+        const cy = ((((i * 290 + 120 - py * k * 0.08) % spanY) + spanY) % spanY) - 350;
+        c.drawCircle(cx, cy, 240, fill(NEB[i], 0.28));
+        c.drawCircle(cx + 90, cy + 40, 160, fill(NEB[(i + 1) % 3], 0.18));
+      }
+      for (let i = 0; i < 46; i++) {
+        const sx = ((((spot(i) * spanX - px * k * 0.22) % v.w) + v.w) % v.w);
+        const sy = ((((spot(i * 2.7) * spanY - py * k * 0.22) % v.h) + v.h) % v.h);
+        c.drawCircle(sx, sy, spot(i * 5.1) > 0.85 ? 1.6 : 1, fill('#FFFFFF', 0.25 + spot(i * 3.3) * 0.4));
+      }
+    }
+
+    // ground decorations: dim crystal clusters and old stone rings, fixed in the world (never touch anything)
+    const cell = 260;
+    for (let gx = Math.floor((px - v.w / 2 / k) / cell) - 1; gx <= Math.ceil((px + v.w / 2 / k) / cell); gx++) {
+      for (let gy = Math.floor((py - v.h / 2 / k) / cell) - 1; gy <= Math.ceil((py + v.h / 2 / k) / cell); gy++) {
+        const r = spot(gx * 31.7 + gy * 17.3);
+        if (r < 0.55) continue;
+        const dx = X(gx * cell + spot(gx * 3.1 + gy) * cell * 0.7);
+        const dy = Y(gy * cell + spot(gy * 5.7 + gx) * cell * 0.7);
+        if (r < 0.8) {
+          for (let j = 0; j < 3; j++) {
+            const hgt = (16 + j * 7) * k;
+            const bx = dx + (j - 1) * 9 * k;
+            const tri = Skia.PathBuilder.Make();
+            tri.moveTo(bx - 5 * k, dy);
+            tri.lineTo(bx, dy - hgt);
+            tri.lineTo(bx + 5 * k, dy);
+            tri.close();
+            c.drawPath(tri.build(), fill(j === 1 ? '#5A4AB0' : '#3A3480', 0.55));
+          }
+        } else {
+          c.drawCircle(dx, dy, 26 * k, stroke('#3A3480', 3 * k, 0.5)); // an old stone ring
+          for (let j = 0; j < 5; j++) {
+            const a = (j / 5) * Math.PI * 2 + r;
+            c.drawCircle(dx + Math.cos(a) * 26 * k, dy + Math.sin(a) * 26 * k, 4 * k, fill('#4A4290', 0.6));
+          }
+        }
+      }
+    }
 
     // background: a field of dots that scrolls with the hero, so movement is always visible
     const gap = 46;

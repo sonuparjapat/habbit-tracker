@@ -6,7 +6,7 @@ Everything needed to publish **Gravity Room** (`com.ajay84sia.gravityroom`) by *
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/gravity-room/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if Sharbat Sort is up)
 - [ ] Link the game to Expo (one time): `cd games/gravity-room` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all three controls (Settings → Controls; tilt only works on a real phone), play about 10 levels (including a timed and a Hard one), the daily room and settings. Turn the phone sideways and back (auto-rotate on) in the menu and in the middle of a level: everything must fit and nothing may restart.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all three controls (Settings → Controls; tilt only works on a real phone), play about 10 levels (including a timed and a Hard one), the daily room and settings. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app

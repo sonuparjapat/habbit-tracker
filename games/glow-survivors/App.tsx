@@ -11,6 +11,7 @@ import { NightsScreen } from './src/screens/NightsScreen';
 import { ShopScreen } from './src/screens/ShopScreen';
 import { SettingsSheet } from './src/screens/SettingsSheet';
 import { initSound, syncMusic } from './src/sound';
+import { lockScreen } from './src/screen';
 import { isLoaded, loadSave, useSave } from './src/store';
 import { C } from './src/theme';
 
@@ -33,12 +34,20 @@ export default function App() {
   const [fontsReady] = useFonts({ Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold });
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  useSave(); // re-render once the saved game has loaded
+  const save = useSave(); // re-render once the saved game has loaded
   const ready = fontsReady && isLoaded();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+
+  // The game is shown the way the player chose (turn button / Settings), never by the phone's auto-rotate.
+  // Until the save has loaded it stays upright, the default.
+  const screen = isLoaded() ? save.settings.screen : 'upright';
+  const tiltOn = save.settings.controls === 'tilt';
+  useEffect(() => {
+    lockScreen(screen, tiltOn);
+  }, [screen, tiltOn]);
 
   // Load the saved game and sounds once, then start the music (if it's switched on)
   useEffect(() => {

@@ -86,7 +86,7 @@ export function HomeScreen({ onDrive, onDaily, onGarage, onSettings }: Props) {
     </View>
   );
   return (
-    <Screen>
+    <Screen scene="home">
       <View style={styles.bar}>
         <Text style={styles.coins} accessibilityLabel={`${save.coins} coins`}>
           ● {save.coins}
