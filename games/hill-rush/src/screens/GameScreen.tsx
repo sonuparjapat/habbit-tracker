@@ -1,0 +1,316 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { createPicture, Skia, type SkPicture } from '@shopify/react-native-skia';
+import Animated, { FadeIn, FadeOut, ZoomIn, useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Arena, drawWorld } from '../components/Arena';
+import { Confetti } from '../components/Confetti';
+import { Controls } from '../components/Controls';
+import { Btn, T } from '../components/ui';
+import { STAGES, STAGE_KEYS, createRun, isStageOpen, dailySeed, resultOf, speedOf, step, type EndReason, type Run, type StageKey } from '../engine/hill';
+import { engineStop, engineUpdate, play, vibrate } from '../sound';
+import { finishDaily, finishRun, getSave, markIntroSeen, todayKey, useSave } from '../store';
+import { C, FONT } from '../theme';
+
+export type Drive = { kind: 'free'; stage: StageKey } | { kind: 'daily' };
+
+const STEP = 1 / 60;
+const VIEW_W = 11.5; // metres the screen shows from left to right
+
+type Toast = { id: number; text: string };
+type Hud = { metres: number; coins: number; fuel: number; speed: number; over: EndReason | null };
+const emptyHud = (): Hud => ({ metres: 0, coins: 0, fuel: 1, speed: 0, over: null });
+type Final = ReturnType<typeof resultOf> & { record: boolean; best: number; opened: string | null };
+
+const WHY: Record<EndReason, string> = { fuel: 'Out of fuel', crash: 'Crashed!', stuck: 'Stuck on the hill' };
+
+export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: () => void; onGarage: () => void }) {
+  const save = useSave();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const picture = useSharedValue<SkPicture>(createPicture(() => {}, Skia.XYWHRect(0, 0, 1, 1)));
+  const pedal = useRef(0);
+  const setPedal = useCallback((p: number) => {
+    pedal.current = p;
+  }, []);
+  const [runId, setRunId] = useState(0);
+  const [hud, setHud] = useState<Hud>(emptyHud);
+  const [final, setFinal] = useState<Final | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [intro, setIntro] = useState(!save.seenIntro);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const run = useRef<Run | null>(null);
+  const live = useRef({ paused: false, intro: !save.seenIntro, width, height, lowFx: save.settings.lowFx, levels: save.levels, vehicle: save.vehicle, bestBefore: 0 });
+  useEffect(() => {
+    live.current = { ...live.current, paused, intro, width, height, lowFx: save.settings.lowFx };
+  }, [paused, intro, width, height, save.settings.lowFx]);
+
+  const stageKey: StageKey = drive.kind === 'free' ? drive.stage : 'hills';
+  const dailyKey = todayKey();
+
+  // ---- the game loop ----
+  useEffect(() => {
+    const L0 = live.current;
+    const daily = drive.kind === 'daily';
+    // the daily drive uses the same jeep and the same hill for everyone; your upgrades still count
+    const r = createRun({ seed: daily ? dailySeed(dailyKey) : (Date.now() & 0xffffff) + 7, stage: stageKey, vehicle: daily ? 'jeep' : L0.vehicle, levels: L0.levels, mode: daily ? 'daily' : 'free' });
+    run.current = r;
+    L0.bestBefore = daily ? getDailyScore() : getBest(stageKey);
+    let raf = 0;
+    let last = 0;
+    let acc = 0;
+    let frame = 0;
+    let finished = false;
+    let camX = r.chassis.getPosition().x + 3;
+    let camY = r.chassis.getPosition().y;
+    let toastId = 0;
+    const addToast = (text: string) => {
+      const id = ++toastId;
+      setToasts((t) => [...t.slice(-2), { id, text }]);
+      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 1400);
+    };
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const dtReal = last ? Math.min(0.1, (now - last) / 1000) : 0;
+      last = now;
+      const L = live.current;
+      const driving = !L.paused && !L.intro;
+      if (driving) {
+        acc += dtReal;
+        let n = 0;
+        while (acc >= STEP && n < 4) {
+          step(r, pedal.current, STEP);
+          for (const ev of r.events) {
+            if (ev.type === 'coin') play('gem');
+            else if (ev.type === 'gold') play('gold');
+            else if (ev.type === 'fuel') {
+              play('fuel');
+              vibrate.tap();
+              addToast('Fuel!');
+            } else if (ev.type === 'flip') {
+              play('levelup');
+              vibrate.win();
+              addToast(`FLIP! +${ev.n}`);
+            } else if (ev.type === 'air') addToast(`Big air! +${ev.n}`);
+            else if (ev.type === 'land') {
+              play('land');
+              vibrate.tap();
+            } else if (ev.type === 'low') {
+              play('low');
+              addToast('Low fuel!');
+            } else if (ev.type === 'crash') {
+              play('hit');
+              vibrate.hit();
+            } else if (ev.type === 'over') vibrate.lose();
+          }
+          acc -= STEP;
+          n++;
+        }
+        if (n === 4) acc = 0; // fell behind (slow phone): drop time instead of rushing
+      }
+      // engine hum
+      if (driving && !r.over) engineUpdate(Math.abs(speedOf(r)) / 30, pedal.current > 0.05);
+      else engineStop();
+      // camera: look ahead of the car, follow its height smoothly
+      const k = L.width / VIEW_W;
+      const p = r.chassis.getPosition();
+      camX += (p.x + 2.5 + Math.max(0, speedOf(r)) * 0.12 - camX) * Math.min(1, dtReal * 6);
+      camY += (p.y - 0.05 * (L.height / k) - camY) * Math.min(1, dtReal * 5);
+      picture.value = drawWorld(r, { w: L.width, h: L.height, k, camX, camY, lowFx: L.lowFx });
+      frame++;
+      if (frame % 6 === 0) setHud({ metres: Math.floor(r.dist), coins: r.coins, fuel: r.fuel / r.maxFuel, speed: Math.abs(speedOf(r)), over: r.over });
+      // the car is down: let the crash play for a moment, then show the result and save it once
+      if (!finished && r.over && r.overAt > 1.3) {
+        finished = true;
+        engineStop();
+        const res = resultOf(r);
+        const record = res.metres > L.bestBefore;
+        if (record) play('win');
+        else play('lose');
+        // did this drive open the next place?
+        const nextKey = STAGE_KEYS[STAGE_KEYS.indexOf(stageKey) + 1];
+        const before = getSave().best;
+        let opened: string | null = null;
+        if (!daily && nextKey && !isStageOpen(nextKey, before) && isStageOpen(nextKey, { ...before, [stageKey]: res.metres })) opened = STAGES[nextKey].name;
+        if (daily) finishDaily(res.metres, res.coins);
+        else finishRun(stageKey, res.metres, res.coins);
+        setHud({ metres: res.metres, coins: r.coins, fuel: 0, speed: 0, over: r.over });
+        setFinal({ ...res, record, best: Math.max(L.bestBefore, res.metres), opened });
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      engineStop();
+    };
+    // a new run starts when the drive changes or Drive again is pressed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drive, runId, picture]);
+
+  // pause when the app goes to the background
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active' && run.current && !run.current.over) setPaused(true);
+    });
+    return () => sub.remove();
+  }, []);
+
+  const restart = () => {
+    setFinal(null);
+    setHud(emptyHud());
+    setToasts([]);
+    setPaused(false);
+    setPedal(0);
+    // pick up upgrades bought in the garage in the meantime
+    live.current.levels = getLevels();
+    live.current.vehicle = getVehicle();
+    setRunId((n) => n + 1);
+  };
+
+  const playing = !paused && !intro && !hud.over;
+  const stage = STAGES[stageKey];
+  const title = drive.kind === 'daily' ? 'Daily drive' : stage.name;
+  const best = drive.kind === 'daily' ? save.daily.score : save.best[stageKey] ?? 0;
+
+  return (
+    <View style={styles.root}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: stage.sky1 }]} />
+      <Arena picture={picture} />
+      <Controls mode={save.settings.controls} setPedal={setPedal} active={playing} />
+
+      {/* top bar */}
+      <View style={[styles.top, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
+        <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Pause"
+            onPress={() => {
+              play('tap');
+              setPaused(true);
+            }}
+            style={styles.pause}>
+            <View style={{ flexDirection: 'row', gap: 4 }}>
+              <View style={styles.bar} />
+              <View style={styles.bar} />
+            </View>
+          </Pressable>
+          <View style={{ flex: 1, alignItems: 'center' }} pointerEvents="none">
+            <Text style={styles.dist} accessibilityLabel={`${hud.metres} metres`}>
+              {hud.metres} m
+            </Text>
+            <Text style={styles.sub}>
+              {title}
+              {best > 0 ? ` · best ${best} m` : ''}
+            </Text>
+          </View>
+          <View style={styles.coinBox} pointerEvents="none">
+            <View style={styles.coinDot} />
+            <Text style={styles.coinNum}>{hud.coins}</Text>
+          </View>
+        </View>
+        <View style={styles.fuelRow} accessible accessibilityLabel={`Fuel ${Math.round(hud.fuel * 100)} percent`} pointerEvents="none">
+          <Text style={styles.fuelIcon}>⛽</Text>
+          <View style={styles.fuelTrack}>
+            <View style={[styles.fuelFill, { width: `${Math.max(0, Math.min(100, hud.fuel * 100))}%`, backgroundColor: hud.fuel < 0.25 ? C.bad : C.good }]} />
+          </View>
+        </View>
+        <View pointerEvents="none" style={styles.toasts}>
+          {toasts.map((t) => (
+            <Animated.Text key={t.id} entering={ZoomIn.duration(150)} exiting={FadeOut.duration(250)} style={styles.toast}>
+              {t.text}
+            </Animated.Text>
+          ))}
+        </View>
+        {hud.over && !final ? (
+          <Animated.Text entering={ZoomIn.duration(200)} style={[styles.toast, { color: C.bad, fontSize: 30 }]} pointerEvents="none">
+            {WHY[hud.over]}
+          </Animated.Text>
+        ) : null}
+      </View>
+
+      {/* first-time instructions */}
+      {intro ? (
+        <View style={styles.overlay}>
+          <Animated.View entering={ZoomIn.duration(250)} style={styles.card}>
+            <Text style={[T.h2, { textAlign: 'center' }]}>How to drive</Text>
+            <Text style={[T.body, styles.para]}>
+              {save.settings.controls === 'pedals' ? 'Hold GAS (right) to go and BRAKE (left) to slow down.' : save.settings.controls === 'slide' ? 'Touch the lower screen and slide right for gas, left for brake.' : 'Tilt your phone right for gas and left for brake.'}
+              {'\n\n'}In the air, GAS tips the nose up and BRAKE tips it down, so you can land on your wheels.{'\n\n'}Pick up coins and fuel cans. Don’t land on your head, and don’t run out of fuel. Go as far as you can!
+            </Text>
+            <Btn
+              title="Let's go"
+              onPress={() => {
+                markIntroSeen();
+                setIntro(false);
+              }}
+            />
+          </Animated.View>
+        </View>
+      ) : null}
+
+      {/* paused */}
+      {paused && !intro && !hud.over ? (
+        <View style={styles.overlay}>
+          <View style={styles.card}>
+            <Text style={[T.h2, { textAlign: 'center', marginBottom: 14 }]}>Paused</Text>
+            <Btn title="Resume" onPress={() => setPaused(false)} />
+            <Btn title="Restart" kind="light" onPress={restart} style={{ marginTop: 10 }} />
+            <Btn title="Leave drive" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
+          </View>
+        </View>
+      ) : null}
+
+      {/* result */}
+      {final ? (
+        <Animated.View entering={FadeIn.duration(300)} style={styles.overlay}>
+          {final.record ? <Confetti /> : null}
+          <Animated.View entering={ZoomIn.duration(300)} style={styles.card}>
+            <Text style={[T.h2, { textAlign: 'center' }]}>{final.why ? WHY[final.why] : 'Drive over'}</Text>
+            <Text style={styles.big}>{final.metres} m</Text>
+            {final.record ? <Text style={styles.record}>New record!</Text> : <Text style={[T.body, { textAlign: 'center' }]}>Best: {final.best} m</Text>}
+            <Text style={[T.body, { textAlign: 'center', marginTop: 6 }]}>
+              {final.flips > 0 ? `${final.flips} flip${final.flips > 1 ? 's' : ''} · ` : ''}longest air {final.bestAir}s
+            </Text>
+            {final.opened ? <Text style={styles.record}>{final.opened} unlocked!</Text> : null}
+            <Text style={styles.coins}>+{final.coins} coins</Text>
+            {drive.kind === 'daily' ? <Text style={[T.body, { textAlign: 'center', marginBottom: 8 }]}>Today’s best: {Math.max(save.daily.score, final.metres)} m</Text> : null}
+            <Btn title="Drive again" onPress={restart} />
+            <Btn title="Garage" kind="light" onPress={onGarage} style={{ marginTop: 10 }} />
+            <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
+          </Animated.View>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+// read the latest save without re-rendering
+const getBest = (s: StageKey) => getSave().best[s] ?? 0;
+const getDailyScore = () => (getSave().daily.last === todayKey() ? getSave().daily.score : 0);
+const getLevels = () => getSave().levels;
+const getVehicle = () => getSave().vehicle;
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.bgTop },
+  top: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 14, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pause: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(14,27,64,0.85)', alignItems: 'center', justifyContent: 'center' },
+  bar: { width: 5, height: 16, borderRadius: 2, backgroundColor: '#FFFFFF' },
+  dist: { fontFamily: FONT.bold, fontSize: 30, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
+  sub: { fontFamily: FONT.semi, fontSize: 12, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  coinBox: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(14,27,64,0.85)', paddingHorizontal: 12, height: 42, borderRadius: 14, minWidth: 70, justifyContent: 'center' },
+  coinDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#FFD23D', borderWidth: 3, borderColor: '#FF9F1C' },
+  coinNum: { fontFamily: FONT.bold, fontSize: 18, color: '#FFFFFF' },
+  fuelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(14,27,64,0.75)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
+  fuelIcon: { fontSize: 16 },
+  fuelTrack: { flex: 1, height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
+  fuelFill: { height: 12, borderRadius: 6 },
+  toasts: { alignItems: 'center', gap: 2, minHeight: 60 },
+  toast: { fontFamily: FONT.bold, fontSize: 24, color: C.gold, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5,10,30,0.72)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { backgroundColor: C.card, borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, borderWidth: 1, borderColor: C.cardLight },
+  para: { textAlign: 'center', marginVertical: 14 },
+  big: { fontFamily: FONT.bold, fontSize: 56, color: '#FFFFFF', textAlign: 'center', marginTop: 4 },
+  record: { fontFamily: FONT.bold, fontSize: 20, color: C.good, textAlign: 'center' },
+  coins: { fontFamily: FONT.bold, fontSize: 22, color: C.gold, textAlign: 'center', marginVertical: 10 },
+});

@@ -51,6 +51,14 @@ export const GAMES = [
     ads: false,
     updated: '19 December 2026',
   },
+  {
+    slug: 'hill-rush',
+    name: 'Hill Rush',
+    packageName: 'com.ajay84sia.hillrush',
+    tagline: 'Climb wild hills, grab coins and fuel, and fly off ramps in your upgraded car.',
+    ads: false,
+    updated: '19 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);
