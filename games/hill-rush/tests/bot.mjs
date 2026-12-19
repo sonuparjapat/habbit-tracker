@@ -5,6 +5,9 @@ export function drive({ seed = 1, stage = 'hills', vehicle = 'jeep', levels = no
   const dt = 1 / 60;
   while (!run.over && run.t < maxSec) {
     let pedal = 1;
+    const bx = run.chassis.getPosition().x;
+    // like a careful player: ease off before a rock or log
+    if (!isAirborne(run) && run.terrain.obstacles.some((o) => o.x > bx + 1 && o.x < bx + 5.5 && o.h > 0.5)) pedal = run.chassis.getLinearVelocity().x > 9 ? 0.3 : 1;
     if (isAirborne(run)) {
       const a = run.chassis.getAngle();
       const w = run.chassis.getAngularVelocity();

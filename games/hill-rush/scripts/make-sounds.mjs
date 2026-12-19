@@ -71,6 +71,8 @@ function hat(buf, at, vol) {
 { const b = empty(0.18); for (let i = 0; i < b.length; i++) { const t = i / RATE; b[i] = 0.55 * Math.exp(-t * 28) * Math.sin(2 * Math.PI * (90 - 40 * t) * t) + 0.1 * (rnd() * 2 - 1) * Math.exp(-t * 60); } save('land.wav', b); }
 /* Low fuel: two warning beeps */
 { const b = empty(0.5); for (const at of [0, 0.22]) for (let i = 0; i < 0.12 * RATE; i++) { const t = i / RATE; b[Math.round(at * RATE) + i] += 0.3 * Math.sin(2 * Math.PI * 740 * t) * Math.min(1, t / 0.005) * Math.exp(-t * 14); } save('low.wav', b); }
+/* Boost: a rising whoosh */
+{ const b = empty(0.45); for (let i = 0; i < b.length; i++) { const t = i / RATE; b[i] = 0.35 * Math.sin(Math.PI * Math.min(1, t / 0.45)) * (Math.sin(2 * Math.PI * (200 + 1100 * t) * t) * 0.6 + (rnd() * 2 - 1) * 0.25); } save('boost.wav', b); }
 /* Engine: a low rumble that loops (a whole number of cycles, so there is no click) */
 { const f = 60; const cycles = 30; const len = cycles / f; const b = empty(len); for (let i = 0; i < b.length; i++) { const t = i / b.length; const ph = 2 * Math.PI * cycles * t; b[i] = 0.3 * (Math.sin(ph) + 0.55 * Math.sin(2 * ph + 0.7) + 0.35 * Math.sin(3 * ph + 1.3) + 0.2 * Math.sin(5 * ph)) / 1.6; } save('engine.wav', b); }
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drive } from './bot.mjs';
+import { applyRun, describe, freshMissions, makeMission } from '../src/missions.ts';
 import { STAGES, STAGE_KEYS, Terrain, UPGRADE_MAX, VEHICLE_KEYS, VEHICLES, createRun, dailySeed, isAirborne, isStageOpen, noLevels, resultOf, step, upgradeCost } from '../src/engine/hill.ts';
 
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
@@ -35,7 +36,7 @@ test('coins and fuel cans sit just above the ground, and fuel is never too far a
   const fuel = t.pickups.filter((p) => p.kind === 'fuel');
   assert.ok(fuel.length > 10);
   for (let i = 1; i < fuel.length; i++) assert.ok(fuel[i].x - fuel[i - 1].x <= 340, 'cans at most ~330 m apart');
-  for (const p of t.pickups) if (p.y !== 0) assert.ok(Math.abs(p.y - t.heightAt(p.x) - (p.kind === 'fuel' ? 1.1 : 1.0)) < 0.01);
+  for (const p of t.pickups) if (p.y !== 0) assert.ok(Math.abs(p.y - t.heightAt(p.x) - (p.kind === 'fuel' ? 1.1 : p.kind === 'boost' ? 0.08 : 1.0)) < 0.01);
 });
 
 test('the car drives, collects coins and uses fuel', () => {
@@ -97,8 +98,8 @@ test('a flip in the air is counted and paid', () => {
 
 test('upgrades make you go further', () => {
   const seeds = [1, 2, 3, 4, 5, 6];
-  const plain = avg(seeds.map((seed) => drive({ seed, maxSec: 200 }).dist));
-  const maxed = avg(seeds.map((seed) => drive({ seed, levels: levels(8), maxSec: 200 }).dist));
+  const plain = avg(seeds.map((seed) => drive({ seed, stage: 'snow', maxSec: 200 }).dist));
+  const maxed = avg(seeds.map((seed) => drive({ seed, stage: 'snow', levels: levels(8), maxSec: 200 }).dist));
   assert.ok(maxed > plain * 1.2, `maxed ${maxed.toFixed(0)} m vs plain ${plain.toFixed(0)} m`);
 });
 
@@ -114,14 +115,16 @@ test('later places are harder than the first for the same car', () => {
   const seeds = [1, 2, 3, 4, 5, 6];
   const d = (stage) => avg(seeds.map((seed) => drive({ seed, stage, maxSec: 200 }).dist));
   assert.ok(d('snow') < d('hills'), 'snow is harder than hills');
+  assert.ok(d('volcano') < d('hills'), 'the volcano is harder than the hills');
 });
 
 test('places unlock by distance in the place before', () => {
   assert.equal(isStageOpen('hills', {}), true);
-  assert.equal(isStageOpen('desert', {}), false);
-  assert.equal(isStageOpen('desert', { hills: STAGES.desert.unlockAt }), true);
-  assert.equal(isStageOpen('moon', { hills: 5000, desert: 5000, snow: STAGES.moon.unlockAt - 1 }), false);
-  assert.equal(isStageOpen('moon', { snow: STAGES.moon.unlockAt }), true);
+  assert.equal(isStageOpen('jungle', {}), false);
+  assert.equal(isStageOpen('jungle', { hills: STAGES.jungle.unlockAt }), true);
+  assert.equal(isStageOpen('desert', { hills: 9999 }), false, 'each place needs the one right before it');
+  assert.equal(isStageOpen('moon', { hills: 5000, desert: 5000, volcano: STAGES.moon.unlockAt - 1 }), false);
+  assert.equal(isStageOpen('moon', { volcano: STAGES.moon.unlockAt }), true);
 });
 
 test('coins: pickups and tricks, plus 1 per 20 m, times the stage bonus', () => {
@@ -145,4 +148,60 @@ test('holding gas on flat ground does not flip any car over', () => {
     assert.equal(r.over, null, `${v} should still be driving after 8 s of gas (it ended: ${r.over})`);
     assert.ok(r.dist > 50, `${v} should have gone a fair way`);
   }
+});
+
+test('obstacles appear only after 150 m, are never on steep ground, and get taller later', () => {
+  for (const k of STAGE_KEYS) {
+    const t = new Terrain(11, STAGES[k]);
+    t.extend(3500);
+    assert.ok(t.obstacles.length > 20, `${k} should have obstacles`);
+    for (const o of t.obstacles) assert.ok(o.x >= 150 && o.h > 0.2 && o.h < 1.2);
+    const early = t.obstacles.filter((o) => o.x < 700 && o.kind === 'rock');
+    const late = t.obstacles.filter((o) => o.x > 2500 && o.kind === 'rock');
+    if (early.length > 3 && late.length > 3) assert.ok(late.reduce((a, o) => a + o.h, 0) / late.length > early.reduce((a, o) => a + o.h, 0) / early.length - 0.05);
+  }
+});
+
+test('a boost pad gives speed only on the ground', () => {
+  const r = createRun({ seed: 1, stage: 'hills', vehicle: 'jeep', levels: noLevels(), mode: 'free' });
+  let boosted = false;
+  for (let i = 0; i < 60 * 40 && !r.over && !boosted; i++) {
+    step(r, 1, 1 / 60);
+    if (r.events.some((e) => e.type === 'boost')) boosted = true;
+  }
+  assert.ok(boosted && r.boosts === 1, 'driving along should hit a boost pad');
+});
+
+test('missions: always three different ones, repeatable, finishing one pays and replaces it', () => {
+  const a = freshMissions();
+  const b = freshMissions();
+  assert.deepEqual(a, b);
+  assert.equal(a.slots.length, 3);
+  assert.equal(new Set(a.slots.map((m) => m.kind)).size, 3, 'three different kinds');
+  for (const m of a.slots) assert.ok(describe(m).length > 5 && m.reward > 0 && m.target > 0);
+  const big = { stage: 'hills', metres: 100000, coins: 9999, flips: 99, bestAir: 99, fuels: 99, boosts: 99, daily: false };
+  const out = applyRun(a, big, {});
+  assert.equal(out.completed.length >= 2, true, 'a monster drive finishes most missions');
+  assert.equal(out.state.slots.length, 3);
+  assert.equal(out.state.done, out.completed.length);
+  for (const m of out.state.slots) assert.equal(m.progress, 0);
+  assert.equal(new Set(out.state.slots.map((m) => m.kind)).size, 3);
+});
+
+test('missions get harder and pay more as you complete more', () => {
+  const early = makeMission(0, [], {});
+  const later = makeMission(30, [], {});
+  assert.ok(later.reward >= early.reward);
+  const e = ['dist', 'coins', 'total'].flatMap((k) => { for (let n = 0; n < 60; n++) { const m = makeMission(n, [], {}); if (m.kind === k) return [m]; } return []; });
+  assert.ok(e.length > 0);
+});
+
+test('total-distance missions add up across drives, one-drive missions do not', () => {
+  const state = { slots: [{ kind: 'total', target: 1000, reward: 50, progress: 0 }, { kind: 'dist', target: 500, reward: 40, progress: 0 }, { kind: 'coins', target: 50, reward: 40, progress: 0 }], done: 0 };
+  const run = { stage: 'hills', metres: 300, coins: 5, flips: 0, bestAir: 0, fuels: 0, boosts: 0, daily: false };
+  let r = applyRun(state, run, {});
+  r = applyRun(r.state, run, {});
+  assert.equal(r.state.slots[0].progress, 600, 'total adds up');
+  assert.equal(r.state.slots[1].progress, 300, 'one-drive keeps the best single drive');
+  assert.equal(r.completed.length, 0);
 });

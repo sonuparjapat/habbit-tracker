@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { Canvas, createPicture, Picture, PaintStyle, Skia, TileMode, type SkCanvas, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { type SharedValue } from 'react-native-reanimated';
-import { type Run, type StageDef } from '../engine/hill';
+import { obstacleShape, type Run, type StageDef } from '../engine/hill';
 
 /** What the camera sees: screen size in pixels, pixels per metre, the world point at the screen centre, and the clock. */
 export type View2 = { w: number; h: number; k: number; camX: number; camY: number; lowFx: boolean };
@@ -77,7 +77,7 @@ export function drawWorld(run: Run, v: View2): SkPicture {
     const Y = (y: number) => (v.camY - y) * k + v.h / 2;
     // sky
     c.drawRect(Skia.XYWHRect(0, 0, v.w, v.h), sky(st, v.h));
-    const moon = st.gravity < 6;
+    const moon = st.night;
     // sun, moon and stars
     if (moon) {
       for (let i = 0; i < 40; i++) {
@@ -128,13 +128,36 @@ export function drawWorld(run: Run, v: View2): SkPicture {
       c.drawPath(body.build(), fill(st.ground));
     }
 
+    // rocks and logs
+    for (const o of t.obstacles) {
+      if (!o.built || o.x < x0 - 3 || o.x > x1 + 3) continue;
+      const sh = obstacleShape(t, o);
+      if (!sh) continue;
+      const pb = Skia.PathBuilder.Make();
+      sh.forEach((q, i) => (i === 0 ? pb.moveTo(X(q.x), Y(q.y)) : pb.lineTo(X(q.x), Y(q.y))));
+      pb.close();
+      const path = pb.build();
+      c.drawPath(path, fill(o.kind === 'rock' ? st.rock : '#7A4A1F'));
+      c.drawPath(path, stroke(o.kind === 'rock' ? '#FFFFFF' : '#C98A4B', Math.max(1.5, 0.05 * k), 0.35));
+      if (o.kind === 'log') c.drawCircle(X(sh[1].x + 0.15), Y(sh[1].y - 0.08), 0.1 * k, stroke('#C98A4B', Math.max(1.2, 0.04 * k), 0.8));
+    }
+
     // pickups
     for (const p of t.pickups) {
       if (p.taken || p.y === 0 || p.x < x0 || p.x > x1) continue;
       const bob = Math.sin(run.t * 4 + p.x) * 0.12;
       const sx = X(p.x);
       const sy = Y(p.y + bob);
-      if (p.kind === 'fuel') {
+      if (p.kind === 'boost') {
+        // a green boost pad lying on the road, with three arrows
+        const pulse = 0.65 + 0.35 * Math.sin(run.t * 8);
+        c.drawRRect(Skia.RRectXY(Skia.XYWHRect(sx - 0.9 * k, sy - 0.08 * k, 1.8 * k, 0.16 * k), 0.08 * k, 0.08 * k), fill('#2BD67B', 0.55 + 0.35 * pulse));
+        for (let i = -1; i <= 1; i++) {
+          const ax = sx + i * 0.5 * k;
+          c.drawLine(ax - 0.12 * k, sy - 0.5 * k, ax + 0.12 * k, sy - 0.3 * k, stroke('#FFFFFF', Math.max(2, 0.09 * k), pulse));
+          c.drawLine(ax + 0.12 * k, sy - 0.3 * k, ax - 0.12 * k, sy - 0.1 * k, stroke('#FFFFFF', Math.max(2, 0.09 * k), pulse));
+        }
+      } else if (p.kind === 'fuel') {
         c.drawRRect(Skia.RRectXY(Skia.XYWHRect(sx - 0.42 * k, sy - 0.5 * k, 0.84 * k, 1.0 * k), 0.14 * k, 0.14 * k), fill('#E8402F'));
         c.drawRect(Skia.XYWHRect(sx - 0.12 * k, sy - 0.66 * k, 0.3 * k, 0.2 * k), fill('#B8281B'));
         c.drawCircle(sx, sy + 0.05 * k, 0.2 * k, fill('#FFFFFF'));
@@ -202,12 +225,20 @@ export function drawWorld(run: Run, v: View2): SkPicture {
     c.drawRRect(Skia.RRectXY(Skia.XYWHRect(X(cp.x) - 0.3 * k, Y(cp.y) - (def.hh + 0.55) * k, 0.5 * k, 0.22 * k), 0.1 * k, 0.1 * k), fill(run.over === 'crash' ? '#FF4F4F' : '#2B3A67'));
     c.restore();
 
-    // snow
-    if (st.friction < 0.7 && !v.lowFx) {
+    // falling snow, drifting leaves or rising embers
+    if (st.fx === 'snow' && !v.lowFx) {
       for (let i = 0; i < 30; i++) {
         const fx = (((i * 53 + run.t * (20 + (i % 5) * 6) - v.camX * k * 0.4) % v.w) + v.w) % v.w;
         const fy = (((i * 91 + run.t * (50 + (i % 4) * 14)) % v.h) + v.h) % v.h;
         c.drawCircle(fx, fy, 1.5 + (i % 3) * 0.6, fill('#FFFFFF', 0.8));
+      }
+    }
+    if ((st.fx === 'ember' || st.fx === 'leaf') && !v.lowFx) {
+      const up = st.fx === 'ember';
+      for (let i = 0; i < 26; i++) {
+        const fx = (((i * 67 + run.t * 14 * (i % 3 + 1) - v.camX * k * 0.5) % v.w) + v.w) % v.w;
+        const base = (((i * 83 + run.t * (up ? -40 - (i % 4) * 12 : 34 + (i % 4) * 10)) % v.h) + v.h) % v.h;
+        c.drawCircle(fx + Math.sin(run.t * 2 + i) * 6, base, up ? 2 + (i % 3) : 3 + (i % 2), fill(up ? '#FFB347' : '#7BD389', up ? 0.85 : 0.7));
       }
     }
   }, Skia.XYWHRect(0, 0, v.w, v.h));

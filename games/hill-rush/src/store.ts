@@ -5,6 +5,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { applyRun, freshMissions, type Mission, type MissionState, type RunStats } from './missions';
 import { UPGRADE_MAX, VEHICLES, VEHICLE_KEYS, noLevels, upgradeCost, type Levels, type StageKey, type UpgradeKey, type VehicleKey } from './engine/hill';
 
 export type ControlMode = 'pedals' | 'slide' | 'tilt';
@@ -19,6 +20,7 @@ export type Save = {
   totalMetres: number;
   daily: { last: string | null; streak: number; best: number; score: number }; // score = best metres today
   seenIntro: boolean;
+  missions: MissionState;
   settings: Settings;
 };
 
@@ -32,6 +34,7 @@ const fresh = (): Save => ({
   totalMetres: 0,
   daily: { last: null, streak: 0, best: 0, score: 0 },
   seenIntro: false,
+  missions: freshMissions(),
   settings: { music: true, sound: true, vibration: true, lowFx: false, controls: 'pedals' },
 });
 
@@ -58,6 +61,7 @@ export async function loadSave() {
         settings: { ...fresh().settings, ...saved.settings },
         daily: { ...fresh().daily, ...saved.daily },
         levels: { ...noLevels(), ...saved.levels },
+        missions: saved.missions && Array.isArray(saved.missions.slots) && saved.missions.slots.length === 3 ? saved.missions : freshMissions(saved.best),
         owned: Array.isArray(saved.owned) && saved.owned.includes('jeep') ? saved.owned.filter((v) => VEHICLE_KEYS.includes(v)) : ['jeep'],
       };
     }
@@ -87,18 +91,17 @@ export function todayKey(date = new Date()) {
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 }
 
-/** A free drive is over: add the coins and keep the best distance for that stage. */
-export function finishRun(stage: StageKey, metres: number, coins: number) {
-  set({
-    ...state,
-    coins: state.coins + coins,
-    totalMetres: state.totalMetres + metres,
-    best: { ...state.best, [stage]: Math.max(state.best[stage] ?? 0, metres) },
-  });
+/** A free drive is over: add the coins, keep the best distance for that stage, and update the missions. */
+export function finishRun(stage: StageKey, stats: RunStats, coins: number): Mission[] {
+  const best = { ...state.best, [stage]: Math.max(state.best[stage] ?? 0, stats.metres) };
+  const m = applyRun(state.missions, stats, best);
+  const reward = m.completed.reduce((a, x) => a + x.reward, 0);
+  set({ ...state, coins: state.coins + coins + reward, totalMetres: state.totalMetres + stats.metres, best, missions: m.state });
+  return m.completed;
 }
 
-/** The daily drive is over: keep the streak and the best distance of today. */
-export function finishDaily(metres: number, coins: number) {
+/** The daily drive is over: keep the streak, the best distance of today, and update the missions. */
+export function finishDaily(stats: RunStats, coins: number): Mission[] {
   const today = todayKey();
   const d = state.daily;
   let next = d;
@@ -106,9 +109,12 @@ export function finishDaily(metres: number, coins: number) {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const streak = d.last === todayKey(yesterday) ? d.streak + 1 : 1;
-    next = { last: today, streak, best: Math.max(d.best, streak), score: metres };
-  } else next = { ...d, score: Math.max(d.score, metres) };
-  set({ ...state, coins: state.coins + coins, totalMetres: state.totalMetres + metres, daily: next });
+    next = { last: today, streak, best: Math.max(d.best, streak), score: stats.metres };
+  } else next = { ...d, score: Math.max(d.score, stats.metres) };
+  const m = applyRun(state.missions, stats, state.best);
+  const reward = m.completed.reduce((a, x) => a + x.reward, 0);
+  set({ ...state, coins: state.coins + coins + reward, totalMetres: state.totalMetres + stats.metres, daily: next, missions: m.state });
+  return m.completed;
 }
 
 /** Buy the next level of a permanent upgrade. Returns false if it can't be bought. */

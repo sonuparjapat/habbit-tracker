@@ -10,7 +10,7 @@ The master plan (roadmap, all game and app ideas, audience analysis): `studio-pl
 | 3 | Chor Sipahi | `chor-sipahi/` | Built and checked (500+ tables, family mode). Waiting for: push, EAS build, phone test, Play closed test |
 | 4 | Echo Loop | `echo-loop/` | Built and checked (600 rooms, every par proven by the exact solver, daily room, share). Waiting for: push, EAS build, phone test, Play closed test |
 | 5 | Glow Survivors | `glow-survivors/` | Built and checked (joystick survival roguelite: 12 nights with bosses, endless, daily, shop; browser play-tested). Waiting for: push, EAS build, **real phone test (speed and tilt)**, Play closed test |
-| 6 | Hill Rush | `hill-rush/` | Built and checked (hill-climb driving with real physics via planck.js: 4 places, 4 cars, upgrades, flips, fuel, daily drive; browser play-tested). Waiting for: push, EAS build, **real phone test (speed, car feel, tilt)**, Play closed test |
+| 6 | Hill Rush | `hill-rush/` | Built and checked (hill-climb driving with real physics via planck.js: 8 places, 4 cars, upgrades, obstacles, boost pads, missions, flips, fuel, daily drive; browser play-tested). Waiting for: push, EAS build, **real phone test (speed, car feel, tilt)**, Play closed test |
 
 We work **one game at a time**: the next game starts only after the current one passes every box below.
 

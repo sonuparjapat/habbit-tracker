@@ -38,8 +38,14 @@ Your fuel keeps dropping, so pick up the red fuel cans along the way. Every metr
 🔄 FLIPS AND BIG AIR
 Backflips and long jumps earn bonus coins. On the moon, low gravity means giant jumps.
 
-🌍 FOUR WILD PLACES
-Green hills, a sunny desert, icy snowy peaks and the moon. Each place opens when you reach a distance in the one before, and each one drives differently.
+🌍 EIGHT WILD PLACES
+Green hills, a muddy jungle, a sunny desert, icy snowy peaks, red Mars, a fire volcano, the moon and a comet trail. Each place opens when you reach a distance in the one before, and each one drives differently: mud, ice, low gravity and more.
+
+🪨 ROCKS, LOGS AND BOOST PADS
+Slow down for rocks and logs, or you will pay for it. Hit the green pads for a burst of speed.
+
+🎯 MISSIONS
+Three goals are always waiting: fly for two seconds, do a flip, pick up fuel cans... Finish one for bonus coins and a harder one appears.
 
 🔧 UPGRADE EVERYTHING
 Spend your coins on a stronger engine, grippier tyres, softer suspension and a bigger fuel tank. Unlock new cars too: a light buggy, a huge monster truck and a four-wheel-drive moon rover.

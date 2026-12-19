@@ -5,13 +5,6 @@ import { play, vibrate } from '../sound';
 import { useSave } from '../store';
 import { C, FONT } from '../theme';
 
-const FLAVOUR: Record<StageKey, string> = {
-  hills: 'Gentle slopes to learn on',
-  desert: 'Big dunes and bumpy sand',
-  snow: 'Icy and slippery: grip matters',
-  moon: 'Low gravity: huge jumps',
-};
-
 /** Choose where to drive. Each place opens when you reach a distance in the one before. */
 export function StagesScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (stage: StageKey) => void }) {
   const save = useSave();
@@ -45,7 +38,7 @@ export function StagesScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.name, !open && { color: '#7C8BB8' }]}>{st.name}</Text>
-                <Text style={[styles.meta, !open && { color: '#7C8BB8' }]}>{open ? FLAVOUR[k] : `Reach ${st.unlockAt} m in ${prev} to open`}</Text>
+                <Text style={[styles.meta, !open && { color: '#7C8BB8' }]}>{open ? st.blurb : `Reach ${st.unlockAt} m in ${prev} to open`}</Text>
                 {open ? (
                   <Text style={styles.best}>
                     Best {best} m · coins ×{st.mul}

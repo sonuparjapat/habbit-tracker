@@ -12,6 +12,7 @@ const FILES = {
   gem: require('../assets/sounds/gem.wav'),
   gold: require('../assets/sounds/gold.wav'),
   fuel: require('../assets/sounds/fuel.wav'),
+  boost: require('../assets/sounds/boost.wav'),
   land: require('../assets/sounds/land.wav'),
   low: require('../assets/sounds/low.wav'),
   hit: require('../assets/sounds/hit.wav'),

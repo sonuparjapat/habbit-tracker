@@ -7,6 +7,7 @@ import { Arena, drawWorld } from '../components/Arena';
 import { Confetti } from '../components/Confetti';
 import { Controls } from '../components/Controls';
 import { Btn, T } from '../components/ui';
+import { describe, type Mission } from '../missions';
 import { STAGES, STAGE_KEYS, createRun, isStageOpen, dailySeed, resultOf, speedOf, step, type EndReason, type Run, type StageKey } from '../engine/hill';
 import { engineStop, engineUpdate, play, vibrate } from '../sound';
 import { finishDaily, finishRun, getSave, markIntroSeen, todayKey, useSave } from '../store';
@@ -15,12 +16,12 @@ import { C, FONT } from '../theme';
 export type Drive = { kind: 'free'; stage: StageKey } | { kind: 'daily' };
 
 const STEP = 1 / 60;
-const VIEW_W = 11.5; // metres the screen shows from left to right
+const VIEW_W = 13; // metres the screen shows from left to right
 
 type Toast = { id: number; text: string };
 type Hud = { metres: number; coins: number; fuel: number; speed: number; over: EndReason | null };
 const emptyHud = (): Hud => ({ metres: 0, coins: 0, fuel: 1, speed: 0, over: null });
-type Final = ReturnType<typeof resultOf> & { record: boolean; best: number; opened: string | null };
+type Final = ReturnType<typeof resultOf> & { record: boolean; best: number; opened: string | null; missions: Mission[] };
 
 const WHY: Record<EndReason, string> = { fuel: 'Out of fuel', crash: 'Crashed!', stuck: 'Stuck on the hill' };
 
@@ -114,7 +115,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
       // camera: look ahead of the car, follow its height smoothly
       const k = L.width / VIEW_W;
       const p = r.chassis.getPosition();
-      camX += (p.x + 2.5 + Math.max(0, speedOf(r)) * 0.12 - camX) * Math.min(1, dtReal * 6);
+      camX += (p.x + 3 + Math.max(0, speedOf(r)) * 0.22 - camX) * Math.min(1, dtReal * 6);
       camY += (p.y - 0.05 * (L.height / k) - camY) * Math.min(1, dtReal * 5);
       picture.value = drawWorld(r, { w: L.width, h: L.height, k, camX, camY, lowFx: L.lowFx });
       frame++;
@@ -132,10 +133,11 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
         const before = getSave().best;
         let opened: string | null = null;
         if (!daily && nextKey && !isStageOpen(nextKey, before) && isStageOpen(nextKey, { ...before, [stageKey]: res.metres })) opened = STAGES[nextKey].name;
-        if (daily) finishDaily(res.metres, res.coins);
-        else finishRun(stageKey, res.metres, res.coins);
+        const stats = { stage: stageKey, metres: res.metres, coins: r.coins, flips: res.flips, bestAir: r.bestAir, fuels: r.fuels, boosts: r.boosts, daily };
+        const missions = daily ? finishDaily(stats, res.coins) : finishRun(stageKey, stats, res.coins);
+        if (missions.length) setTimeout(() => play('levelup'), 700);
         setHud({ metres: res.metres, coins: r.coins, fuel: 0, speed: 0, over: r.over });
-        setFinal({ ...res, record, best: Math.max(L.bestBefore, res.metres), opened });
+        setFinal({ ...res, record, best: Math.max(L.bestBefore, res.metres), opened, missions });
       }
     };
     raf = requestAnimationFrame(loop);
@@ -235,7 +237,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
             <Text style={[T.h2, { textAlign: 'center' }]}>How to drive</Text>
             <Text style={[T.body, styles.para]}>
               {save.settings.controls === 'pedals' ? 'Hold GAS (right) to go and BRAKE (left) to slow down.' : save.settings.controls === 'slide' ? 'Touch the lower screen and slide right for gas, left for brake.' : 'Tilt your phone right for gas and left for brake.'}
-              {'\n\n'}In the air, GAS tips the nose up and BRAKE tips it down, so you can land on your wheels.{'\n\n'}Pick up coins and fuel cans. Don’t land on your head, and don’t run out of fuel. Go as far as you can!
+              {'\n\n'}In the air, GAS tips the nose up and BRAKE tips it down, so you can land on your wheels.{'\n\n'}Pick up coins and fuel cans, and hit green pads for a speed boost. Slow down for rocks and logs, don’t land on your head, and don’t run out of fuel. Go as far as you can!
             </Text>
             <Btn
               title="Let's go"
@@ -271,6 +273,12 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
             <Text style={[T.body, { textAlign: 'center', marginTop: 6 }]}>
               {final.flips > 0 ? `${final.flips} flip${final.flips > 1 ? 's' : ''} · ` : ''}longest air {final.bestAir}s
             </Text>
+            {final.missions.map((m, i) => (
+              <Animated.View key={i} entering={FadeIn.delay(400 + i * 250)} style={styles.missionDone}>
+                <Text style={styles.missionDoneTitle}>Mission complete! +{m.reward} coins</Text>
+                <Text style={styles.missionDoneText}>{describe(m)}</Text>
+              </Animated.View>
+            ))}
             {final.opened ? <Text style={styles.record}>{final.opened} unlocked!</Text> : null}
             <Text style={styles.coins}>+{final.coins} coins</Text>
             {drive.kind === 'daily' ? <Text style={[T.body, { textAlign: 'center', marginBottom: 8 }]}>Today’s best: {Math.max(save.daily.score, final.metres)} m</Text> : null}
@@ -313,4 +321,7 @@ const styles = StyleSheet.create({
   big: { fontFamily: FONT.bold, fontSize: 56, color: '#FFFFFF', textAlign: 'center', marginTop: 4 },
   record: { fontFamily: FONT.bold, fontSize: 20, color: C.good, textAlign: 'center' },
   coins: { fontFamily: FONT.bold, fontSize: 22, color: C.gold, textAlign: 'center', marginVertical: 10 },
+  missionDone: { backgroundColor: 'rgba(92,242,166,0.14)', borderColor: C.good, borderWidth: 1.5, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, marginTop: 8 },
+  missionDoneTitle: { fontFamily: FONT.bold, fontSize: 15, color: C.good, textAlign: 'center' },
+  missionDoneText: { fontFamily: FONT.body, fontSize: 13, color: '#FFFFFF', textAlign: 'center' },
 });

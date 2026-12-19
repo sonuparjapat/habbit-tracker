@@ -3,6 +3,7 @@ import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRep
 import { useEffect } from 'react';
 import { Btn, IconBtn, Screen, T } from '../components/ui';
 import { VEHICLES } from '../engine/hill';
+import { describe } from '../missions';
 import { todayKey, useSave } from '../store';
 import { C, FONT } from '../theme';
 
@@ -57,6 +58,20 @@ export function HomeScreen({ onDrive, onDaily, onGarage, onSettings }: Props) {
         <Jeep color={def.color} trim={def.trim} />
         <Text style={styles.total}>{Math.round(save.totalMetres).toLocaleString()} m driven in total</Text>
       </View>
+      <View style={styles.missions} accessible accessibilityLabel="Missions">
+        <Text style={styles.missionsHead}>MISSIONS</Text>
+        {save.missions.slots.map((m, i) => (
+          <View key={i} style={styles.missionRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.missionText}>{describe(m)}</Text>
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${Math.min(100, (m.progress / m.target) * 100)}%` }]} />
+              </View>
+            </View>
+            <Text style={styles.reward}>+{m.reward}</Text>
+          </View>
+        ))}
+      </View>
       <View style={{ gap: 12 }}>
         <Btn title="Drive" onPress={onDrive} />
         <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -77,7 +92,7 @@ export function HomeScreen({ onDrive, onDaily, onGarage, onSettings }: Props) {
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   coins: { fontFamily: FONT.bold, fontSize: 20, color: C.gold },
-  jeepBox: { width: 180, height: 130, marginTop: 26 },
+  jeepBox: { width: 180, height: 130, marginTop: 14 },
   jeepBody: { position: 'absolute', left: 16, top: 20, width: 148, height: 70 },
   hull: { position: 'absolute', left: 0, right: 0, top: 26, height: 34, borderRadius: 14 },
   cabin: { position: 'absolute', left: 38, top: 0, width: 74, height: 32, borderRadius: 10, zIndex: 1 },
@@ -86,5 +101,12 @@ const styles = StyleSheet.create({
   wheel: { position: 'absolute', top: 62, width: 46, height: 46, borderRadius: 23, backgroundColor: '#1B1B22', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#2B2B35' },
   rim: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#C9CEDA' },
   spoke: { position: 'absolute', width: 26, height: 4, backgroundColor: '#55596A' },
-  total: { fontFamily: FONT.semi, fontSize: 16, color: C.soft, marginTop: 26 },
+  missions: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 18, padding: 12, gap: 8, marginBottom: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  missionsHead: { fontFamily: FONT.bold, fontSize: 12, color: C.soft, letterSpacing: 2 },
+  missionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  missionText: { fontFamily: FONT.semi, fontSize: 14, color: '#FFFFFF' },
+  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)', marginTop: 4, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3, backgroundColor: C.good },
+  reward: { fontFamily: FONT.bold, fontSize: 14, color: C.gold },
+  total: { fontFamily: FONT.semi, fontSize: 16, color: C.soft, marginTop: 14 },
 });

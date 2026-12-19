@@ -1,8 +1,8 @@
 // Hill Rush engine: a hill-climbing car on real 2D physics (planck.js, a Box2D port).
 // Pure TypeScript with no React, so it can be tested in Node. Everything is deterministic for a given seed.
-import { Box, Circle, Edge, Vec2, World, WheelJoint, type Body, type Fixture, type WheelJoint as WheelJointT } from 'planck';
+import { Box, Circle, Edge, Polygon, Vec2, World, WheelJoint, type Body, type Fixture, type WheelJoint as WheelJointT } from 'planck';
 
-export type StageKey = 'hills' | 'desert' | 'snow' | 'moon';
+export type StageKey = 'hills' | 'jungle' | 'desert' | 'snow' | 'mars' | 'volcano' | 'moon' | 'comet';
 export type VehicleKey = 'jeep' | 'buggy' | 'monster' | 'rover';
 export type UpgradeKey = 'engine' | 'tyres' | 'suspension' | 'tank';
 export type Levels = Record<UpgradeKey, number>;
@@ -27,12 +27,16 @@ export const VEHICLES: Record<VehicleKey, VehicleDef> = {
 };
 export const VEHICLE_KEYS = Object.keys(VEHICLES) as VehicleKey[];
 
-export type StageDef = { name: string; gravity: number; friction: number; rough: number; steep: number; sky1: string; sky2: string; hill: string; ground: string; top: string; mul: number; unlockAt: number };
+export type StageDef = { name: string; blurb: string; gravity: number; friction: number; rough: number; steep: number; obst: number; night: boolean; fx: 'none' | 'snow' | 'ember' | 'leaf'; sky1: string; sky2: string; hill: string; ground: string; top: string; rock: string; mul: number; unlockAt: number };
 export const STAGES: Record<StageKey, StageDef> = {
-  hills: { name: 'Green hills', gravity: 10, friction: 1.0, rough: 0.15, steep: 1.0, sky1: '#7FD3FF', sky2: '#E8F8FF', hill: '#6BBF6A', ground: '#8A5A2B', top: '#4CAF50', mul: 1, unlockAt: 0 },
-  desert: { name: 'Sunny desert', gravity: 10, friction: 0.95, rough: 0.4, steep: 1.3, sky1: '#FFB36B', sky2: '#FFE9C2', hill: '#E8B96A', ground: '#C98A3C', top: '#F2C46B', mul: 1.25, unlockAt: 400 },
-  snow: { name: 'Snowy peaks', gravity: 10, friction: 0.5, rough: 0.15, steep: 1.0, sky1: '#9FB8FF', sky2: '#F0F4FF', hill: '#D5E2F5', ground: '#9AA9C4', top: '#FFFFFF', mul: 1.5, unlockAt: 500 },
-  moon: { name: 'The moon', gravity: 3.7, friction: 1.0, rough: 0.3, steep: 1.15, sky1: '#05030F', sky2: '#241A52', hill: '#4A4468', ground: '#6B6486', top: '#B7B0D6', mul: 2, unlockAt: 600 },
+  hills: { name: 'Green hills', blurb: 'Gentle slopes to learn on', gravity: 10, friction: 1.0, rough: 0.15, steep: 1.0, obst: 0.7, night: false, fx: 'none', sky1: '#7FD3FF', sky2: '#E8F8FF', hill: '#6BBF6A', ground: '#8A5A2B', top: '#4CAF50', rock: '#8E8E99', mul: 1, unlockAt: 0 },
+  jungle: { name: 'Muddy jungle', blurb: 'Slippery mud and bumpy roots', gravity: 10, friction: 0.78, rough: 0.3, steep: 1.1, obst: 1.0, night: false, fx: 'leaf', sky1: '#6FD6A0', sky2: '#E3FFE6', hill: '#2E8B57', ground: '#5A3A1A', top: '#2F9E44', rock: '#6F7A68', mul: 1.15, unlockAt: 300 },
+  desert: { name: 'Sunny desert', blurb: 'Big dunes and rocky sand', gravity: 10, friction: 0.95, rough: 0.4, steep: 1.3, obst: 1.0, night: false, fx: 'none', sky1: '#FFB36B', sky2: '#FFE9C2', hill: '#E8B96A', ground: '#C98A3C', top: '#F2C46B', rock: '#A9794A', mul: 1.25, unlockAt: 450 },
+  snow: { name: 'Snowy peaks', blurb: 'Icy and slippery: grip matters', gravity: 10, friction: 0.5, rough: 0.15, steep: 1.0, obst: 1.0, night: false, fx: 'snow', sky1: '#9FB8FF', sky2: '#F0F4FF', hill: '#D5E2F5', ground: '#9AA9C4', top: '#FFFFFF', rock: '#6C7C9E', mul: 1.5, unlockAt: 600 },
+  mars: { name: 'Red Mars', blurb: 'Lower gravity, steep red cliffs', gravity: 5, friction: 0.9, rough: 0.35, steep: 1.25, obst: 1.2, night: false, fx: 'none', sky1: '#FF8A5C', sky2: '#FFD6B8', hill: '#B5513A', ground: '#8C3B26', top: '#D9694B', rock: '#6E2E22', mul: 1.8, unlockAt: 750 },
+  volcano: { name: 'Fire volcano', blurb: 'Steep, rocky and full of embers', gravity: 10, friction: 0.85, rough: 0.45, steep: 1.35, obst: 1.5, night: false, fx: 'ember', sky1: '#3A0D0D', sky2: '#9A3012', hill: '#4A1A12', ground: '#2B1410', top: '#FF5A1F', rock: '#1B0E0B', mul: 2.2, unlockAt: 900 },
+  moon: { name: 'The moon', blurb: 'Low gravity: huge jumps', gravity: 3.7, friction: 1.0, rough: 0.3, steep: 1.15, obst: 1.2, night: true, fx: 'none', sky1: '#05030F', sky2: '#241A52', hill: '#4A4468', ground: '#6B6486', top: '#B7B0D6', rock: '#4A4468', mul: 2.5, unlockAt: 1100 },
+  comet: { name: 'Comet trail', blurb: 'Almost no gravity: fly!', gravity: 2.2, friction: 0.95, rough: 0.3, steep: 1.2, obst: 1.3, night: true, fx: 'none', sky1: '#0A0620', sky2: '#3A1C6E', hill: '#2B2457', ground: '#4B3F7A', top: '#7DF9FF', rock: '#2B2457', mul: 3, unlockAt: 1300 },
 };
 export const STAGE_KEYS = Object.keys(STAGES) as StageKey[];
 
@@ -53,7 +57,8 @@ export function dailySeed(key: string) {
 }
 
 /* ------------------------------ terrain ------------------------------ */
-export type Pickup = { x: number; y: number; kind: 'coin' | 'gold' | 'fuel'; taken: boolean };
+export type Pickup = { x: number; y: number; kind: 'coin' | 'gold' | 'fuel' | 'boost'; taken: boolean };
+export type Obstacle = { x: number; w: number; h: number; kind: 'rock' | 'log'; built: boolean };
 const STEP = 0.8; // metres between terrain points
 const FLAT_START = 22;
 
@@ -61,6 +66,7 @@ const FLAT_START = 22;
 export class Terrain {
   ys: number[] = [0]; // ys[i] is the height at x = i * STEP
   pickups: Pickup[] = [];
+  obstacles: Obstacle[] = [];
   private rng: () => number;
   private stage: StageDef;
   private slope = 0;
@@ -71,6 +77,8 @@ export class Terrain {
   private ramp: { until: number; kind: 'up' | 'down' } | null = null;
   private nextCoin = 30;
   private nextFuel = 80;
+  private nextBoost = 110;
+  private nextObstacle = 150;
   private phase: number;
   constructor(seed: number, stage: StageDef) {
     this.rng = makeRng(seed);
@@ -81,7 +89,7 @@ export class Terrain {
     return (this.ys.length - 1) * STEP;
   }
   maxSlope(x: number) {
-    return Math.min(0.82, (0.12 + x / 800) * this.stage.steep);
+    return Math.min(0.68, (0.12 + x / 1100) * this.stage.steep);
   }
   heightAt(x: number) {
     const f = Math.max(0, x / STEP);
@@ -131,6 +139,8 @@ export class Terrain {
     // coins and fuel along the new stretch
     while (this.nextCoin <= x) this.placeCoins();
     if (this.nextFuel <= x) this.placeFuel();
+    if (this.nextBoost <= x) this.placeBoost();
+    if (this.nextObstacle <= x) this.placeObstacle();
   }
   private placeCoins() {
     const r = this.rng;
@@ -149,15 +159,34 @@ export class Terrain {
     // a canister every ~130 m early on, further apart as you go, but never more than ~330 m
     this.nextFuel = x + Math.min(330, 110 + x / 12 + this.rng() * 40);
   }
+  private placeBoost() {
+    const x = this.nextBoost;
+    this.pickups.push({ x, y: 0, kind: 'boost', taken: false });
+    this.nextBoost = x + 90 + this.rng() * 110;
+  }
+  /** Rocks and logs: rarer at first, then more and taller. Never in the first 150 m and never on a ramp. */
+  private placeObstacle() {
+    const r = this.rng;
+    const x = this.nextObstacle;
+    const density = Math.min(1, (0.3 + x / 1800) * this.stage.obst);
+    if (!this.ramp && r() < density) {
+      const tall = Math.min(1, x / 2200);
+      const rock = r() < 0.6;
+      const h = rock ? 0.3 + r() * (0.25 + 0.5 * tall) : 0.24 + r() * 0.18;
+      const w = rock ? h * (3.4 + r() * 1.4) + 0.4 : 1.6 + r() * 1.2;
+      this.obstacles.push({ x, w, h, kind: rock ? 'rock' : 'log', built: false });
+      this.nextObstacle = x + 22 + r() * 30;
+    } else this.nextObstacle = x + 12 + r() * 14;
+  }
   /** Pickups need their height, which is known once the terrain ahead exists. */
   settle(upToX: number) {
-    for (const p of this.pickups) if (p.y === 0 && p.x <= upToX) p.y = this.heightAt(p.x) + (p.kind === 'fuel' ? 1.1 : 1.0);
+    for (const p of this.pickups) if (p.y === 0 && p.x <= upToX) p.y = this.heightAt(p.x) + (p.kind === 'fuel' ? 1.1 : p.kind === 'boost' ? 0.08 : 1.0);
   }
 }
 
 /* ------------------------------ the run ------------------------------ */
 export type RunConfig = { seed: number; stage: StageKey; vehicle: VehicleKey; levels: Levels; mode: 'free' | 'daily' };
-export type RunEvent = { type: 'coin' | 'gold' | 'fuel' | 'flip' | 'air' | 'land' | 'crash' | 'over' | 'low'; n?: number };
+export type RunEvent = { type: 'coin' | 'gold' | 'fuel' | 'boost' | 'flip' | 'air' | 'land' | 'crash' | 'over' | 'low'; n?: number };
 export type Run = {
   cfg: RunConfig;
   world: World;
@@ -187,6 +216,8 @@ export type Run = {
   stuckT: number;
   stuckX: number;
   fuelWarned: boolean;
+  fuels: number; // fuel cans picked up
+  boosts: number; // boost pads hit
 };
 
 const DT = 1 / 60;
@@ -204,7 +235,7 @@ export function createRun(cfg: RunConfig): Run {
   const run = {
     cfg, world, terrain, ground, grounded: [] as Fixture[], def, stage,
     t: 0, fuel: 0, maxFuel: 100 * (1 + 0.15 * lv.tank), dist: 0, coins: 0, flips: 0, bestAir: 0, over: null as EndReason | null, overAt: 0,
-    events: [] as RunEvent[], contacts: [0, 0], headHit: false, air: 0, airAngle: 0, lastAngle: 0, stuckT: 0, stuckX: startX, fuelWarned: false,
+    events: [] as RunEvent[], contacts: [0, 0], headHit: false, air: 0, airAngle: 0, lastAngle: 0, stuckT: 0, stuckX: startX, fuelWarned: false, fuels: 0, boosts: 0,
   } as unknown as Run;
   run.fuel = run.maxFuel;
   // ground edges (a fixture per segment, created ahead of the car and removed behind it)
@@ -243,6 +274,20 @@ function touch(run: Run, a: string, b: string, d: number) {
   else if (pair === 'head' && d > 0) run.headHit = true;
 }
 
+/** The corners of a rock or log in world metres, sitting on the hill (null if the ground there is too steep). */
+export function obstacleShape(t: Terrain, o: Obstacle): { x: number; y: number }[] | null {
+  const by = t.heightAt(o.x);
+  const slope = (t.heightAt(o.x + o.w / 2) - t.heightAt(o.x - o.w / 2)) / o.w;
+  if (Math.abs(slope) > 0.38) return null;
+  const ang = Math.atan(slope);
+  const c = Math.cos(ang);
+  const sn = Math.sin(ang);
+  const P = (lx: number, ly: number) => ({ x: o.x + lx * c - ly * sn, y: by + lx * sn + ly * c });
+  return o.kind === 'rock'
+    ? [P(-o.w / 2, -0.25), P(-o.w * 0.12, o.h), P(o.w * 0.1, o.h * 0.96), P(o.w / 2, -0.25)]
+    : [P(-o.w / 2, -0.25), P(-o.w / 2 + o.h * 1.7, o.h), P(o.w / 2 - o.h * 1.7, o.h), P(o.w / 2, -0.25)];
+}
+
 let groundedTo = new WeakMap<Run, number>();
 function addGround(run: Run, fromX: number, toX: number) {
   const t = run.terrain;
@@ -253,6 +298,14 @@ function addGround(run: Run, fromX: number, toX: number) {
   for (let i = start; i < end; i++) {
     const f = run.ground.createFixture({ shape: new Edge(new Vec2(i * STEP, t.ys[i]), new Vec2((i + 1) * STEP, t.ys[i + 1])), friction: 1, userData: 'ground' });
     run.grounded.push(f);
+  }
+  for (const o of t.obstacles) {
+    if (o.built || o.x >= toX) continue;
+    o.built = true;
+    const shape = obstacleShape(t, o);
+    if (!shape) continue; // never on a steep part of the hill: obstacles are a test of care, not a wall
+    const pts = shape.map((q) => new Vec2(q.x, q.y));
+    run.grounded.push(run.ground.createFixture({ shape: new Polygon(pts), friction: 0.9, userData: 'ground' }));
   }
   groundedTo.set(run, end * STEP);
 }
@@ -370,12 +423,24 @@ export function step(run: Run, pedalIn: number, dt = DT): void {
   // pickups
   for (const k of run.terrain.pickups) {
     if (k.taken || k.y === 0 || Math.abs(k.x - p.x) > 3) continue;
-    if (Math.hypot(k.x - p.x, k.y - p.y) < 1.5) {
+    if (Math.hypot(k.x - p.x, k.y - p.y) < (k.kind === 'boost' ? 1.1 : 1.5)) {
       k.taken = true;
       if (k.kind === 'fuel') {
         run.fuel = Math.min(run.maxFuel, run.fuel + 45);
         run.fuelWarned = false;
+        run.fuels++;
         run.events.push({ type: 'fuel' });
+      } else if (k.kind === 'boost') {
+        // a green boost pad: a kick of speed, but only if you are on the road, not flying over it
+        if (isAirborne(run)) k.taken = false;
+        else {
+          for (const b of [run.chassis, ...run.wheels]) {
+            const v = b.getLinearVelocity();
+            b.setLinearVelocity(new Vec2(Math.min(24, v.x + 6), v.y));
+          }
+          run.boosts++;
+          run.events.push({ type: 'boost' });
+        }
       } else {
         const v = k.kind === 'gold' ? 5 : 1;
         run.coins += v;
