@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useEffect } from 'react';
 import { Btn, IconBtn, Screen, T } from '../components/ui';
@@ -42,6 +42,49 @@ export function HomeScreen({ onDrive, onDaily, onGarage, onSettings }: Props) {
   const save = useSave();
   const doneToday = save.daily.last === todayKey();
   const def = VEHICLES[save.vehicle];
+  const { width, height } = useWindowDimensions();
+  const wide = width > height; // phone held sideways: put the picture on the left and the buttons on the right
+  const title = (
+    <View style={{ flex: wide ? 1 : 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.Text entering={FadeInDown.duration(400)} style={T.title}>
+        Hill Rush
+      </Animated.Text>
+      <Text style={[T.body, { textAlign: 'center', marginTop: 6 }]}>Climb the hills. Fly off the ramps.</Text>
+      <Jeep color={def.color} trim={def.trim} />
+      <Text style={styles.total}>{Math.round(save.totalMetres).toLocaleString()} m driven in total</Text>
+    </View>
+  );
+  const missions = (
+    <View style={styles.missions} accessible accessibilityLabel="Missions">
+      <Text style={styles.missionsHead}>MISSIONS</Text>
+      {save.missions.slots.map((m, i) => (
+        <View key={i} style={styles.missionRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.missionText}>{describe(m)}</Text>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${Math.min(100, (m.progress / m.target) * 100)}%` }]} />
+            </View>
+          </View>
+          <Text style={styles.reward}>+{m.reward}</Text>
+        </View>
+      ))}
+    </View>
+  );
+  const buttons = (
+    <View style={{ gap: 12 }}>
+      <Btn title="Drive" onPress={onDrive} />
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Btn
+          title="Daily drive"
+          sub={doneToday ? `Done · ${save.daily.score} m` : save.daily.streak ? `${save.daily.streak}-day streak` : 'New hill every day'}
+          kind="light"
+          onPress={onDaily}
+          style={{ flex: 1 }}
+        />
+        <Btn title="Garage" sub="Upgrades and cars" kind="light" onPress={onGarage} style={{ flex: 1 }} />
+      </View>
+    </View>
+  );
   return (
     <Screen>
       <View style={styles.bar}>
@@ -50,41 +93,21 @@ export function HomeScreen({ onDrive, onDaily, onGarage, onSettings }: Props) {
         </Text>
         <IconBtn icon="⚙" label="Settings" onPress={onSettings} />
       </View>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.Text entering={FadeInDown.duration(400)} style={T.title}>
-          Hill Rush
-        </Animated.Text>
-        <Text style={[T.body, { textAlign: 'center', marginTop: 6 }]}>Climb the hills. Fly off the ramps.</Text>
-        <Jeep color={def.color} trim={def.trim} />
-        <Text style={styles.total}>{Math.round(save.totalMetres).toLocaleString()} m driven in total</Text>
-      </View>
-      <View style={styles.missions} accessible accessibilityLabel="Missions">
-        <Text style={styles.missionsHead}>MISSIONS</Text>
-        {save.missions.slots.map((m, i) => (
-          <View key={i} style={styles.missionRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.missionText}>{describe(m)}</Text>
-              <View style={styles.track}>
-                <View style={[styles.fill, { width: `${Math.min(100, (m.progress / m.target) * 100)}%` }]} />
-              </View>
-            </View>
-            <Text style={styles.reward}>+{m.reward}</Text>
-          </View>
-        ))}
-      </View>
-      <View style={{ gap: 12 }}>
-        <Btn title="Drive" onPress={onDrive} />
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Btn
-            title="Daily drive"
-            sub={doneToday ? `Done · ${save.daily.score} m` : save.daily.streak ? `${save.daily.streak}-day streak` : 'New hill every day'}
-            kind="light"
-            onPress={onDaily}
-            style={{ flex: 1 }}
-          />
-          <Btn title="Garage" sub="Upgrades and cars" kind="light" onPress={onGarage} style={{ flex: 1 }} />
+      {wide ? (
+        <View style={{ flex: 1, flexDirection: 'row', gap: 20 }}>
+          {title}
+          <ScrollView style={{ flex: 1.1 }} contentContainerStyle={{ justifyContent: 'center', flexGrow: 1, paddingVertical: 6 }}>
+            {missions}
+            {buttons}
+          </ScrollView>
         </View>
-      </View>
+      ) : (
+        <>
+          {title}
+          {missions}
+          {buttons}
+        </>
+      )}
     </Screen>
   );
 }

@@ -10,7 +10,7 @@ export function Screen({ children, style }: { children: ReactNode; style?: Style
   const insets = useSafeAreaInsets();
   return (
     <LinearGradient colors={[C.bgTop, C.bgBottom]} style={{ flex: 1 }}>
-      <View style={[{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingHorizontal: 16 }, style]}>{children}</View>
+      <View style={[{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }, style]}>{children}</View>
     </LinearGradient>
   );
 }

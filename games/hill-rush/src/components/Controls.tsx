@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { Accelerometer } from 'expo-sensors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ControlMode } from '../store';
 import { C, FONT } from '../theme';
 
@@ -21,6 +22,7 @@ export function Controls({ mode, setPedal, active }: Props) {
 
 /* ---------- Pedals: BRAKE (left) and GAS (right), each held with a thumb ---------- */
 function Pedals({ setPedal, active }: Omit<Props, 'mode'>) {
+  const insets = useSafeAreaInsets();
   const held = useRef({ gas: false, brake: false });
   const update = () => setPedal((held.current.gas ? 1 : 0) - (held.current.brake ? 1 : 0));
   useEffect(() => {
@@ -46,7 +48,7 @@ function Pedals({ setPedal, active }: Omit<Props, 'mode'>) {
     </Pressable>
   );
   return (
-    <View style={styles.pedals} pointerEvents="box-none">
+    <View style={[styles.pedals, { left: insets.left + 14, right: insets.right + 14, bottom: Math.max(insets.bottom, 12) + 10 }]} pointerEvents="box-none">
       {pedal('brake', 'BRAKE', { backgroundColor: 'rgba(255,79,123,0.85)', borderColor: '#FFB3C6' })}
       {pedal('gas', 'GAS', { backgroundColor: 'rgba(92,242,166,0.88)', borderColor: '#D3FFE9', width: 150 })}
     </View>
@@ -105,6 +107,7 @@ const TILT_FULL = 0.3; // g of tilt that means full gas or full brake
 const TILT_DEAD = 0.05;
 
 function TiltDot({ setPedal, active }: Omit<Props, 'mode'>) {
+  const insets = useSafeAreaInsets();
   const [ok, setOk] = useState<boolean | null>(null);
   const [dot, setDot] = useState(0);
   const live = useRef({ zero: null as { x: number; y: number } | null, last: { x: 0, y: 0 }, active });
@@ -160,7 +163,7 @@ function TiltDot({ setPedal, active }: Omit<Props, 'mode'>) {
 
   if (ok === false)
     return (
-      <View style={styles.tiltBox} pointerEvents="none">
+      <View style={[styles.tiltBox, { left: insets.left + 14 }]} pointerEvents="none">
         <Text style={styles.tiltText}>This phone has no tilt sensor. Choose another control in Settings.</Text>
       </View>
     );
@@ -171,7 +174,7 @@ function TiltDot({ setPedal, active }: Omit<Props, 'mode'>) {
       onPress={() => {
         live.current.zero = { ...live.current.last };
       }}
-      style={styles.tiltBox}>
+      style={[styles.tiltBox, { left: insets.left + 14 }]}>
       <View style={styles.tiltRing}>
         <View style={[styles.tiltDot, { transform: [{ translateX: dot * 30 }] }]} />
       </View>

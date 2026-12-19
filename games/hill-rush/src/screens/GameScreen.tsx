@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { createPicture, Skia, type SkPicture } from '@shopify/react-native-skia';
 import Animated, { FadeIn, FadeOut, ZoomIn, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,8 @@ import { C, FONT } from '../theme';
 export type Drive = { kind: 'free'; stage: StageKey } | { kind: 'daily' };
 
 const STEP = 1 / 60;
-const VIEW_W = 13; // metres the screen shows from left to right
+const VIEW_W = 13; // metres across (held upright)
+const VIEW_H = 8; // metres top to bottom (held sideways) // metres the screen shows from left to right
 
 type Toast = { id: number; text: string };
 type Hud = { metres: number; coins: number; fuel: number; speed: number; over: EndReason | null };
@@ -113,9 +114,9 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
       if (driving && !r.over) engineUpdate(Math.abs(speedOf(r)) / 30, pedal.current > 0.05);
       else engineStop();
       // camera: look ahead of the car, follow its height smoothly
-      const k = L.width / VIEW_W;
+      const k = Math.min(L.width / VIEW_W, L.height / VIEW_H); // sideways, the view gets wider but the car stays a sensible size
       const p = r.chassis.getPosition();
-      camX += (p.x + 3 + Math.max(0, speedOf(r)) * 0.22 - camX) * Math.min(1, dtReal * 6);
+      camX += (p.x + 0.22 * (L.width / k) + Math.max(0, speedOf(r)) * 0.2 - camX) * Math.min(1, dtReal * 6);
       camY += (p.y - 0.05 * (L.height / k) - camY) * Math.min(1, dtReal * 5);
       picture.value = drawWorld(r, { w: L.width, h: L.height, k, camX, camY, lowFx: L.lowFx });
       frame++;
@@ -181,7 +182,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
       <Controls mode={save.settings.controls} setPedal={setPedal} active={playing} />
 
       {/* top bar */}
-      <View style={[styles.top, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
+      <View style={[styles.top, { paddingTop: insets.top + 6, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]} pointerEvents="box-none">
         <View style={styles.row}>
           <Pressable
             accessibilityRole="button"
@@ -232,7 +233,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
 
       {/* first-time instructions */}
       {intro ? (
-        <View style={styles.overlay}>
+        <Overlay>
           <Animated.View entering={ZoomIn.duration(250)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>How to drive</Text>
             <Text style={[T.body, styles.para]}>
@@ -247,24 +248,24 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
               }}
             />
           </Animated.View>
-        </View>
+        </Overlay>
       ) : null}
 
       {/* paused */}
       {paused && !intro && !hud.over ? (
-        <View style={styles.overlay}>
+        <Overlay>
           <View style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center', marginBottom: 14 }]}>Paused</Text>
             <Btn title="Resume" onPress={() => setPaused(false)} />
             <Btn title="Restart" kind="light" onPress={restart} style={{ marginTop: 10 }} />
             <Btn title="Leave drive" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </View>
-        </View>
+        </Overlay>
       ) : null}
 
       {/* result */}
       {final ? (
-        <Animated.View entering={FadeIn.duration(300)} style={styles.overlay}>
+        <Overlay>
           {final.record ? <Confetti /> : null}
           <Animated.View entering={ZoomIn.duration(300)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>{final.why ? WHY[final.why] : 'Drive over'}</Text>
@@ -286,9 +287,18 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
             <Btn title="Garage" kind="light" onPress={onGarage} style={{ marginTop: 10 }} />
             <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
     </View>
+  );
+}
+
+/** A dimmed layer with a centred card. It scrolls, so tall cards still fit on a phone held sideways. */
+function Overlay({ children }: { children: ReactNode }) {
+  return (
+    <Animated.View entering={FadeIn.duration(200)} style={styles.overlay}>
+      <ScrollView contentContainerStyle={styles.overlayIn}>{children}</ScrollView>
+    </Animated.View>
   );
 }
 
@@ -315,7 +325,8 @@ const styles = StyleSheet.create({
   fuelFill: { height: 12, borderRadius: 6 },
   toasts: { alignItems: 'center', gap: 2, minHeight: 60 },
   toast: { fontFamily: FONT.bold, fontSize: 24, color: C.gold, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5,10,30,0.72)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5,10,30,0.72)' },
+  overlayIn: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, borderWidth: 1, borderColor: C.cardLight },
   para: { textAlign: 'center', marginVertical: 14 },
   big: { fontFamily: FONT.bold, fontSize: 56, color: '#FFFFFF', textAlign: 'center', marginTop: 4 },
