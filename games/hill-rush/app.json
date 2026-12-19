@@ -3,7 +3,7 @@
     "name": "Hill Rush",
     "slug": "hill-rush",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0E1B40",
@@ -37,6 +37,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/with-sensor-landscape.js",
       [
         "expo-audio",
         {

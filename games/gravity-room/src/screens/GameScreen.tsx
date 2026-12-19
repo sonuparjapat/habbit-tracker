@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
 import { Room, ROLL_MS_PER_CELL, TURN_MS } from '../components/Room';
 import { TurnControls } from '../components/TurnControls';
-import { Btn, IconBtn, Screen, T } from '../components/ui';
+import { Btn, IconBtn, Screen, T, Overlay, Sides } from '../components/ui';
 import { dailyInfo, extendedLimit, levelInfo, prepareLevel, solve, starsFor, turnRoom, type LevelInfo, type State, type Turn } from '../engine/room';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishLevel, todayKey, useSave } from '../store';
@@ -165,12 +165,16 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   };
 
   const title = puzzle.kind === 'daily' ? 'Daily room' : `Level ${puzzle.level}`;
-  const roomWidth = Math.min(width - 48, height * 0.46, 440);
+  const wide = width > height;
+  const roomWidth = wide ? Math.min(height - 70, width * 0.48, 440) : Math.min(width - 48, height * 0.46, 440);
   const nextLevel = puzzle.kind === 'level' ? puzzle.level + 1 : Math.max(1, save.unlocked);
   const lowTime = limit !== null && left <= 15;
 
   return (
     <Screen>
+      <Sides
+        before={
+          <>
       <View style={styles.top}>
         <IconBtn icon="‹" label="Back" onPress={onBack} />
         <View style={{ alignItems: 'center', flex: 1 }}>
@@ -192,10 +196,16 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         ) : null}
       </View>
 
+          </>
+        }
+        board={
       <View style={styles.stage}>
         <Room room={info.room} turns={turns} ball={state.ball} crates={state.crates} rollCells={roll} outcome={outcome} width={roomWidth} bold={save.settings.bold} marble={puzzle.kind === 'level' ? puzzle.level : 0} />
       </View>
 
+        }
+        after={
+          <>
       <Text style={[T.body, styles.notice]}>
         {hint !== null
           ? `Turn the room ${hint === 1 ? 'right' : 'left'}`
@@ -219,8 +229,12 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         }
       />
 
+          </>
+        }
+      />
+
       {won !== null ? (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.overlay}>
+        <Overlay>
           <Confetti />
           <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>{puzzle.kind === 'daily' ? 'Daily room cleared!' : `Level ${puzzle.level} cleared!`}</Text>
@@ -239,22 +253,22 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
             {puzzle.kind === 'level' ? <Btn title={`Next: level ${nextLevel}`} onPress={() => onNext(nextLevel)} /> : null}
             <Btn title={puzzle.kind === 'daily' ? 'Done' : 'Menu'} kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
 
       {broken ? (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.overlay}>
+        <Overlay>
           <Animated.View entering={ZoomIn.duration(300)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>Ouch! Spikes!</Text>
             <Text style={[T.body, { textAlign: 'center', marginVertical: 14 }]}>The marble rolled onto spikes. Undo that turn and try the other way.</Text>
             <Btn title="Undo last turn" onPress={undo} />
             <Btn title="Restart level" kind="light" onPress={restart} style={{ marginTop: 10 }} />
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
 
       {lost ? (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.overlay}>
+        <Overlay>
           <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>Time’s up!</Text>
             <Text style={[T.body, { textAlign: 'center', marginVertical: 14 }]}>
@@ -264,7 +278,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
             <Btn title="Try again" onPress={restart} />
             <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
     </Screen>
   );
@@ -280,7 +294,6 @@ const styles = StyleSheet.create({
   low: { backgroundColor: C.spike, color: '#FFFFFF' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   notice: { textAlign: 'center', minHeight: 44, marginBottom: 6 },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(20,32,52,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 24, width: '100%', maxWidth: 380, alignItems: 'stretch' },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 14 },
   star: { fontSize: 54, fontFamily: FONT.bold },

@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Chit } from '../components/Chit';
-import { Btn, IconBtn, Screen, T } from '../components/ui';
+import { Btn, IconBtn, Screen, Split, T } from '../components/ui';
 import { todayKey, totalStars, useSave } from '../store';
 import { C, FONT } from '../theme';
 
@@ -16,6 +16,8 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onFamily, onSettings }: 
       <View style={{ alignItems: 'flex-end' }}>
         <IconBtn icon="⚙" label="Settings" onPress={onSettings} />
       </View>
+      <Split
+        hero={
       <View style={styles.hero}>
         <Animated.Text entering={FadeInDown.duration(400)} style={T.title}>
           Chor Sipahi
@@ -30,6 +32,8 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onFamily, onSettings }: 
         </View>
         <Text style={styles.stars}>★ {totalStars(save)} stars</Text>
       </View>
+        }
+        actions={
       <View style={{ gap: 12 }}>
         <Btn title={`Play table ${save.unlocked}`} sub="You against 3 clever computer players" onPress={() => onPlay(save.unlocked)} />
         <Btn title="Family game" sub="4 real players, one phone, no screen peeking" kind="light" onPress={onFamily} />
@@ -44,6 +48,8 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onFamily, onSettings }: 
           <Btn title="All tables" kind="light" onPress={onLevels} style={{ flex: 1, paddingHorizontal: 8 }} />
         </View>
       </View>
+        }
+      />
     </Screen>
   );
 }

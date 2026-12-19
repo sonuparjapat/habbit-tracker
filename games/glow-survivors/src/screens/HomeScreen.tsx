@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useEffect } from 'react';
-import { Btn, IconBtn, Screen, T } from '../components/ui';
+import { Btn, IconBtn, Screen, Split, T } from '../components/ui';
 import { NIGHTS } from '../engine/glow';
 import { totalStars, todayKey, useSave } from '../store';
 import { C, FONT } from '../theme';
@@ -44,6 +44,8 @@ export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSet
         </Text>
         <IconBtn icon="⚙" label="Settings" onPress={onSettings} />
       </View>
+      <Split
+        hero={
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.Text entering={FadeInDown.duration(400)} style={T.title}>
           Glow Survivors
@@ -52,6 +54,8 @@ export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSet
         <Hero />
         <Text style={styles.stars}>★ {totalStars(save)} stars</Text>
       </View>
+        }
+        actions={
       <View style={{ gap: 12 }}>
         <Btn title={allCleared ? 'Replay night 12' : `Play night ${night}`} onPress={() => onPlay(night)} />
         <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -69,6 +73,8 @@ export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSet
           <Btn title="Upgrades" kind="light" onPress={onShop} style={{ flex: 1 }} />
         </View>
       </View>
+        }
+      />
     </Screen>
   );
 }

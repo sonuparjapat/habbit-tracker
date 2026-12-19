@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Chit } from '../components/Chit';
 import { Confetti } from '../components/Confetti';
-import { Btn, IconBtn, Screen, T } from '../components/ui';
+import { Btn, IconBtn, Overlay, Screen, T, useWide } from '../components/ui';
 import {
   botFace,
   botGuess,
@@ -39,6 +39,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack: () => void; onNext: (level: number) => void }) {
   const save = useSave();
   const { width } = useWindowDimensions();
+  const wide = useWide(); // phone held sideways: seats on the left, actions on the right
   const info = useMemo(() => (puzzle.kind === 'daily' ? dailyInfo(todayKey()) : levelInfo(puzzle.level)), [puzzle]);
   const { table, spec } = info;
   const tutorial = puzzle.kind === 'level' && puzzle.level <= 2;
@@ -271,14 +272,14 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
 
   /* ---------------------------------------------------------------- drawing */
 
-  const seatW = Math.min(120, (width - 32 - 20) / 3);
+  const seatW = wide ? Math.min(110, (width * 0.52 - 40) / 4) : Math.min(120, (width - 32 - 20) / 3);
   const seatView = (s: number) => {
     const r = roles[s];
     const up = shown.all || (s === 0 && shown.me) || (s === rajaSeat && shown.raja) || (s === mantriSeat && shown.mantri);
     const face = facesOut ? faces[s] : null;
     const isAccused = accused === s && phase === 'reveal';
     return (
-      <View key={s} style={[styles.seat, { width: s === 0 ? 150 : seatW }, isAccused ? styles.accused : null, hintSeat === s ? styles.hinted : null]}>
+      <View key={s} style={[styles.seat, { width: s === 0 && !wide ? 150 : seatW }, isAccused ? styles.accused : null, hintSeat === s ? styles.hinted : null]}>
         <View style={styles.faceSlot}>
           {face !== null && face !== undefined ? (
             <Animated.Text entering={ZoomIn.springify()} style={styles.face} accessibilityLabel={`${name(s)} shows a ${FACE_NAMES[face]} face`}>
@@ -323,33 +324,8 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     );
   };
 
-  return (
-    <Screen>
-      <View style={styles.top}>
-        <IconBtn icon="‹" label="Back" onPress={onBack} />
-        <View style={{ alignItems: 'center', flex: 1 }}>
-          <Text style={T.h2}>{puzzle.kind === 'daily' ? 'Daily table' : `Table ${puzzle.level}`}</Text>
-          <Text style={T.body}>
-            Round {Math.min(round + 1, spec.rounds)} of {spec.rounds} · 3★ at {spec.target}+
-          </Text>
-        </View>
-        <IconBtn icon="⟳" label="Restart table" onPress={restart} />
-      </View>
-
-      <View style={styles.toolbar}>
-        <View style={styles.toolSide}>{save.settings.notebook ? <IconBtn icon="📓" label="Detective notebook" onPress={() => setNotebook(true)} /> : null}</View>
-      <View style={styles.badges}>
-        {spec.hard ? <Text style={[styles.badge, styles.hard]}>Hard table</Text> : null}
-        {phase === 'guess' && limit !== null ? <Text style={[styles.badge, left <= 5 ? styles.low : styles.timer]} accessibilityLabel={`Time left ${left} seconds`}>⏱ {clock(left)}</Text> : null}
-        {limit !== null && phase !== 'guess' && phase !== 'end' ? <Text style={[styles.badge, styles.timer]}>⏱ {limit}s to accuse</Text> : null}
-      </View>
-        <View style={styles.toolSide}>
-          <IconBtn icon="✦" label="Hint: who looks like the Chor" onPress={giveHint} disabled={phase !== 'guess' || usedHint} />
-        </View>
-      </View>
-
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-        <View style={styles.row}>{[1, 2, 3].map(seatView)}</View>
+  const middle = (
+    <>
 
         <View style={styles.stage}>
           {phase === 'reveal' ? (
@@ -404,22 +380,64 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
           <Btn title={round + 1 >= spec.rounds ? 'See result' : 'Next round'} onPress={nextRound} style={{ marginTop: 8 }} />
         ) : null}
 
-        <View style={[styles.row, { justifyContent: 'center', marginTop: 'auto', paddingTop: 12 }]}>{seatView(0)}</View>
-      </ScrollView>
+    </>
+  );
+
+  return (
+    <Screen>
+      <View style={styles.top}>
+        <IconBtn icon="‹" label="Back" onPress={onBack} />
+        <View style={{ alignItems: 'center', flex: 1 }}>
+          <Text style={T.h2}>{puzzle.kind === 'daily' ? 'Daily table' : `Table ${puzzle.level}`}</Text>
+          <Text style={T.body}>
+            Round {Math.min(round + 1, spec.rounds)} of {spec.rounds} · 3★ at {spec.target}+
+          </Text>
+        </View>
+        <IconBtn icon="⟳" label="Restart table" onPress={restart} />
+      </View>
+
+      <View style={styles.toolbar}>
+        <View style={styles.toolSide}>{save.settings.notebook ? <IconBtn icon="📓" label="Detective notebook" onPress={() => setNotebook(true)} /> : null}</View>
+      <View style={styles.badges}>
+        {spec.hard ? <Text style={[styles.badge, styles.hard]}>Hard table</Text> : null}
+        {phase === 'guess' && limit !== null ? <Text style={[styles.badge, left <= 5 ? styles.low : styles.timer]} accessibilityLabel={`Time left ${left} seconds`}>⏱ {clock(left)}</Text> : null}
+        {limit !== null && phase !== 'guess' && phase !== 'end' ? <Text style={[styles.badge, styles.timer]}>⏱ {limit}s to accuse</Text> : null}
+      </View>
+        <View style={styles.toolSide}>
+          <IconBtn icon="✦" label="Hint: who looks like the Chor" onPress={giveHint} disabled={phase !== 'guess' || usedHint} />
+        </View>
+      </View>
+
+      {wide ? (
+        <View style={{ flex: 1, flexDirection: 'row', gap: 16 }}>
+          <ScrollView style={{ flex: 1.1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
+            <View style={styles.row}>{[1, 2, 3, 0].map(seatView)}</View>
+          </ScrollView>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
+            {middle}
+          </ScrollView>
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+          <View style={styles.row}>{[1, 2, 3].map(seatView)}</View>
+          {middle}
+          <View style={[styles.row, { justifyContent: 'center', marginTop: 'auto', paddingTop: 12 }]}>{seatView(0)}</View>
+        </ScrollView>
+      )}
 
       {notebook ? (
-        <Animated.View entering={FadeIn.duration(150)} style={styles.overlay}>
+        <Overlay back="rgba(58,24,16,0.5)">
           <Animated.View entering={ZoomIn.duration(250)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>📓 Detective notebook</Text>
             <Text style={[T.body, { textAlign: 'center', marginVertical: 8 }]}>Faces each player showed after their chit was revealed. Every bot has a tell it shows more when bluffing.</Text>
             {[1, 2, 3].map(book)}
             <Btn title="Close" onPress={() => setNotebook(false)} style={{ marginTop: 12 }} />
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
 
       {phase === 'end' ? (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.overlay}>
+        <Overlay back="rgba(58,24,16,0.5)">
           {stars >= 1 ? <Confetti /> : null}
           <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>
@@ -454,7 +472,7 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
             <Btn title="Play again" kind={stars >= 1 ? 'light' : 'primary'} onPress={restart} style={{ marginTop: 10 }} />
             <Btn title={puzzle.kind === 'daily' ? 'Done' : 'Menu'} kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
     </Screen>
   );
@@ -487,7 +505,6 @@ const styles = StyleSheet.create({
   accuse: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 22, alignItems: 'center', paddingVertical: 14, boxShadow: '0 5px 0 rgba(127,31,16,0.35)', borderWidth: 2, borderColor: C.accent },
   accuseName: { fontFamily: FONT.bold, fontSize: 17, color: C.ink, marginTop: 4 },
   accuseCta: { fontFamily: FONT.semi, fontSize: 14, color: C.accent },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(58,24,16,0.5)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { backgroundColor: '#FFFFFF', borderRadius: 28, padding: 22, width: '100%', maxWidth: 420 },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginBottom: 8 },
   star: { fontSize: 46 },

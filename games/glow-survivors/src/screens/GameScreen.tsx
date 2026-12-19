@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Arena, drawWorld } from '../components/Arena';
 import { Confetti } from '../components/Confetti';
 import { Controls, type MoveInput } from '../components/Controls';
-import { Btn, T } from '../components/ui';
+import { Btn, T, Overlay } from '../components/ui';
 import {
   setView, PASSIVES, PASSIVE_MAX, WEAPONS, WEAPON_MAX, chooseUpgrade, createRun, dailySeed, nightLength, resultOf, step,
   type PassiveId, type Result, type UpgradeId, type WeaponId, type World,
@@ -95,6 +95,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       const dtReal = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       const L = live.current;
+      setView(w, L.width / viewScale(L.height) / 2, VIEW_H / 2); // the phone may have been turned
       if (!L.paused && !L.intro && w.state === 'play') {
         acc += dtReal;
         let n = 0;
@@ -191,7 +192,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       <Controls mode={save.settings.controls} setMove={setMove} active={playing} />
 
       {/* top bar */}
-      <View style={[styles.top, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
+      <View style={[styles.top, { paddingTop: insets.top + 6, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]} pointerEvents="box-none">
         <View style={styles.xpTrack} accessible accessibilityLabel={`Level ${hud.level}`}>
           <View style={[styles.xpFill, { width: `${Math.min(100, hud.xp * 100)}%` }]} />
         </View>
@@ -240,7 +241,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
 
       {/* first-time instructions */}
       {intro ? (
-        <View style={styles.overlay}>
+        <Overlay back="rgba(5,4,20,0.72)">
           <Animated.View entering={ZoomIn.duration(250)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>How to survive</Text>
             <Text style={[T.body, styles.para]}>
@@ -255,24 +256,24 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
               }}
             />
           </Animated.View>
-        </View>
+        </Overlay>
       ) : null}
 
       {/* paused */}
       {paused && !intro && hud.state === 'play' ? (
-        <View style={styles.overlay}>
+        <Overlay back="rgba(5,4,20,0.72)">
           <View style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center', marginBottom: 14 }]}>Paused</Text>
             <Btn title="Resume" onPress={() => setPaused(false)} />
             <Btn title="Restart" kind="light" onPress={restart} style={{ marginTop: 10 }} />
             <Btn title="Leave run" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </View>
-        </View>
+        </Overlay>
       ) : null}
 
       {/* level up: pick 1 of 3 */}
       {hud.state === 'levelup' && !result ? (
-        <View style={styles.overlay}>
+        <Overlay back="rgba(5,4,20,0.72)">
           <Animated.View entering={ZoomIn.duration(200)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>Level {hud.level}!</Text>
             <Text style={[T.body, { textAlign: 'center', marginBottom: 10 }]}>Pick an upgrade</Text>
@@ -280,12 +281,12 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
               <UpgradeCard key={`${id}${i}`} id={id} owned={hud.levels[id] ?? 0} onPress={() => pick(i)} />
             ))}
           </Animated.View>
-        </View>
+        </Overlay>
       ) : null}
 
       {/* result */}
       {result ? (
-        <Animated.View entering={FadeIn.duration(300)} style={styles.overlay}>
+        <Overlay back="rgba(5,4,20,0.72)">
           {result.won ? <Confetti /> : null}
           <Animated.View entering={ZoomIn.duration(300)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>{result.won ? (puzzle.kind === 'night' ? `Night ${puzzle.night} cleared!` : 'Boss defeated!') : puzzle.kind === 'endless' ? 'Run over' : 'You fell…'}</Text>
@@ -308,7 +309,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
             {puzzle.kind !== 'daily' ? <Btn title={result.won && puzzle.kind === 'night' ? 'Play again' : 'Try again'} kind={result.won && puzzle.kind === 'night' && puzzle.night < 12 ? 'light' : 'primary'} onPress={restart} style={{ marginTop: 10 }} /> : null}
             <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
     </View>
   );
@@ -351,7 +352,6 @@ const styles = StyleSheet.create({
   bossFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: '#FF2E63' },
   bossText: { fontFamily: FONT.bold, fontSize: 11, color: '#FFFFFF', textAlign: 'center', letterSpacing: 2 },
   msg: { fontFamily: FONT.bold, fontSize: 22, color: C.gold, textAlign: 'center', marginTop: 8 },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5,4,20,0.72)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, borderWidth: 1, borderColor: C.cardLight },
   para: { textAlign: 'center', marginVertical: 14 },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 6 },

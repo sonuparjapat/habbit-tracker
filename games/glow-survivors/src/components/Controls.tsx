@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { Accelerometer } from 'expo-sensors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ControlMode } from '../store';
 import { C, FONT } from '../theme';
 
@@ -73,6 +74,7 @@ function FloatingStick({ setMove, active }: Omit<Props, 'mode'>) {
 
 /* ---------- Buttons: a D-pad (two arrows together make a diagonal) ---------- */
 function DPad({ setMove, active }: Omit<Props, 'mode'>) {
+  const insets = useSafeAreaInsets();
   const held = useRef({ u: false, d: false, l: false, r: false });
   const update = () => {
     const h = held.current;
@@ -101,7 +103,7 @@ function DPad({ setMove, active }: Omit<Props, 'mode'>) {
     </Pressable>
   );
   return (
-    <View style={styles.dpad} pointerEvents="box-none">
+    <View style={[styles.dpad, { left: insets.left + 14 }]} pointerEvents="box-none">
       <View style={styles.dpadRow}>{key('u', '▲', 'Move up')}</View>
       <View style={styles.dpadRow}>
         {key('l', '◀', 'Move left')}
@@ -118,6 +120,7 @@ const TILT_FULL = 0.45; // g of tilt that means full speed
 const TILT_DEAD = 0.05;
 
 function TiltDot({ setMove, active }: Omit<Props, 'mode'>) {
+  const insets = useSafeAreaInsets();
   const [ok, setOk] = useState<boolean | null>(null);
   const [dot, setDot] = useState({ x: 0, y: 0 });
   const live = useRef({ zero: null as { x: number; y: number } | null, last: { x: 0, y: 0 }, active });
@@ -175,7 +178,7 @@ function TiltDot({ setMove, active }: Omit<Props, 'mode'>) {
 
   if (ok === false)
     return (
-      <View style={styles.tiltBox} pointerEvents="none">
+      <View style={[styles.tiltBox, { left: insets.left + 14 }]} pointerEvents="none">
         <Text style={styles.tiltText}>This phone has no tilt sensor. Choose another control in Settings.</Text>
       </View>
     );
@@ -186,7 +189,7 @@ function TiltDot({ setMove, active }: Omit<Props, 'mode'>) {
       onPress={() => {
         live.current.zero = { ...live.current.last };
       }}
-      style={styles.tiltBox}>
+      style={[styles.tiltBox, { left: insets.left + 14 }]}>
       <View style={styles.tiltRing}>
         <View style={[styles.tiltDot, { transform: [{ translateX: dot.x * 30 }, { translateY: dot.y * 30 }] }]} />
       </View>

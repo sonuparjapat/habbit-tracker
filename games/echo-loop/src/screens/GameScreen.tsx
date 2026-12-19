@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { Board } from '../components/Board';
 import { Controls } from '../components/Controls';
 import { Confetti } from '../components/Confetti';
-import { Btn, IconBtn, Screen, T } from '../components/ui';
+import { Btn, IconBtn, Screen, T, Overlay, Sides } from '../components/ui';
 import { PLATE, replay, solve, starsFor, stepFrom, occupancy, type Run } from '../engine/echo';
 import { dailyLevel, isHard, LEVEL_COUNT, loadLevel } from '../engine/levels';
 import { play, vibrate } from '../sound';
@@ -166,12 +166,16 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
     return 'Your echo holds the plate, so its door is open. Walk to the star ★';
   })();
 
-  const boardW = Math.min(width - 32, height * 0.46, 440);
+  const wide = width > height;
+  const boardW = wide ? Math.min(height - 80, width * 0.46, 440) : Math.min(width - 32, height * 0.46, 440);
   const title = puzzle.kind === 'daily' ? 'Daily room' : `Level ${puzzle.level}`;
   const last = puzzle.kind === 'level' && puzzle.level >= LEVEL_COUNT;
 
   return (
     <Screen>
+      <Sides
+        before={
+          <>
       <View style={styles.top}>
         <IconBtn icon="‹" label="Back" onPress={onBack} />
         <View style={{ alignItems: 'center', flex: 1 }}>
@@ -192,10 +196,16 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
         ))}
       </View>
 
+          </>
+        }
+        board={
       <Animated.View style={[styles.stage, shakeStyle]}>
         <Board level={level} ghosts={ghosts} t={t} runner={here} hintRun={hintRun} symbols={save.settings.symbols} width={boardW} />
       </Animated.View>
 
+        }
+        after={
+          <>
       <Text style={[T.body, styles.note, { color: guide ? C.gold : C.soft }]} accessibilityLiveRegion="polite">
         {guide || note || (ghosts.length ? `${ghosts.length} echo${ghosts.length > 1 ? 'es' : ''} repeating your runs` : 'Reach the star ★')}
       </Text>
@@ -219,8 +229,12 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
         </View>
       </View>
 
+          </>
+        }
+      />
+
       {won !== null ? (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.overlay}>
+        <Overlay back="rgba(8,6,30,0.65)">
           <Confetti />
           <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>{puzzle.kind === 'daily' ? 'Daily room cleared!' : `Level ${puzzle.level} cleared!`}</Text>
@@ -242,7 +256,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
               <Btn title={puzzle.kind === 'daily' ? 'Done' : 'Menu'} kind="light" onPress={onBack} style={{ flex: 1 }} />
             </View>
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
     </Screen>
   );
@@ -261,7 +275,6 @@ const styles = StyleSheet.create({
   rewind: { backgroundColor: C.hero, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, boxShadow: '0 5px 0 #1C9DB8' },
   rewindIcon: { fontSize: 22, color: '#10264A', letterSpacing: -6, marginLeft: -6 },
   rewindText: { fontFamily: FONT.bold, fontSize: 18, color: '#10264A' },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,6,30,0.65)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 22, width: '100%', maxWidth: 420, borderWidth: 1, borderColor: C.cardLight },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 8 },
   star: { fontSize: 46 },

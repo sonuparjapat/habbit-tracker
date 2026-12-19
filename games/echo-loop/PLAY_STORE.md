@@ -6,7 +6,7 @@ Everything needed to publish **Echo Loop** (`com.ajay84sia.echoloop`) by **Ajay8
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/echo-loop/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if the other games are up)
 - [ ] Link the game to Expo (one time): `cd games/echo-loop` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all four controls (Settings → Controls: buttons, joystick, swipe, tilt; tilt only works on a real phone), play levels 1, 2 (tutorial), 10 (hard), a level past 100, the daily room, hint, undo, restart and settings
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all four controls (Settings → Controls: buttons, joystick, swipe, tilt; tilt only works on a real phone), play levels 1, 2 (tutorial), 10 (hard), a level past 100, the daily room, hint, undo, restart and settings. Turn the phone sideways and back (auto-rotate on) in the menu and in the middle of a level: everything must fit and nothing may restart.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app

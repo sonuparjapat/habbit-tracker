@@ -36,7 +36,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   return (
     <Animated.View entering={FadeIn.duration(150)} style={styles.backdrop}>
       <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close settings" />
-      <Animated.View entering={SlideInDown.duration(260)} style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
+      <Animated.View entering={SlideInDown.duration(260)} style={[styles.sheet, { paddingBottom: insets.bottom + 20, paddingLeft: insets.left + 22, paddingRight: insets.right + 22 }]}>
         <ScrollView>
           <Text style={T.h2}>Settings</Text>
           {ROWS.map((r) => (

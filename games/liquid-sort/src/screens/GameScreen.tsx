@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
 import { Glass } from '../components/Glass';
-import { Btn, IconBtn, Screen, T } from '../components/ui';
+import { Btn, IconBtn, Screen, T, Overlay, Sides } from '../components/ui';
 import { canPour, dailyInfo, extendedLimit, isComplete, isSolved, levelInfo, pour, prepareLevel, solve, starsFor, type Board, type LevelInfo, type Move } from '../engine/puzzle';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishLevel, todayKey, useSave } from '../store';
@@ -39,7 +39,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 
 function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   const save = useSave();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const start = info.board;
   // Each "time's up" on this level gives the next try +25% time, so a level can never become impossible
   const [timesUp, setTimesUp] = useState(0);
@@ -85,9 +85,25 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
 
   // Lay the glasses out in 1–3 rows so they always fit the screen
   const n = board.length;
-  const perRow = n <= 5 ? n : n <= 10 ? Math.ceil(n / 2) : Math.ceil(n / 3);
+  const wide = width > height;
+  let perRow = n <= 5 ? n : n <= 10 ? Math.ceil(n / 2) : Math.ceil(n / 3);
   const gap = 14;
-  const glassW = Math.min(64, Math.floor((Math.min(width, 520) - 32 - (perRow - 1) * gap) / perRow));
+  let glassW = Math.min(64, Math.floor((Math.min(width, 520) - 32 - (perRow - 1) * gap) / perRow));
+  if (wide) {
+    // sideways the board has the left half and the full height: pick the number of rows that gives the biggest glasses
+    const availW = width * 0.5 - 24;
+    const availH = height - 70;
+    let bestW = 0;
+    for (let r = 1; r <= 3; r++) {
+      const pr = Math.ceil(n / r);
+      const w = Math.min(64, Math.floor((availW - (pr - 1) * gap) / pr), Math.floor((availH / r - gap) / 2.35));
+      if (w > bestW) {
+        bestW = w;
+        perRow = pr;
+      }
+    }
+    glassW = Math.max(20, bestW);
+  }
   const rows: number[][] = [];
   for (let i = 0; i < n; i += perRow) rows.push(Array.from({ length: Math.min(perRow, n - i) }, (_, k) => i + k));
 
@@ -209,6 +225,9 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
 
   return (
     <Screen>
+      <Sides
+        before={
+          <>
       <View style={styles.top}>
         <IconBtn icon="‹" label="Back" onPress={onBack} />
         <View style={{ alignItems: 'center', flex: 1 }}>
@@ -230,6 +249,9 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         ) : null}
       </View>
 
+          </>
+        }
+        board={
       <View style={styles.board}>
         {rows.map((row, r) => (
           <View key={r} style={[styles.row, { gap }]}>
@@ -252,6 +274,9 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         ))}
       </View>
 
+        }
+        after={
+          <>
       <Text style={[T.body, styles.notice]}>
         {notice ??
           (hint
@@ -271,8 +296,12 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         <IconBtn icon="+" label="Add an extra glass (once per level)" onPress={addGlass} disabled={used.usedExtra || lost} badge={used.usedExtra ? undefined : '1'} />
       </View>
 
+          </>
+        }
+      />
+
       {won !== null ? (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.overlay}>
+        <Overlay back="rgba(59,36,20,0.45)">
           <Confetti />
           <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
             <Text style={T.h2}>{puzzle.kind === 'daily' ? 'Daily sharbat served!' : `Level ${puzzle.level} served!`}</Text>
@@ -291,11 +320,11 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
             {puzzle.kind === 'level' ? <Btn title={`Next: level ${nextLevel}`} onPress={() => onNext(nextLevel)} /> : null}
             <Btn title={puzzle.kind === 'daily' ? 'Done' : 'Menu'} kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
 
       {lost ? (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.overlay}>
+        <Overlay back="rgba(59,36,20,0.45)">
           <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center' }]}>Time’s up!</Text>
             <Text style={[T.body, { textAlign: 'center', marginVertical: 14 }]}>
@@ -305,7 +334,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
             <Btn title="Try again" onPress={restart} />
             <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </Animated.View>
-        </Animated.View>
+        </Overlay>
       ) : null}
     </Screen>
   );
@@ -328,7 +357,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' },
   notice: { textAlign: 'center', minHeight: 44, marginBottom: 8 },
   tools: { flexDirection: 'row', justifyContent: 'center', gap: 22 },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(59,36,20,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 24, width: '100%', maxWidth: 380, alignItems: 'stretch' },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 14 },
   star: { fontSize: 54, fontFamily: FONT.bold },

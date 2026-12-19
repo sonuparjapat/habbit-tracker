@@ -6,7 +6,7 @@ Everything needed to publish **Hill Rush** (`com.ajay84sia.hillrush`) by **Ajay8
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/hill-rush/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/hill-rush` → `npx eas-cli@latest init`
-- [ ] **Phone test is important for this game** (it was only tested in a desktop browser; it works upright and sideways, so also try turning the phone): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth driving (if it stutters, turn on Settings → Smooth mode), the three controls (pedals, slide, tilt; tilt only works on a real phone, so check that tilting right means gas), car feel on hills and in the air, flips, fuel cans, every place, the garage, the daily drive and settings
+- [ ] **Phone test is important for this game** (it was only tested in a desktop browser; it always runs sideways, so check it flips the right way up when you turn the phone over): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth driving (if it stutters, turn on Settings → Smooth mode), the three controls (pedals, slide, tilt; tilt only works on a real phone, so check that tilting right means gas), car feel on hills and in the air, flips, fuel cans, every place, the garage, the daily drive and settings
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -67,7 +67,7 @@ Music, sounds and vibration can each be switched off, and Smooth mode keeps olde
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-hills2.png` (upload in this order) |
+| Phone screenshots (8, 16:9 landscape, 1920×1080) | `screenshots/01-home.png` … `08-volcano.png` (upload in this order) |
 
 **Store settings:** Category **Racing** (or Arcade) · Tags: racing, driving, physics, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

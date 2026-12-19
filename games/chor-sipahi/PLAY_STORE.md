@@ -6,7 +6,7 @@ Everything needed to publish **Chor Sipahi** (`com.ajay84sia.chorsipahi`) by **A
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/chor-sipahi/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if the other games are up)
 - [ ] Link the game to Expo (one time): `cd games/chor-sipahi` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play tables 1, 2, 6 (timed), 10 (hard), the daily table, a Family game (4 rounds) and settings
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play tables 1, 2, 6 (timed), 10 (hard), the daily table, a Family game (4 rounds) and settings. Turn the phone sideways and back (auto-rotate on) in the menu and in the middle of a level: everything must fit and nothing may restart.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app

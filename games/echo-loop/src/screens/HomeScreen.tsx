@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Board } from '../components/Board';
-import { Btn, IconBtn, Screen, T } from '../components/ui';
+import { Btn, IconBtn, Screen, T, Split } from '../components/ui';
 import { replay } from '../engine/echo';
 import { loadLevel } from '../engine/levels';
 import { todayKey, totalStars, useSave } from '../store';
@@ -12,7 +12,7 @@ type Props = { onPlay: (level: number) => void; onLevels: () => void; onDaily: (
 
 export function HomeScreen({ onPlay, onLevels, onDaily, onSettings }: Props) {
   const save = useSave();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const doneToday = save.daily.last === todayKey();
   // A real moment from level 3: an echo already holds a plate while you walk through the door
   const demo = useMemo(() => {
@@ -28,16 +28,20 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onSettings }: Props) {
       <View style={{ alignItems: 'flex-end' }}>
         <IconBtn icon="⚙" label="Settings" onPress={onSettings} />
       </View>
+      <Split
+        hero={
       <View style={styles.hero}>
         <Animated.Text entering={FadeInDown.duration(400)} style={T.title}>
           Echo Loop
         </Animated.Text>
         <Text style={[T.body, { textAlign: 'center', marginTop: 6 }]}>Team up with your past selves.</Text>
         <View style={{ marginTop: 22, transform: [{ rotate: '-4deg' }] }}>
-          <Board level={demo.level} ghosts={demo.echo ? [demo.echo] : []} t={demo.t} runner={demo.runner} hintRun={null} symbols={save.settings.symbols} width={Math.min(width * 0.62, 260)} />
+          <Board level={demo.level} ghosts={demo.echo ? [demo.echo] : []} t={demo.t} runner={demo.runner} hintRun={null} symbols={save.settings.symbols} width={Math.min(width * 0.62, 260, height - 190)} />
         </View>
         <Text style={styles.stars}>★ {totalStars(save)} stars</Text>
       </View>
+        }
+        actions={
       <View style={{ gap: 12 }}>
         <Btn title={`Play level ${save.unlocked}`} onPress={() => onPlay(save.unlocked)} />
         <Btn
@@ -48,6 +52,8 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onSettings }: Props) {
         />
         <Btn title="All levels" kind="light" onPress={onLevels} />
       </View>
+        }
+      />
     </Screen>
   );
 }

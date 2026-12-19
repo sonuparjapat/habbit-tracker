@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Glass } from '../components/Glass';
-import { Btn, IconBtn, Screen, T } from '../components/ui';
+import { Btn, IconBtn, Screen, T, Split } from '../components/ui';
 import { prepareLevel } from '../engine/puzzle';
 import { todayKey, totalStars, useSave } from '../store';
 import { C, FONT } from '../theme';
@@ -27,6 +27,8 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onSettings }: Props) {
         <IconBtn icon="⚙" label="Settings" onPress={onSettings} />
       </View>
 
+      <Split
+        hero={
       <View style={styles.hero}>
         <Animated.Text entering={FadeInDown.duration(400)} style={T.title}>
           Sharbat Sort
@@ -39,7 +41,8 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onSettings }: Props) {
         </View>
         <Text style={styles.stars}>★ {totalStars(save)} stars</Text>
       </View>
-
+        }
+        actions={
       <View style={{ gap: 12 }}>
         <Btn title={`Play level ${save.unlocked}`} onPress={() => onPlay(save.unlocked)} />
         <Btn
@@ -50,6 +53,8 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onSettings }: Props) {
         />
         <Btn title="All levels" kind="light" onPress={onLevels} />
       </View>
+        }
+      />
     </Screen>
   );
 }
