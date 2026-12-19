@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Skia, type SkPicture } from '@shopify/react-native-skia';
+import { createPicture, Skia, type SkPicture } from '@shopify/react-native-skia';
 import Animated, { FadeIn, ZoomIn, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Arena, drawWorld } from '../components/Arena';
@@ -52,7 +52,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   const save = useSave();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const picture = useSharedValue<SkPicture>(Skia.PictureRecorder().finishRecordingAsPicture());
+  const picture = useSharedValue<SkPicture>(createPicture(() => {}, Skia.XYWHRect(0, 0, 1, 1)));
   const input = useRef<MoveInput>({ mx: 0, my: 0 });
   const setMove = useCallback((mx: number, my: number) => {
     input.current.mx = mx;
