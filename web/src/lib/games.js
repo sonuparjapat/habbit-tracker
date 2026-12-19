@@ -67,6 +67,14 @@ export const GAMES = [
     ads: false,
     updated: '19 December 2026',
   },
+  {
+    slug: 'alibi',
+    name: 'Alibi',
+    packageName: 'com.ajay84sia.alibi',
+    tagline: 'Read the clues, fill the grid and name the thief in 600 logic mystery cases.',
+    ads: false,
+    updated: '19 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);

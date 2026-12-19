@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CASES, accuse, caseFor, clearCache, dailyCase, emptyMarks, intro, isSolved, nextHint, reveal, shapeOf, solve, starsFor, truth } from '../src/engine/alibi.ts';
+
+/** Is this clue true for a given answer? */
+function holds(cl, room, item, thief) {
+  const itemIn = (r) => item[room.indexOf(r)];
+  switch (cl.k) {
+    case 'sr': return (room[cl.s] === cl.r) === cl.yes;
+    case 'st': return (item[cl.s] === cl.t) === cl.yes;
+    case 'rt': return (itemIn(cl.r) === cl.t) === cl.yes;
+    case 'sr2': return room[cl.s] === cl.a || room[cl.s] === cl.b;
+    case 'st2': return item[cl.s] === cl.a || item[cl.s] === cl.b;
+    case 'cr': return (room[thief] === cl.r) === cl.yes;
+    case 'ct': return (item[thief] === cl.t) === cl.yes;
+    case 'cs': return thief !== cl.s;
+  }
+}
+const perms = (n) => {
+  if (n === 1) return [[0]];
+  const out = [];
+  for (const p of perms(n - 1)) for (let i = 0; i < n; i++) out.push([...p.slice(0, i), n - 1, ...p.slice(i)]);
+  return out;
+};
+/** Count every possible answer that fits all the clues (brute force, no cleverness). */
+function countAnswers(c) {
+  const P = perms(c.n);
+  let count = 0;
+  for (const room of P) {
+    // rooms-only clues first, to skip early
+    if (!c.clues.every((cl) => (cl.k === 'sr' || cl.k === 'sr2' ? holds(cl, room, null, 0) : true))) continue;
+    for (const item of P) for (let thief = 0; thief < c.n; thief++) if (c.clues.every((cl) => holds(cl, room, item, thief))) count++;
+  }
+  return count;
+}
+
+test('all 600 cases build, every clue is true, and logic alone fills the whole grid', () => {
+  for (let i = 1; i <= CASES; i++) {
+    const c = caseFor(i);
+    for (const cl of c.clues) assert.ok(holds(cl, c.room, c.item, c.thief), `case ${i}: a false clue`);
+    assert.ok(isSolved(solve(c.n, c.clues).grid), `case ${i}: not solvable by logic`);
+    assert.equal(new Set(c.suspects.map((s) => s.initial)).size, c.n, `case ${i}: two suspects share an initial`);
+    for (const t of [...c.texts, intro(c), reveal(c)]) assert.ok(!/undefined|NaN|null/.test(t), `case ${i}: bad text "${t}"`);
+  }
+});
+
+test('exactly one answer (brute force): every case with 3-4 suspects and every 6th with 5', () => {
+  for (let i = 1; i <= CASES; i++) {
+    const c = caseFor(i);
+    if (c.n === 5 && i % 6) continue;
+    assert.equal(countAnswers(c), 1, `case ${i} has ${countAnswers(c)} answers`);
+  }
+});
+
+test('every clue is needed (no filler)', () => {
+  for (let i = 1; i <= CASES; i += 3) {
+    const c = caseFor(i);
+    c.clues.forEach((_, k) => assert.ok(!isSolved(solve(c.n, c.clues.filter((__, j) => j !== k)).grid), `case ${i}: clue ${k + 1} is not needed`));
+  }
+});
+
+test('cases get harder: more suspects, then deeper reasoning; every 5th is Hard', () => {
+  let lastN = 0;
+  for (let i = 1; i <= CASES; i++) {
+    const { n } = shapeOf(i);
+    if (i % 5) {
+      assert.ok(n >= lastN, `case ${i} has fewer suspects than before`);
+      lastN = n;
+    }
+  }
+  const score = (a, b) => {
+    let s = 0;
+    for (let i = a; i <= b; i++) {
+      const c = caseFor(i);
+      s += c.n * 10 + solve(c.n, c.clues).depth * 4 + c.clues.length * 0.5;
+    }
+    return s / (b - a + 1);
+  };
+  const blocks = [[1, 25], [26, 80], [81, 200], [201, 400], [401, 600]].map(([a, b]) => score(a, b));
+  for (let k = 1; k < blocks.length; k++) assert.ok(blocks[k] > blocks[k - 1], `difficulty fell: ${blocks.map((x) => x.toFixed(1)).join(' → ')}`);
+  assert.equal(shapeOf(40).mode, 'hard');
+  assert.equal(shapeOf(600).mode, 'hard');
+});
+
+test('the same case number always gives the same case', () => {
+  const a = caseFor(123).texts.join('|');
+  clearCache();
+  assert.equal(caseFor(123).texts.join('|'), a);
+});
+
+test('following the hints alone solves every case, and a wrong mark is pointed out first', () => {
+  for (const i of [1, 9, 30, 77, 150, 260, 444, 600]) {
+    const c = caseFor(i);
+    const marks = emptyMarks(c.n);
+    let guard = 0;
+    for (let h = nextHint(c, marks); h; h = nextHint(c, marks)) {
+      assert.ok(!h.wrong);
+      assert.ok(h.text.length > 10);
+      marks[h.g][h.a * c.n + h.b] = h.v;
+      assert.ok(guard++ < 200);
+    }
+    for (const g of ['sr', 'st', 'rt']) marks[g].forEach((v, k) => assert.equal(v, truth(c, g, Math.floor(k / c.n), k % c.n)));
+    // a wrong mark comes first
+    const m2 = emptyMarks(c.n);
+    m2.sr[c.room[0] === 0 ? 1 : 0] = 1; // suspect 0 placed in the wrong room
+    assert.ok(nextHint(c, m2).wrong);
+  }
+});
+
+test('accusing and stars', () => {
+  const c = caseFor(12);
+  assert.ok(accuse(c, c.thief, c.room[c.thief], c.item[c.thief]).solved);
+  const wrong = accuse(c, (c.thief + 1) % c.n, c.room[c.thief], c.item[c.thief]);
+  assert.equal(wrong.solved, false);
+  assert.equal(wrong.right, 2);
+  assert.equal(starsFor(0, 0), 3);
+  assert.equal(starsFor(1, 0), 2);
+  assert.equal(starsFor(5, 5), 1);
+});
+
+test('a daily case for every day of a year, the same for everyone, harder on Sundays', () => {
+  const d = new Date(2027, 0, 1);
+  const seen = new Set();
+  for (let k = 0; k < 366; k++) {
+    const key = d.toISOString().slice(0, 10);
+    const c = dailyCase(key, d.getDay());
+    assert.ok(isSolved(solve(c.n, c.clues).grid), key);
+    assert.equal(c.n, d.getDay() === 0 ? 5 : 4);
+    seen.add(c.texts.join('|'));
+    d.setDate(d.getDate() + 1);
+  }
+  assert.ok(seen.size > 360, 'daily cases repeat');
+  clearCache();
+  assert.equal(dailyCase('2027-03-04', 4).texts.join('|'), dailyCase('2027-03-04', 4).texts.join('|'));
+});
