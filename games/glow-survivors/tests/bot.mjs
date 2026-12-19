@@ -2,7 +2,7 @@
 import { createRun, step, chooseUpgrade, noMeta, resultOf } from '../src/engine/glow.ts';
 
 /** skill 0..1: how well it dodges (0 = walks around randomly-ish, 1 = careful kiting) */
-export function playBot(cfg, { skill = 0.8, maxSeconds = 400, dt = 1 / 30 } = {}) {
+export function playBot(cfg, { skill = 0.8, maxSeconds = 400, dt = 1 / 30, onFrame = null } = {}) {
   const w = createRun(cfg);
   const wander = { a: 0 };
   let pickN = 0;
@@ -71,6 +71,7 @@ export function playBot(cfg, { skill = 0.8, maxSeconds = 400, dt = 1 / 30 } = {}
       my = Math.sin(wander.a);
     }
     step(w, { mx, my }, dt);
+    if (onFrame) onFrame(w);
     w.events.length = 0;
   }
   return { w, r: resultOf(w), picks: pickN };

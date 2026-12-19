@@ -1,5 +1,6 @@
 // Generates every Glow Survivors sound and the music loop from code, so they are 100% our own (no licences needed).
 // Run: node scripts/make-sounds.mjs   → writes assets/sounds/*.wav
+import { Buffer } from 'node:buffer';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const RATE = 22050;

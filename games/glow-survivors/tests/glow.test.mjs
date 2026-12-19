@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createRun, step, chooseUpgrade, noMeta, resultOf, starsFor, dailySeed, nightLength, hpMul, spawnRate, xpNeed,
+  createRun, step, chooseUpgrade, noMeta, starsFor, dailySeed, nightLength, hpMul, spawnRate, xpNeed,
   MAX_ENEMIES, MAX_GEMS, NIGHTS, WEAPON_MAX, PASSIVE_MAX, kindWeights, metaCost, META_MAX, makeRng,
 } from '../src/engine/glow.ts';
 import { playBot, sample } from './bot.mjs';

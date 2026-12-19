@@ -15,6 +15,9 @@ export const hash = (n: number) => {
   return s - Math.floor(s);
 };
 
+/** The item at position i, counting round and round; also safe for negative i (in JavaScript -1 % 3 is -1). */
+export const pick = <T>(list: readonly T[], i: number): T => list[((i % list.length) + list.length) % list.length];
+
 type Theme = {
   far: string; // mountain colour
   cap: string | null; // snow caps on far peaks
@@ -96,9 +99,9 @@ export function midProps(c: SkCanvas, v: Look, stage: StageKey, fill: Paint, par
 function drawMid(c: SkCanvas, kind: Theme['mid'][number], x: number, y: number, s: number, fill: Paint, v: Look, i: number) {
   switch (kind) {
     case 'house': {
-      const wall = ['#F4E3C1', '#FFD8B0', '#E8F0FF'][i % 3];
+      const wall = pick(['#F4E3C1', '#FFD8B0', '#E8F0FF'], i);
       c.drawRect(Skia.XYWHRect(x - 0.9 * s, y - 1.1 * s, 1.8 * s, 1.1 * s), fill(wall));
-      roof(c, x, y - 1.1 * s, 1.1 * s, 0.75 * s, fill(['#C8553D', '#7A4A9F', '#3D6FC8'][i % 3]));
+      roof(c, x, y - 1.1 * s, 1.1 * s, 0.75 * s, fill(pick(['#C8553D', '#7A4A9F', '#3D6FC8'], i)));
       c.drawRect(Skia.XYWHRect(x - 0.2 * s, y - 0.65 * s, 0.4 * s, 0.65 * s), fill('#7A4A1F'));
       c.drawRect(Skia.XYWHRect(x + 0.4 * s, y - 0.85 * s, 0.3 * s, 0.3 * s), fill('#9FD8FF'));
       break;
@@ -235,7 +238,7 @@ function drawNear(c: SkCanvas, kind: Theme['near'][number], x: number, y: number
       break;
     case 'flag': {
       line(c, x, y, x, y - 1.5 * s, Math.max(2, 0.06 * s), fill('#DDDDDD'));
-      c.drawRect(Skia.XYWHRect(x, y - 1.5 * s, 0.7 * s, 0.42 * s), fill(['#4FD8FF', '#FF7A3D', '#5CF2A6'][i % 3]));
+      c.drawRect(Skia.XYWHRect(x, y - 1.5 * s, 0.7 * s, 0.42 * s), fill(pick(['#4FD8FF', '#FF7A3D', '#5CF2A6'], i)));
       break;
     }
     case 'antenna':
@@ -245,7 +248,7 @@ function drawNear(c: SkCanvas, kind: Theme['near'][number], x: number, y: number
       break;
     case 'person': {
       // a little fan who waves as you drive past
-      const shirt = ['#FF7A3D', '#4FC3FF', '#C77DFF', '#FFD23D'][i % 4];
+      const shirt = pick(['#FF7A3D', '#4FC3FF', '#C77DFF', '#FFD23D'], i);
       const wave = Math.sin(v.t * 8 + i) * 0.35;
       line(c, x - 0.1 * s, y, x - 0.05 * s, y - 0.45 * s, Math.max(2, 0.09 * s), fill('#2B3A67'));
       line(c, x + 0.1 * s, y, x + 0.05 * s, y - 0.45 * s, Math.max(2, 0.09 * s), fill('#2B3A67'));

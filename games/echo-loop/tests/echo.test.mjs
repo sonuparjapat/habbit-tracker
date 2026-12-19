@@ -4,7 +4,7 @@ import { parseLevel, replay, reachedExit, verifyPlan, solve, starsFor, occupancy
 import { LEVELS } from '../src/levels.ts';
 const LEVEL_COUNT = LEVELS.length;
 
-const U = 0, R = 1, D = 2, L = 3, W = 4;
+const R = 1; // move right (the other directions are U 0, D 2, L 3, wait 4)
 
 test('there are at least 500 levels', () => assert.ok(LEVEL_COUNT >= 500));
 

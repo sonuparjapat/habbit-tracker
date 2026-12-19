@@ -4,8 +4,6 @@
 import { writeFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import * as e from '../src/engine/echo.ts';
 
-const COUNT = Number(process.argv[2] ?? 600);
-
 /** The recipe for level n (1-based): board size, colours, doors and the par we are aiming for. */
 export function recipe(n) {
   const hard = n >= 10 && n % 5 === 0;

@@ -57,7 +57,8 @@ We work **one game at a time**: the next game starts only after the current one 
 - [ ] 8 screenshots from the real game (1080×1920), a feature graphic (1024×500), and a 512 icon, in `store-assets/`.
 - [ ] `PLAY_STORE.md` with the listing text and every Play Console answer. Every claim in the listing is true.
 - [ ] Original name, checked against the Play Store. No copied game names, art, characters or levels.
-- [ ] Typecheck, lint, `expo-doctor` 20/20, tests, Android export, and a full play-through in a phone-sized browser with no console errors.
+- [ ] Typecheck, lint of the whole game folder (`npx eslint .`, scripts and tests too), `expo-doctor` 20/20, tests, Android export, and a full play-through in a phone-sized browser with no console errors.
+- [ ] Skia games: the drawing code lives in a plain `world.ts` and `tests/world.test.mjs` draws every place/level with a **strict fake Skia** that fails on `undefined`, NaN or a missing paint or colour. Native Skia crashes the app on those ("Value is undefined, expected an Object") while the browser silently ignores them, so the browser test alone can't catch it. Pick colours from lists with a wrap-safe index (`-1 % 3` is `-1` in JavaScript).
 - [ ] Accessibility labels on every button. Touch targets at least 44 px.
 - [ ] The status table above is updated, and the memory note is updated.
 
