@@ -43,6 +43,14 @@ export const GAMES = [
     ads: false,
     updated: '18 December 2026',
   },
+  {
+    slug: 'glow-survivors',
+    name: 'Glow Survivors',
+    packageName: 'com.ajay84sia.glowsurvivors',
+    tagline: 'Steer your glowing hero, dodge the swarm and level up to survive the night.',
+    ads: false,
+    updated: '19 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);

@@ -9,6 +9,7 @@ The master plan (roadmap, all game and app ideas, audience analysis): `studio-pl
 | 2 | Gravity Room | `gravity-room/` | Built and checked (500+ levels). Waiting for: push, EAS build, phone test, Play closed test |
 | 3 | Chor Sipahi | `chor-sipahi/` | Built and checked (500+ tables, family mode). Waiting for: push, EAS build, phone test, Play closed test |
 | 4 | Echo Loop | `echo-loop/` | Built and checked (600 rooms, every par proven by the exact solver, daily room, share). Waiting for: push, EAS build, phone test, Play closed test |
+| 5 | Glow Survivors | `glow-survivors/` | Built and checked (joystick survival roguelite: 12 nights with bosses, endless, daily, shop; browser play-tested). Waiting for: push, EAS build, **real phone test (speed and tilt)**, Play closed test |
 
 We work **one game at a time**: the next game starts only after the current one passes every box below.
 
