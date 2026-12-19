@@ -1,0 +1,1274 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
+import { Confetti } from "../components/Confetti";
+import { Tile } from "../components/Tile";
+import {
+  Btn,
+  IconBtn,
+  Overlay,
+  Screen,
+  T,
+  TurnBtn,
+  useWide,
+} from "../components/ui";
+import { isWord } from "../engine/dict";
+import {
+  bestWord,
+  buy,
+  check,
+  FLOORS_PER_RUN,
+  GUARDIANS,
+  guardianOf,
+  keepClimbing,
+  MAX_RELICS,
+  nextFloor,
+  play as playWord,
+  RELICS,
+  reroll,
+  scoreOf,
+  sell,
+  spell,
+  swap,
+  target,
+  targetFor,
+  VALUE,
+  type RelicKey,
+  type Run,
+  type Tile as TileT,
+} from "../engine/lexicon";
+import { describe } from "../missions";
+import { play, vibrate } from "../sound";
+import {
+  endRun,
+  getSave,
+  markIntroSeen,
+  saveRun,
+  todayKey,
+  useSave,
+  type RunEnd,
+} from "../store";
+import { C, FONT } from "../theme";
+
+const clone = (r: Run) => JSON.parse(JSON.stringify(r)) as Run;
+type Pop = { id: number; word: string; points: number; notes: string[] };
+type Ending = { run: Run; end: RunEnd; why: string };
+
+/** One run: floors, words, the shop between floors, and the end. */
+export function RunScreen({
+  onHome,
+  onNewRun,
+}: {
+  onHome: () => void;
+  onNewRun: (daily: boolean) => void;
+}) {
+  const save = useSave();
+  const run = save.run;
+  const { width, height } = useWindowDimensions();
+  const wide = useWide();
+  const [picked, setPicked] = useState<number[]>([]);
+  const [swapMode, setSwapMode] = useState(false);
+  const [swapPick, setSwapPick] = useState<number[]>([]);
+  const [hint, setHint] = useState<number[]>([]);
+  const [pop, setPop] = useState<Pop | null>(null);
+  const [cleared, setCleared] = useState<{
+    floor: number;
+    coins: number;
+    points: number;
+  } | null>(null);
+  const [ending, setEnding] = useState<Ending | null>(null);
+  const [info, setInfo] = useState<RelicKey | null>(null);
+  const [intro, setIntro] = useState(!save.seenIntro);
+  const [note, setNote] = useState<string | null>(null);
+  const popId = useRef(0);
+  const clearPop = useCallback(() => setPop(null), []);
+
+  // unpack the dictionary while the player reads the screen, so the first check is instant
+  useEffect(() => {
+    const t = setTimeout(() => isWord("warm"), 50);
+    return () => clearTimeout(t);
+  }, []);
+
+  // the word being built, and what it would score
+  const tiles = useMemo(
+    () =>
+      run
+        ? picked
+            .map((id) => run.hand.find((t) => t.id === id))
+            .filter((t): t is TileT => !!t)
+        : [],
+    [run, picked],
+  );
+  const preview = useMemo(() => {
+    if (!run || tiles.length === 0) return null;
+    const c = check(run, tiles);
+    const s = scoreOf(run, tiles);
+    return { ok: c.ok, word: c.word, why: c.ok ? "" : c.why, s };
+  }, [run, tiles]);
+
+  if (!run && !ending) {
+    return (
+      <Screen style={{ alignItems: "center", justifyContent: "center" }}>
+        <Text style={T.h2}>No run in progress</Text>
+        <Btn
+          title="Back to the menu"
+          onPress={onHome}
+          style={{ marginTop: 16 }}
+        />
+      </Screen>
+    );
+  }
+
+  const flash = (text: string) => {
+    setNote(text);
+    setTimeout(() => setNote((n) => (n === text ? null : n)), 1800);
+  };
+
+  /** Apply a change to a copy of the run and save it. Ends the run if it is over. */
+  const update = (fn: (r: Run) => void) => {
+    if (!run) return;
+    const r = clone(run);
+    fn(r);
+    // stuck: no swaps left and no word can be made from the hand
+    if (r.phase === "play" && r.swapsLeft === 0 && !bestWord(r)) {
+      r.phase = "lost";
+      finish(r, "No word can be made from these tiles");
+      return;
+    }
+    if (r.phase === "lost") {
+      finish(r, "");
+      return;
+    }
+    saveRun(r);
+  };
+
+  const finish = (r: Run, why: string) => {
+    const end = endRun(r);
+    play(r.stats.floorsCleared >= FLOORS_PER_RUN ? "win" : "lose");
+    vibrate.win();
+    setEnding({ run: r, end, why });
+  };
+
+  const tap = (id: number) => {
+    setHint([]);
+    if (swapMode)
+      setSwapPick((p) =>
+        p.includes(id) ? p.filter((x) => x !== id) : [...p, id],
+      );
+    else
+      setPicked((p) =>
+        p.includes(id) ? p.filter((x) => x !== id) : [...p, id],
+      );
+  };
+
+  const submit = () => {
+    if (!run || !preview) return;
+    if (!preview.ok) {
+      play("bad");
+      vibrate.bad();
+      flash(preview.why);
+      return;
+    }
+    let res: ReturnType<typeof playWord> | null = null;
+    const before = run.coins;
+    update((r) => {
+      res = playWord(r, picked);
+    });
+    const out = res as ReturnType<typeof playWord> | null;
+    setPicked([]);
+    setHint([]);
+    if (!out || !out.ok) return;
+    play("word");
+    vibrate.pour();
+    popId.current += 1;
+    setPop({
+      id: popId.current,
+      word: out.word,
+      points: out.points,
+      notes: out.score.notes,
+    });
+    if (out.cleared) {
+      play("coin");
+      const after = getSave().run;
+      setCleared({
+        floor: run.floor,
+        coins: (after?.coins ?? before) - before,
+        points: after ? after.score : 0,
+      });
+    }
+  };
+
+  const doSwap = () => {
+    if (swapPick.length === 0) {
+      setSwapMode(false);
+      return;
+    }
+    update((r) => {
+      swap(r, swapPick);
+    });
+    play("swap");
+    setSwapPick([]);
+    setSwapMode(false);
+    setPicked([]);
+  };
+
+  const useHint = () => {
+    if (!run || run.hintsLeft <= 0) return;
+    const b = bestWord(run);
+    if (!b) {
+      flash("No word here. Try a swap");
+      return;
+    }
+    update((r) => {
+      r.hintsLeft--;
+    });
+    setPicked([]);
+    setHint(b.ids);
+    flash(`Try ${b.word.toUpperCase()} for ${b.points}`);
+  };
+
+  const share = (r: Run) => {
+    const s = r.stats;
+    const head = r.daily ? `Lexicon Run daily ${todayKey()}` : "Lexicon Run";
+    Share.share({
+      message: `${head}: I cleared floor ${s.floorsCleared}! Best word ${s.bestWord.toUpperCase()} for ${s.bestPoints} points.`,
+    }).catch(() => {});
+  };
+
+  // ---------- the end of a run ----------
+  if (ending) {
+    const r = ending.run;
+    const s = r.stats;
+    const won = s.floorsCleared >= FLOORS_PER_RUN;
+    const short = won ? 0 : Math.max(0, target(r) - r.score);
+    return (
+      <Screen>
+        {won ? <Confetti /> : null}
+        <ScrollView contentContainerStyle={styles.endWrap}>
+          <Animated.View entering={ZoomIn.duration(300)} style={styles.card}>
+            <Text style={[T.h2, { textAlign: "center" }]}>
+              {won ? "You conquered the library! 👑" : "The run is over"}
+            </Text>
+            <Text style={[T.body, { textAlign: "center", marginTop: 4 }]}>
+              {ending.why ||
+                (won
+                  ? `All ${FLOORS_PER_RUN} floors and more`
+                  : short > 0 && short <= Math.max(10, target(r) * 0.2)
+                    ? `So close: just ${short} points short!`
+                    : `Out of plays on floor ${r.floor}`)}
+            </Text>
+            <Text style={styles.big}>{s.floorsCleared}</Text>
+            <Text style={[T.body, { textAlign: "center" }]}>
+              floors cleared{ending.end.newBestFloor ? " · new record!" : ""}
+            </Text>
+            <View style={styles.statRow}>
+              <Stat
+                label="Best word"
+                value={
+                  s.bestWord
+                    ? `${s.bestWord.toUpperCase()} ${s.bestPoints}`
+                    : "-"
+                }
+                hot={ending.end.newBestWord}
+              />
+              <Stat label="Words" value={String(s.words)} />
+              <Stat label="Points" value={String(s.total)} />
+            </View>
+            {ending.end.missions.map((m) => (
+              <Animated.View
+                key={m.id}
+                entering={FadeInDown.delay(200)}
+                style={styles.done}
+              >
+                <Text style={styles.doneTitle}>
+                  Mission complete! +{m.stars} ★
+                </Text>
+                <Text style={styles.doneText}>{describe(m)}</Text>
+              </Animated.View>
+            ))}
+            {ending.end.unlockedNow.map((k) => (
+              <Animated.View
+                key={k}
+                entering={FadeInDown.delay(300)}
+                style={[
+                  styles.done,
+                  {
+                    borderColor: C.gold,
+                    backgroundColor: "rgba(232,163,61,0.12)",
+                  },
+                ]}
+              >
+                <Text style={[styles.doneTitle, { color: "#B07415" }]}>
+                  New relic unlocked: {RELICS[k].icon} {RELICS[k].name}
+                </Text>
+                <Text style={styles.doneText}>{RELICS[k].text}</Text>
+              </Animated.View>
+            ))}
+            <Btn
+              title={r.daily ? "Back to the menu" : "New run"}
+              onPress={r.daily ? onHome : () => onNewRun(false)}
+              style={{ marginTop: 14 }}
+            />
+            <Btn
+              title="Share"
+              kind="light"
+              onPress={() => share(r)}
+              style={{ marginTop: 10 }}
+            />
+            {r.daily ? null : (
+              <Btn
+                title="Menu"
+                kind="light"
+                onPress={onHome}
+                style={{ marginTop: 10 }}
+              />
+            )}
+          </Animated.View>
+        </ScrollView>
+      </Screen>
+    );
+  }
+
+  const r = run!;
+  const g = guardianOf(r);
+  const goal = target(r);
+  const progress = Math.min(1, r.score / goal);
+
+  // ---------- the shop between floors ----------
+  if (r.phase === "shop" && !cleared) {
+    const nextG = guardianOf(r, r.floor + 1);
+    return (
+      <Screen>
+        <View style={styles.top}>
+          <IconBtn icon="‹" label="Menu (your run is saved)" onPress={onHome} />
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <Text style={T.h2}>The shop</Text>
+            <Text style={T.body}>💰 {r.coins} coins</Text>
+          </View>
+          <TurnBtn />
+        </View>
+        {wide ? (
+          <View style={{ flex: 1, flexDirection: "row", gap: 16 }}>
+            <ScrollView
+              style={{ flex: 1.2 }}
+              contentContainerStyle={{ paddingBottom: 12 }}
+            >
+              <View style={styles.shopGrid}>
+                {r.offers.map((o, i) => {
+                  const afford = r.coins >= o.price;
+                  const full =
+                    o.kind === "relic" && r.relics.length >= MAX_RELICS;
+                  return (
+                    <Animated.View
+                      key={`${o.kind}-${o.kind === "relic" ? o.relic : o.letter}-${i}`}
+                      entering={FadeIn.delay(i * 60)}
+                      style={styles.offer}
+                    >
+                      <Text style={styles.offerIcon}>
+                        {o.kind === "relic" ? RELICS[o.relic].icon : "➕"}
+                      </Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.offerName}>
+                          {o.kind === "relic"
+                            ? RELICS[o.relic].name
+                            : `${o.letter.toUpperCase()} +${o.amount}`}
+                        </Text>
+                        <Text style={styles.offerText}>
+                          {o.kind === "relic"
+                            ? RELICS[o.relic].text
+                            : `Every ${o.letter.toUpperCase()} scores ${o.amount} more for the rest of this run`}
+                        </Text>
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Buy for ${o.price} coins`}
+                        disabled={!afford || full}
+                        onPress={() => {
+                          let err: string | null = null;
+                          update((x) => {
+                            err = buy(x, i);
+                          });
+                          if (err) flash(err);
+                          else {
+                            play("coin");
+                            vibrate.tap();
+                          }
+                        }}
+                        style={({ pressed }) => [
+                          styles.buy,
+                          {
+                            opacity: !afford || full ? 0.4 : 1,
+                            transform: [{ scale: pressed ? 0.95 : 1 }],
+                          },
+                        ]}
+                      >
+                        <Text style={styles.buyText}>💰 {o.price}</Text>
+                      </Pressable>
+                    </Animated.View>
+                  );
+                })}
+                {r.offers.length === 0 ? (
+                  <Text
+                    style={[
+                      T.body,
+                      { textAlign: "center", marginVertical: 12 },
+                    ]}
+                  >
+                    Sold out!
+                  </Text>
+                ) : null}
+              </View>
+              <Btn
+                title={`New offers (💰 ${r.rerollCost})`}
+                kind="light"
+                disabled={r.coins < r.rerollCost}
+                onPress={() => update((x) => void reroll(x))}
+                style={{ marginTop: 8 }}
+              />
+            </ScrollView>
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={{ paddingBottom: 12 }}
+            >
+              <Text style={[styles.label, { marginTop: wide ? 0 : 18 }]}>
+                Your relics ({r.relics.length}/{MAX_RELICS}) · tap one to sell
+                it for half
+              </Text>
+              <RelicStrip run={r} onPress={setInfo} />
+
+              <View style={styles.nextBox}>
+                <Text style={styles.nextTitle}>
+                  Next: floor {r.floor + 1} · target {targetFor(r.floor + 1)}
+                </Text>
+                {nextG ? (
+                  <Text style={styles.nextText}>
+                    {GUARDIANS[nextG].icon} Guardian: {GUARDIANS[nextG].name}.{" "}
+                    {GUARDIANS[nextG].text}
+                  </Text>
+                ) : (
+                  <Text style={styles.nextText}>
+                    Every third floor has a guardian with a twist.
+                  </Text>
+                )}
+              </View>
+              <Btn
+                title={`Climb to floor ${r.floor + 1}`}
+                onPress={() => {
+                  update((x) => nextFloor(x));
+                  setPicked([]);
+                }}
+                style={{ marginTop: 12 }}
+              />
+            </ScrollView>
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
+            <View style={styles.shopGrid}>
+              {r.offers.map((o, i) => {
+                const afford = r.coins >= o.price;
+                const full =
+                  o.kind === "relic" && r.relics.length >= MAX_RELICS;
+                return (
+                  <Animated.View
+                    key={`${o.kind}-${o.kind === "relic" ? o.relic : o.letter}-${i}`}
+                    entering={FadeIn.delay(i * 60)}
+                    style={styles.offer}
+                  >
+                    <Text style={styles.offerIcon}>
+                      {o.kind === "relic" ? RELICS[o.relic].icon : "➕"}
+                    </Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.offerName}>
+                        {o.kind === "relic"
+                          ? RELICS[o.relic].name
+                          : `${o.letter.toUpperCase()} +${o.amount}`}
+                      </Text>
+                      <Text style={styles.offerText}>
+                        {o.kind === "relic"
+                          ? RELICS[o.relic].text
+                          : `Every ${o.letter.toUpperCase()} scores ${o.amount} more for the rest of this run`}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Buy for ${o.price} coins`}
+                      disabled={!afford || full}
+                      onPress={() => {
+                        let err: string | null = null;
+                        update((x) => {
+                          err = buy(x, i);
+                        });
+                        if (err) flash(err);
+                        else {
+                          play("coin");
+                          vibrate.tap();
+                        }
+                      }}
+                      style={({ pressed }) => [
+                        styles.buy,
+                        {
+                          opacity: !afford || full ? 0.4 : 1,
+                          transform: [{ scale: pressed ? 0.95 : 1 }],
+                        },
+                      ]}
+                    >
+                      <Text style={styles.buyText}>💰 {o.price}</Text>
+                    </Pressable>
+                  </Animated.View>
+                );
+              })}
+              {r.offers.length === 0 ? (
+                <Text
+                  style={[T.body, { textAlign: "center", marginVertical: 12 }]}
+                >
+                  Sold out!
+                </Text>
+              ) : null}
+            </View>
+            <Btn
+              title={`New offers (💰 ${r.rerollCost})`}
+              kind="light"
+              disabled={r.coins < r.rerollCost}
+              onPress={() => update((x) => void reroll(x))}
+              style={{ marginTop: 8 }}
+            />
+
+            <Text style={[styles.label, { marginTop: wide ? 0 : 18 }]}>
+              Your relics ({r.relics.length}/{MAX_RELICS}) · tap one to sell it
+              for half
+            </Text>
+            <RelicStrip run={r} onPress={setInfo} />
+
+            <View style={styles.nextBox}>
+              <Text style={styles.nextTitle}>
+                Next: floor {r.floor + 1} · target {targetFor(r.floor + 1)}
+              </Text>
+              {nextG ? (
+                <Text style={styles.nextText}>
+                  {GUARDIANS[nextG].icon} Guardian: {GUARDIANS[nextG].name}.{" "}
+                  {GUARDIANS[nextG].text}
+                </Text>
+              ) : (
+                <Text style={styles.nextText}>
+                  Every third floor has a guardian with a twist.
+                </Text>
+              )}
+            </View>
+            <Btn
+              title={`Climb to floor ${r.floor + 1}`}
+              onPress={() => {
+                update((x) => nextFloor(x));
+                setPicked([]);
+              }}
+              style={{ marginTop: 12 }}
+            />
+          </ScrollView>
+        )}
+        {info ? (
+          <RelicInfo
+            relic={info}
+            onClose={() => setInfo(null)}
+            onSell={() => {
+              update((x) => sell(x, info));
+              setInfo(null);
+              play("coin");
+            }}
+          />
+        ) : null}
+        {note ? <Note text={note} /> : null}
+      </Screen>
+    );
+  }
+
+  // ---------- a floor ----------
+  const n = r.hand.length;
+  const boardW = wide ? Math.min(width * 0.52, 560) : Math.min(width - 32, 520);
+  // upright: rows of 4 or 5; sideways: two rows when they fit, otherwise one long row
+  const twoRows = !wide || (height - 200) / 2 - 8 >= 40;
+  const perRow = wide ? (twoRows ? Math.ceil(n / 2) : n) : n <= 8 ? 4 : 5;
+  const tileSize = Math.max(
+    32,
+    Math.min(
+      wide ? Math.min(62, twoRows ? (height - 200) / 2 - 8 : height - 200) : 64,
+      (boardW - (perRow - 1) * 8) / perRow,
+    ),
+  );
+  const trayLen = Math.max(6, picked.length);
+  const traySize = Math.max(
+    26,
+    Math.min(46, (boardW - (trayLen - 1) * 5) / trayLen),
+  );
+
+  const header = (
+    <View style={styles.top}>
+      <IconBtn icon="‹" label="Menu (your run is saved)" onPress={onHome} />
+      <View style={{ flex: 1, alignItems: "center" }}>
+        <Text style={T.h2} numberOfLines={1}>
+          {r.daily ? "Daily · " : ""}Floor {r.floor}
+        </Text>
+        <Text
+          style={T.body}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+        >
+          💰 {r.coins} · {r.playsLeft} plays · {r.swapsLeft} swaps
+        </Text>
+      </View>
+      <TurnBtn />
+    </View>
+  );
+
+  const status = (
+    <View>
+      <View style={styles.barRow}>
+        <Text style={styles.score}>{r.score}</Text>
+        <View style={styles.bar}>
+          <View style={[styles.fill, { width: `${progress * 100}%` }]} />
+        </View>
+        <Text style={styles.goal}>{goal}</Text>
+      </View>
+      {g ? (
+        <View
+          style={styles.guardian}
+          accessibilityLabel={`Guardian ${GUARDIANS[g].name}: ${GUARDIANS[g].text}`}
+        >
+          <Text style={styles.guardianText}>
+            {GUARDIANS[g].icon} {GUARDIANS[g].name}: {GUARDIANS[g].text}
+          </Text>
+        </View>
+      ) : null}
+      <RelicStrip run={r} onPress={setInfo} />
+      {r.played.length ? (
+        <View
+          style={styles.played}
+          accessibilityLabel={`Played on this floor: ${r.played.map((p) => p.word).join(", ")}`}
+        >
+          {r.played.map((p, i) => (
+            <Text key={i} style={styles.playedWord}>
+              {p.word.toUpperCase()}{" "}
+              <Text style={{ color: C.accent }}>{p.points}</Text>
+            </Text>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const board = (
+    <View style={{ alignItems: "center", width: "100%" }}>
+      {/* the word you are building */}
+      <View style={[styles.tray, { minHeight: traySize + 18 }]}>
+        {tiles.length === 0 ? (
+          <Text style={styles.trayHint}>
+            {swapMode ? "Tap tiles to swap them" : "Tap tiles to spell a word"}
+          </Text>
+        ) : (
+          <View
+            style={{
+              flexDirection: "row",
+              gap: 5,
+              flexWrap: "wrap",
+              justifyContent: "center",
+            }}
+          >
+            {tiles.map((t) => (
+              <Tile
+                key={t.id}
+                ch={t.ch}
+                value={VALUE[t.ch] + (r.boosts[t.ch] ?? 0)}
+                size={traySize}
+                label={spell(r, [t])}
+                onPress={() => tap(t.id)}
+              />
+            ))}
+          </View>
+        )}
+      </View>
+      <View style={{ minHeight: 24, justifyContent: "center" }}>
+        {preview ? (
+          <Text
+            style={[styles.preview, { color: preview.ok ? C.good : C.soft }]}
+            numberOfLines={2}
+          >
+            {preview.ok
+              ? `${preview.word.toUpperCase()} · ${preview.s.base} × ${preview.s.mult}${preview.s.bonus ? ` + ${preview.s.bonus}` : ""} = ${preview.s.points}`
+              : `${preview.word.toUpperCase()} · ${preview.why}`}
+          </Text>
+        ) : null}
+      </View>
+      {/* your hand */}
+      <View
+        style={[
+          styles.hand,
+          { width: Math.min(boardW, perRow * tileSize + (perRow - 1) * 8 + 2) },
+        ]}
+      >
+        {r.hand.map((t) => (
+          <Tile
+            key={t.id}
+            ch={t.ch}
+            value={VALUE[t.ch] + (r.boosts[t.ch] ?? 0)}
+            size={tileSize}
+            label={spell(r, [t])}
+            state={
+              picked.includes(t.id)
+                ? "picked"
+                : swapPick.includes(t.id)
+                  ? "swap"
+                  : hint.includes(t.id)
+                    ? "hint"
+                    : "normal"
+            }
+            onPress={() => tap(t.id)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+
+  const actions = swapMode ? (
+    <View style={styles.actions}>
+      <Btn
+        title="Cancel"
+        kind="light"
+        onPress={() => {
+          setSwapMode(false);
+          setSwapPick([]);
+        }}
+        style={{ flex: 1 }}
+      />
+      <Btn
+        title={swapPick.length ? `Swap ${swapPick.length}` : "Pick tiles"}
+        disabled={swapPick.length === 0}
+        onPress={doSwap}
+        style={{ flex: 1.4 }}
+      />
+    </View>
+  ) : (
+    <View style={styles.actions}>
+      <IconBtn
+        icon="✦"
+        label={`Hint (${r.hintsLeft} left)`}
+        badge={String(r.hintsLeft)}
+        disabled={r.hintsLeft <= 0}
+        onPress={useHint}
+      />
+      <Btn
+        title={`Swap (${r.swapsLeft})`}
+        kind="light"
+        disabled={r.swapsLeft <= 0}
+        onPress={() => {
+          setPicked([]);
+          setSwapMode(true);
+        }}
+        style={{ flex: 1 }}
+      />
+      <Btn
+        title="Play"
+        disabled={!preview?.ok}
+        onPress={submit}
+        style={{ flex: 1.3 }}
+      />
+    </View>
+  );
+
+  return (
+    <Screen>
+      {header}
+      {wide ? (
+        <View style={{ flex: 1, flexDirection: "row", gap: 16 }}>
+          <View style={{ flex: 1.15, justifyContent: "center" }}>{board}</View>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: "center",
+              gap: 10,
+            }}
+          >
+            {status}
+            {actions}
+          </ScrollView>
+        </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, gap: 10 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {status}
+          <View style={{ flex: 1, justifyContent: "center" }}>{board}</View>
+          {actions}
+        </ScrollView>
+      )}
+
+      {/* the score pops up over the board, then fades */}
+      {pop ? <ScorePop key={pop.id} pop={pop} onDone={clearPop} /> : null}
+      {note ? <Note text={note} /> : null}
+
+      {cleared ? (
+        <Overlay back="rgba(30,20,60,0.5)">
+          {r.phase === "won" ? <Confetti /> : null}
+          <Animated.View entering={ZoomIn.duration(280)} style={styles.card}>
+            <Text style={[T.h2, { textAlign: "center" }]}>
+              {r.phase === "won"
+                ? "Floor 12 conquered! 👑"
+                : `Floor ${cleared.floor} cleared!`}
+            </Text>
+            <Text style={styles.big}>{cleared.points}</Text>
+            <Text style={[T.body, { textAlign: "center" }]}>
+              points (target {targetFor(cleared.floor)})
+            </Text>
+            <Text style={styles.coins}>+{cleared.coins} coins</Text>
+            <Text style={[T.body, { textAlign: "center", fontSize: 13 }]}>
+              4 for the floor, +1 for each unused play
+              {guardianOf(r, cleared.floor) ? ", +3 for the guardian" : ""}
+              {r.relics.includes("piggy") ? ", +3 Piggy Bank" : ""}
+            </Text>
+            {r.phase === "won" ? (
+              <>
+                <Text style={[T.body, { textAlign: "center", marginTop: 10 }]}>
+                  You won the run! Keep climbing for a bigger record, or finish
+                  here.
+                </Text>
+                <Btn
+                  title="Keep climbing"
+                  onPress={() => {
+                    update((x) => keepClimbing(x));
+                    setCleared(null);
+                  }}
+                  style={{ marginTop: 14 }}
+                />
+                <Btn
+                  title="Finish the run"
+                  kind="light"
+                  onPress={() => {
+                    setCleared(null);
+                    finish(clone(r), "");
+                  }}
+                  style={{ marginTop: 10 }}
+                />
+              </>
+            ) : (
+              <Btn
+                title="To the shop"
+                onPress={() => setCleared(null)}
+                style={{ marginTop: 14 }}
+              />
+            )}
+          </Animated.View>
+        </Overlay>
+      ) : null}
+
+      {info ? <RelicInfo relic={info} onClose={() => setInfo(null)} /> : null}
+
+      {intro ? (
+        <Overlay back="rgba(30,20,60,0.5)">
+          <Animated.View entering={ZoomIn.duration(250)} style={styles.card}>
+            <Text style={[T.h2, { textAlign: "center" }]}>How to play</Text>
+            <Text style={styles.rule}>
+              🔤 Tap tiles to spell a word (3+ letters), then press Play.
+            </Text>
+            <Text style={styles.rule}>
+              🎯 Reach the target before your plays run out. Longer words
+              multiply the points.
+            </Text>
+            <Text style={styles.rule}>
+              🔄 Swap tiles you can’t use. ✦ shows a good word (a few per run).
+            </Text>
+            <Text style={styles.rule}>
+              🛒 Clear a floor to earn coins, then buy relics that bend the
+              rules.
+            </Text>
+            <Text style={styles.rule}>
+              🗝️ Every third floor has a guardian with a twist. Clear 12 floors
+              to win.
+            </Text>
+            <Btn
+              title="Let’s go"
+              onPress={() => {
+                markIntroSeen();
+                setIntro(false);
+              }}
+              style={{ marginTop: 12 }}
+            />
+          </Animated.View>
+        </Overlay>
+      ) : null}
+    </Screen>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  hot,
+}: {
+  label: string;
+  value: string;
+  hot?: boolean;
+}) {
+  return (
+    <View style={styles.stat}>
+      <Text
+        style={[styles.statValue, hot && { color: C.good }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {value}
+      </Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+/** Your relics as a row of icons (tap one to read it). */
+function RelicStrip({
+  run,
+  onPress,
+}: {
+  run: Run;
+  onPress: (r: RelicKey) => void;
+}) {
+  return (
+    <View style={styles.relics}>
+      {Array.from({ length: MAX_RELICS }, (_, i) => {
+        const k = run.relics[i];
+        return k ? (
+          <Pressable
+            key={k}
+            accessibilityRole="button"
+            accessibilityLabel={`${RELICS[k].name}: ${RELICS[k].text}`}
+            onPress={() => onPress(k)}
+            style={({ pressed }) => [
+              styles.relic,
+              { transform: [{ scale: pressed ? 0.92 : 1 }] },
+            ]}
+          >
+            <Text style={{ fontSize: 22 }}>{RELICS[k].icon}</Text>
+          </Pressable>
+        ) : (
+          <View key={`e${i}`} style={[styles.relic, styles.relicEmpty]} />
+        );
+      })}
+    </View>
+  );
+}
+
+function RelicInfo({
+  relic,
+  onClose,
+  onSell,
+}: {
+  relic: RelicKey;
+  onClose: () => void;
+  onSell?: () => void;
+}) {
+  const r = RELICS[relic];
+  return (
+    <Overlay back="rgba(30,20,60,0.45)">
+      <Animated.View entering={ZoomIn.duration(200)} style={styles.card}>
+        <Text style={{ fontSize: 44, textAlign: "center" }}>{r.icon}</Text>
+        <Text style={[T.h2, { textAlign: "center" }]}>{r.name}</Text>
+        <Text style={[T.body, { textAlign: "center", marginVertical: 10 }]}>
+          {r.text}
+        </Text>
+        {onSell ? (
+          <Btn
+            title={`Sell for 💰 ${Math.floor(r.price / 2)}`}
+            kind="light"
+            onPress={onSell}
+          />
+        ) : null}
+        <Btn title="Close" onPress={onClose} style={{ marginTop: 10 }} />
+      </Animated.View>
+    </Overlay>
+  );
+}
+
+function ScorePop({ pop, onDone }: { pop: Pop; onDone: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 1500);
+    return () => clearTimeout(t);
+  }, [onDone]);
+  return (
+    <View pointerEvents="none" style={styles.popWrap}>
+      <Animated.View entering={ZoomIn.springify()} style={styles.pop}>
+        <Text style={styles.popWord}>{pop.word.toUpperCase()}</Text>
+        <Text style={styles.popPts}>+{pop.points}</Text>
+        {pop.notes.slice(0, 3).map((n) => (
+          <Text key={n} style={styles.popNote}>
+            {n}
+          </Text>
+        ))}
+      </Animated.View>
+    </View>
+  );
+}
+
+function Note({ text }: { text: string }) {
+  return (
+    <View pointerEvents="none" style={styles.noteWrap}>
+      <Animated.Text entering={FadeInDown.duration(160)} style={styles.note}>
+        {text}
+      </Animated.Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 6 },
+  barRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  score: {
+    fontFamily: FONT.bold,
+    fontSize: 22,
+    color: C.accent,
+    minWidth: 44,
+    textAlign: "right",
+  },
+  goal: { fontFamily: FONT.bold, fontSize: 18, color: C.ink, minWidth: 44 },
+  bar: {
+    flex: 1,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: "rgba(108,63,209,0.14)",
+    overflow: "hidden",
+  },
+  fill: { height: 16, borderRadius: 8, backgroundColor: C.accent },
+  guardian: {
+    marginTop: 8,
+    backgroundColor: "rgba(214,69,69,0.1)",
+    borderColor: "rgba(214,69,69,0.45)",
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  guardianText: {
+    fontFamily: FONT.semi,
+    fontSize: 14,
+    color: "#9E2B2B",
+    textAlign: "center",
+  },
+  relics: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 10,
+  },
+  relic: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: C.card,
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: "0 2px 0 rgba(60,40,90,0.15)",
+  },
+  relicEmpty: {
+    backgroundColor: "transparent",
+    borderWidth: 1.5,
+    borderColor: "rgba(108,63,209,0.2)",
+    borderStyle: "dashed",
+    boxShadow: "none",
+  },
+  tray: {
+    width: "100%",
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.65)",
+    borderWidth: 1.5,
+    borderColor: "rgba(108,63,209,0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 8,
+  },
+  trayHint: { fontFamily: FONT.semi, fontSize: 15, color: C.soft },
+  preview: {
+    fontFamily: FONT.semi,
+    fontSize: 15,
+    textAlign: "center",
+    marginVertical: 4,
+  },
+  hand: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 6,
+  },
+  played: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 10,
+  },
+  playedWord: {
+    fontFamily: FONT.semi,
+    fontSize: 13,
+    color: C.ink,
+    backgroundColor: "rgba(255,255,255,0.7)",
+    borderRadius: 10,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    overflow: "hidden",
+  },
+  actions: { flexDirection: "row", alignItems: "center", gap: 10 },
+  popWrap: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pop: {
+    backgroundColor: "rgba(42,34,56,0.88)",
+    borderRadius: 22,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    alignItems: "center",
+  },
+  popWord: {
+    fontFamily: FONT.bold,
+    fontSize: 22,
+    color: "#FFFFFF",
+    letterSpacing: 2,
+  },
+  popPts: { fontFamily: FONT.bold, fontSize: 40, color: C.gold },
+  popNote: { fontFamily: FONT.semi, fontSize: 13, color: "#E6DCFF" },
+  noteWrap: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: "42%",
+    alignItems: "center",
+  },
+  note: {
+    backgroundColor: "rgba(42,34,56,0.9)",
+    color: "#FFFFFF",
+    fontFamily: FONT.semi,
+    fontSize: 15,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    overflow: "hidden",
+    maxWidth: "86%",
+    textAlign: "center",
+  },
+  card: {
+    backgroundColor: C.card,
+    borderRadius: 28,
+    padding: 20,
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
+    boxShadow: "0 10px 30px rgba(40,20,80,0.25)",
+  },
+  endWrap: { flexGrow: 1, justifyContent: "center", paddingVertical: 10 },
+  big: {
+    fontFamily: FONT.bold,
+    fontSize: 48,
+    color: C.accent,
+    textAlign: "center",
+    marginTop: 6,
+  },
+  coins: {
+    fontFamily: FONT.bold,
+    fontSize: 22,
+    color: "#B07415",
+    textAlign: "center",
+    marginTop: 8,
+  },
+  statRow: { flexDirection: "row", gap: 8, marginTop: 12 },
+  stat: {
+    flex: 1,
+    backgroundColor: "rgba(108,63,209,0.07)",
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    alignItems: "center",
+  },
+  statValue: { fontFamily: FONT.bold, fontSize: 16, color: C.ink },
+  statLabel: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
+  done: {
+    backgroundColor: "rgba(31,157,107,0.1)",
+    borderColor: C.good,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginTop: 10,
+  },
+  doneTitle: {
+    fontFamily: FONT.bold,
+    fontSize: 15,
+    color: C.good,
+    textAlign: "center",
+  },
+  doneText: {
+    fontFamily: FONT.body,
+    fontSize: 13,
+    color: C.ink,
+    textAlign: "center",
+  },
+  rule: {
+    fontFamily: FONT.body,
+    fontSize: 15,
+    color: C.ink,
+    marginTop: 10,
+    lineHeight: 21,
+  },
+  label: {
+    fontFamily: FONT.semi,
+    fontSize: 14,
+    color: C.soft,
+    textAlign: "center",
+  },
+  shopGrid: { gap: 10, justifyContent: "space-between" },
+  offer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: C.card,
+    borderRadius: 18,
+    padding: 12,
+    boxShadow: "0 3px 0 rgba(60,40,90,0.12)",
+  },
+  offerIcon: { fontSize: 30 },
+  offerName: { fontFamily: FONT.bold, fontSize: 16, color: C.ink },
+  offerText: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
+  buy: {
+    backgroundColor: C.gold,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    minWidth: 64,
+    alignItems: "center",
+  },
+  buyText: { fontFamily: FONT.bold, fontSize: 15, color: "#3A2A12" },
+  nextBox: {
+    marginTop: 18,
+    backgroundColor: "rgba(108,63,209,0.08)",
+    borderRadius: 18,
+    padding: 14,
+  },
+  nextTitle: {
+    fontFamily: FONT.bold,
+    fontSize: 17,
+    color: C.ink,
+    textAlign: "center",
+  },
+  nextText: {
+    fontFamily: FONT.body,
+    fontSize: 14,
+    color: C.soft,
+    textAlign: "center",
+    marginTop: 4,
+  },
+});
