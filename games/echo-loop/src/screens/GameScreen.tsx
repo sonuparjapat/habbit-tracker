@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { Board } from '../components/Board';
+import { Controls } from '../components/Controls';
 import { Confetti } from '../components/Confetti';
 import { Btn, IconBtn, Screen, T } from '../components/ui';
 import { PLATE, replay, solve, starsFor, stepFrom, occupancy, type Run } from '../engine/echo';
@@ -161,7 +162,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   // What to say while learning
   const guide = (() => {
     if (!tutorial || won !== null || note) return '';
-    if (ghosts.length === 0) return t === 0 ? 'Walk onto a glowing plate (use the arrows), then press Rewind' : 'Stand on the plate, then press Rewind to leave an echo there';
+    if (ghosts.length === 0) return t === 0 ? 'Walk onto a glowing plate, then press Rewind. (Joystick, swipe or tilt controls: Settings ⚙ on the home screen)' : 'Stand on the plate, then press Rewind to leave an echo there';
     return 'Your echo holds the plate, so its door is open. Walk to the star ★';
   })();
 
@@ -200,17 +201,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       </Text>
 
       <View style={styles.controls}>
-        <View style={styles.pad}>
-          <View style={styles.gap} />
-          <Arrow label="Move up" icon="▲" onPress={() => move(0)} disabled={busy || full} />
-          <View style={styles.gap} />
-          <Arrow label="Move left" icon="◀" onPress={() => move(3)} disabled={busy || full} />
-          <Arrow label="Wait one tick" icon="wait" onPress={() => move(4)} disabled={busy || full} small />
-          <Arrow label="Move right" icon="▶" onPress={() => move(1)} disabled={busy || full} />
-          <View style={styles.gap} />
-          <Arrow label="Move down" icon="▼" onPress={() => move(2)} disabled={busy || full} />
-          <View style={styles.gap} />
-        </View>
+        <Controls mode={save.settings.controls} disabled={busy || full || won !== null} onMove={move} />
         <View style={styles.side}>
           <Pressable
             accessibilityRole="button"
@@ -257,18 +248,6 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   );
 }
 
-function Arrow({ icon, label, onPress, disabled, small }: { icon: string; label: string; onPress: () => void; disabled?: boolean; small?: boolean }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.arrow, small ? { backgroundColor: C.card } : null, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
-      <Text style={[styles.arrowText, small ? { fontSize: 15, color: C.soft, fontFamily: FONT.semi } : null]}>{icon}</Text>
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -278,10 +257,6 @@ const styles = StyleSheet.create({
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   note: { textAlign: 'center', minHeight: 44, fontSize: 15 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4 },
-  pad: { width: 184, flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
-  gap: { width: 56, height: 56 },
-  arrow: { width: 56, height: 56, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 0 #4B34C9' },
-  arrowText: { fontSize: 22, color: '#FFFFFF' },
   side: { flex: 1, gap: 12 },
   rewind: { backgroundColor: C.hero, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, boxShadow: '0 5px 0 #1C9DB8' },
   rewindIcon: { fontSize: 22, color: '#10264A', letterSpacing: -6, marginLeft: -6 },

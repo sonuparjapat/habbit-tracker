@@ -6,7 +6,7 @@ Everything needed to publish **Gravity Room** (`com.ajay84sia.gravityroom`) by *
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/gravity-room/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if Sharbat Sort is up)
 - [ ] Link the game to Expo (one time): `cd games/gravity-room` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play about 10 levels (including a timed and a Hard one), the daily room and settings
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all three controls (Settings → Controls; tilt only works on a real phone), play about 10 levels (including a timed and a Hard one), the daily room and settings
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -48,6 +48,9 @@ A fresh room every day. Keep your streak rolling.
 
 👀 EASY ON THE EYES
 Optional bold outlines make walls, spikes and the hole easier to see.
+
+🎮 YOUR CONTROLS
+Turn the room with buttons, swipes, or by tilting your phone left and right. Choose in Settings.
 
 📶 PLAY ANYWHERE
 No internet needed and no sign-up. Play on the metro, on a flight, anywhere. Your progress stays on your phone.

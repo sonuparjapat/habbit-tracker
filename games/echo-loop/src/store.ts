@@ -6,7 +6,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
-export type Settings = { music: boolean; sound: boolean; vibration: boolean; symbols: boolean };
+import type { ControlMode } from './components/Controls';
+
+export type Toggle = 'music' | 'sound' | 'vibration' | 'symbols';
+export type Settings = Record<Toggle, boolean> & { controls: ControlMode };
 export type Save = {
   unlocked: number; // highest level the player may open
   stars: Record<string, number>; // level number → best stars (1–3)
@@ -19,7 +22,7 @@ const fresh = (): Save => ({
   unlocked: 1,
   stars: {},
   daily: { last: null, streak: 0, best: 0 },
-  settings: { music: true, sound: true, vibration: true, symbols: true },
+  settings: { music: true, sound: true, vibration: true, symbols: true, controls: 'buttons' },
 });
 
 let state: Save = fresh();

@@ -5,12 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ADS_ENABLED } from '../ads';
 import { Btn, T } from '../components/ui';
 import { syncMusic } from '../sound';
-import { resetProgress, updateSettings, useSave, type Settings } from '../store';
+import { CONTROL_MODES } from '../components/TurnControls';
+import { resetProgress, updateSettings, useSave, type Toggle } from '../store';
 import { C, FONT } from '../theme';
 
 export const PRIVACY_URL = 'https://web-five-tau-42.vercel.app/games/gravity-room/privacy';
 
-const ROWS: { key: keyof Settings; label: string; hint: string }[] = [
+const ROWS: { key: Toggle; label: string; hint: string }[] = [
   { key: 'music', label: 'Music', hint: 'Calm background music' },
   { key: 'sound', label: 'Sound effects', hint: 'Turns, rolls and wins' },
   { key: 'vibration', label: 'Vibration', hint: 'Gentle buzz on turns and landings' },
@@ -22,7 +23,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const save = useSave();
   const insets = useSafeAreaInsets();
 
-  const toggle = (key: keyof Settings, value: boolean) => {
+  const toggle = (key: Toggle, value: boolean) => {
     updateSettings({ [key]: value });
     if (key === 'music') syncMusic();
   };
@@ -39,6 +40,24 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       <Animated.View entering={SlideInDown.duration(260)} style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
         <ScrollView>
           <Text style={T.h2}>Settings</Text>
+          <Text style={[styles.label, { marginTop: 14 }]}>Controls</Text>
+          <Text style={T.body}>{CONTROL_MODES.find((m) => m.key === save.settings.controls)?.hint}</Text>
+          <View style={styles.modes} accessibilityRole="radiogroup">
+            {CONTROL_MODES.map((m) => {
+              const on = save.settings.controls === m.key;
+              return (
+                <Pressable
+                  key={m.key}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`Controls: ${m.label}`}
+                  onPress={() => updateSettings({ controls: m.key })}
+                  style={[styles.mode, on ? styles.modeOn : null]}>
+                  <Text style={[styles.modeText, { color: on ? '#FFFFFF' : C.soft }]}>{m.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
           {ROWS.map((r) => (
             <View key={r.key} style={styles.row}>
               <View style={{ flex: 1, paddingRight: 12 }}>
@@ -86,6 +105,10 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  modes: { flexDirection: 'row', gap: 6, marginTop: 10, marginBottom: 6 },
+  mode: { flex: 1, paddingVertical: 10, borderRadius: 14, backgroundColor: '#E3EEFB', alignItems: 'center' },
+  modeOn: { backgroundColor: C.accent },
+  modeText: { fontFamily: FONT.semi, fontSize: 14 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(59,36,20,0.4)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.bgBottom, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, maxHeight: '88%' },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#DCE6F2' },

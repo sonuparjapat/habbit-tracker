@@ -5,12 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ADS_ENABLED } from '../ads';
 import { Btn, T } from '../components/ui';
 import { syncMusic } from '../sound';
-import { resetProgress, updateSettings, useSave, type Settings } from '../store';
+import { CONTROL_MODES } from '../components/Controls';
+import { resetProgress, updateSettings, useSave, type Toggle } from '../store';
 import { C, FONT } from '../theme';
 
 export const PRIVACY_URL = 'https://web-five-tau-42.vercel.app/games/echo-loop/privacy';
 
-const ROWS: { key: keyof Settings; label: string; hint: string }[] = [
+const ROWS: { key: Toggle; label: string; hint: string }[] = [
   { key: 'music', label: 'Music', hint: 'Calm, mysterious background music' },
   { key: 'sound', label: 'Sound effects', hint: 'Steps, plates and rewinds' },
   { key: 'vibration', label: 'Vibration', hint: 'Gentle buzz on rewinds and wins' },
@@ -22,7 +23,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const save = useSave();
   const insets = useSafeAreaInsets();
 
-  const toggle = (key: keyof Settings, value: boolean) => {
+  const toggle = (key: Toggle, value: boolean) => {
     updateSettings({ [key]: value });
     if (key === 'music') syncMusic();
   };
@@ -39,6 +40,24 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       <Animated.View entering={SlideInDown.duration(260)} style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
         <ScrollView>
           <Text style={T.h2}>Settings</Text>
+          <Text style={[styles.label, { marginTop: 14 }]}>Controls</Text>
+          <Text style={T.body}>{CONTROL_MODES.find((m) => m.key === save.settings.controls)?.hint}</Text>
+          <View style={styles.modes} accessibilityRole="radiogroup">
+            {CONTROL_MODES.map((m) => {
+              const on = save.settings.controls === m.key;
+              return (
+                <Pressable
+                  key={m.key}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`Controls: ${m.label}`}
+                  onPress={() => updateSettings({ controls: m.key })}
+                  style={[styles.mode, on ? styles.modeOn : null]}>
+                  <Text style={[styles.modeText, { color: on ? '#FFFFFF' : C.soft }]}>{m.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
           {ROWS.map((r) => (
             <View key={r.key} style={styles.row}>
               <View style={{ flex: 1, paddingRight: 12 }}>
@@ -58,7 +77,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 
           <Text style={[T.h2, { marginTop: 22, fontSize: 20 }]}>How to play</Text>
           <Text style={[T.body, styles.para]}>
-            You are the glowing blue blob. Each loop lasts a fixed number of ticks (the bar under the title). Every arrow takes one tick.{'\n\n'}Press Rewind and your
+            You are the glowing blue blob. Each loop lasts a fixed number of ticks (the bar under the title). Every step takes one tick. Move with buttons, a joystick, swipes or by tilting the phone (choose above).{'\n\n'}Press Rewind and your
             run is saved as an echo: next loop it repeats your exact moves while you play again.{'\n\n'}A coloured plate opens the doors of its colour, but only
             while someone stands on it. So send an echo to hold a plate, and walk through the open door yourself. Reach the star ★ to win.{'\n\n'}Par is the fewest
             loops possible: solve a room in par loops, without a hint, for three stars. Undo takes back one tick, or removes the last echo. Hard rooms need
@@ -87,6 +106,10 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  modes: { flexDirection: 'row', gap: 6, marginTop: 10, marginBottom: 6 },
+  mode: { flex: 1, paddingVertical: 10, borderRadius: 14, backgroundColor: C.cardLight, alignItems: 'center' },
+  modeOn: { backgroundColor: C.accent },
+  modeText: { fontFamily: FONT.semi, fontSize: 14 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,6,30,0.6)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.bgBottom, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, maxHeight: '88%' },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#3A3380' },

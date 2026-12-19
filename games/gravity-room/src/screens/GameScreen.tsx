@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
 import { Room, ROLL_MS_PER_CELL, TURN_MS } from '../components/Room';
+import { TurnControls } from '../components/TurnControls';
 import { Btn, IconBtn, Screen, T } from '../components/ui';
 import { dailyInfo, extendedLimit, levelInfo, prepareLevel, solve, starsFor, turnRoom, type LevelInfo, type State, type Turn } from '../engine/room';
 import { play, vibrate } from '../sound';
@@ -199,20 +200,24 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         {hint !== null
           ? `Turn the room ${hint === 1 ? 'right' : 'left'}`
           : guide !== null
-            ? `Tap the glowing button to turn the room ${guide === 1 ? 'right' : 'left'}`
+            ? save.settings.controls === 'buttons' ? `Tap the glowing button to turn the room ${guide === 1 ? 'right' : 'left'}` : `${save.settings.controls === 'tilt' ? 'Tilt' : 'Swipe'} ${guide === 1 ? 'right' : 'left'} to turn the room`
             : moves === 0
               ? `Roll the marble into the hole in ${info.par} turns for 3 stars`
               : ' '}
       </Text>
 
-      <View style={styles.controls}>
-        <TurnButton dir={-1} glow={glow === -1} disabled={busy || lost || broken || won !== null} onPress={() => doTurn(-1)} />
-        <View style={{ gap: 12 }}>
-          <IconBtn icon="↶" label="Undo last turn (counts as a move)" onPress={undo} disabled={!history.length || busy || lost} />
-          <IconBtn icon="✦" label="Hint" onPress={showHint} disabled={busy || lost || broken} />
-        </View>
-        <TurnButton dir={1} glow={glow === 1} disabled={busy || lost || broken || won !== null} onPress={() => doTurn(1)} />
-      </View>
+      <TurnControls
+        mode={save.settings.controls}
+        disabled={busy || lost || broken || won !== null}
+        glow={glow}
+        onTurn={doTurn}
+        middle={
+          <View style={{ gap: 12 }}>
+              <IconBtn icon="↶" label="Undo last turn (counts as a move)" onPress={undo} disabled={!history.length || busy || lost} />
+              <IconBtn icon="✦" label="Hint" onPress={showHint} disabled={busy || lost || broken} />
+            </View>
+        }
+      />
 
       {won !== null ? (
         <Animated.View entering={FadeIn.duration(200)} style={styles.overlay}>
@@ -265,20 +270,6 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   );
 }
 
-/** Big turn button (anticlockwise on the left, clockwise on the right). */
-function TurnButton({ dir, glow, disabled, onPress }: { dir: Turn; glow: boolean; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={dir === 1 ? 'Turn the room right' : 'Turn the room left'}
-      style={({ pressed }) => [styles.turn, glow && styles.turnGlow, { opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
-      <Text style={styles.turnIcon}>{dir === 1 ? '⟳' : '⟲'}</Text>
-      <Text style={styles.turnLabel}>{dir === 1 ? 'Turn right' : 'Turn left'}</Text>
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -289,11 +280,6 @@ const styles = StyleSheet.create({
   low: { backgroundColor: C.spike, color: '#FFFFFF' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   notice: { textAlign: 'center', minHeight: 44, marginBottom: 6 },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  turn: { flex: 1, maxWidth: 150, height: 96, borderRadius: 26, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 0 #1D57C0', borderWidth: 3, borderColor: 'transparent' },
-  turnGlow: { borderColor: C.gold, boxShadow: '0 0 0 4px rgba(255,176,32,0.45)' },
-  turnIcon: { fontSize: 40, color: '#FFFFFF', fontFamily: FONT.bold, lineHeight: 44 },
-  turnLabel: { fontSize: 15, color: '#FFFFFF', fontFamily: FONT.semi },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(20,32,52,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 24, width: '100%', maxWidth: 380, alignItems: 'stretch' },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 14 },
