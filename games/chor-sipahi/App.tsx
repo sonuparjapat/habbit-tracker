@@ -8,6 +8,7 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { FamilyScreen } from './src/screens/FamilyScreen';
 import { TableScreen, type Puzzle } from './src/screens/TableScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { CourtScreen } from './src/screens/CourtScreen';
 import { LevelsScreen } from './src/screens/LevelsScreen';
 import { SettingsSheet } from './src/screens/SettingsSheet';
 import { initSound, syncMusic } from './src/sound';
@@ -15,7 +16,7 @@ import { lockScreen } from './src/screen';
 import { isLoaded, loadSave, useSave } from './src/store';
 import { C } from './src/theme';
 
-type Route = { name: 'home' } | { name: 'levels' } | { name: 'family' } | { name: 'game'; puzzle: Puzzle; key: number };
+type Route = { name: 'home' } | { name: 'levels' } | { name: 'family' } | { name: 'court' } | { name: 'game'; puzzle: Puzzle; key: number };
 
 // Keep the splash screen up until fonts and the saved game are ready (no blank flash)
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -52,7 +53,7 @@ export default function App() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (settingsOpen) return setSettingsOpen(false), true;
       if (route.name === 'game') return setRoute({ name: 'levels' }), true;
-      if (route.name === 'levels' || route.name === 'family') return setRoute({ name: 'home' }), true;
+      if (route.name === 'levels' || route.name === 'family' || route.name === 'court') return setRoute({ name: 'home' }), true;
       return false;
     });
     return () => sub.remove();
@@ -71,8 +72,11 @@ export default function App() {
             onLevels={() => setRoute({ name: 'levels' })}
             onDaily={() => setRoute({ name: 'game', puzzle: { kind: 'daily' }, key: Date.now() })}
             onFamily={() => setRoute({ name: 'family' })}
+            onCourt={() => setRoute({ name: 'court' })}
             onSettings={() => setSettingsOpen(true)}
           />
+        ) : route.name === 'court' ? (
+          <CourtScreen onBack={() => setRoute({ name: 'home' })} />
         ) : route.name === 'family' ? (
           <FamilyScreen onBack={() => setRoute({ name: 'home' })} />
         ) : route.name === 'levels' ? (

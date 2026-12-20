@@ -12,6 +12,8 @@ export type Save = {
   unlocked: number; // highest level the player may open
   stars: Record<string, number>; // level number → best stars (1–3)
   daily: { last: string | null; streak: number; best: number };
+  chits: number; // chosen chit design (CHIT_DESIGNS in theme.ts)
+  cloth: number; // chosen table cloth (CLOTHS in theme.ts)
   settings: Settings;
   names: string[]; // the four players of Family mode (only ever stored on this phone)
 };
@@ -21,6 +23,8 @@ const fresh = (): Save => ({
   unlocked: 1,
   stars: {},
   daily: { last: null, streak: 0, best: 0 },
+  chits: 0,
+  cloth: 0,
   settings: { music: true, sound: true, vibration: true, notebook: true, screen: 'upright' },
   names: ['Player 1', 'Player 2', 'Player 3', 'Player 4'],
 });
@@ -105,3 +109,12 @@ export function resetProgress() {
 
 /** Total stars collected (shown on the home screen). */
 export const totalStars = (s: Save) => Object.values(s.stars).reduce((a, b) => a + b, 0);
+
+/** A chit design or table cloth is open once the player has collected enough stars. */
+export const itemOpen = (save: Save, needStars: number) => totalStars(save) >= needStars;
+export function chooseChits(i: number) {
+  set({ ...state, chits: i });
+}
+export function chooseCloth(i: number) {
+  set({ ...state, cloth: i });
+}

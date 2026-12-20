@@ -6,7 +6,7 @@ Everything needed to publish **Chor Sipahi** (`com.ajay84sia.chorsipahi`) by **A
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/chor-sipahi/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if the other games are up)
 - [ ] Link the game to Expo (one time): `cd games/chor-sipahi` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play tables 1, 2, 6 (timed), 10 (hard), the daily table, a Family game (4 rounds) and settings. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play tables 1, 2, 6 (timed), 10 (hard), the daily table, a Family game (4 rounds) and settings. Finish a table and check the result card (podium, stars, next royal-court unlock); open **Royal court** and switch chit design and table cloth (the table and the home chits must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -43,6 +43,9 @@ Hard tables bring smarter players and more rounds. Timed tables give you a fair 
 👨‍👩‍👧‍👦 FAMILY GAME NIGHT
 Four real people, one phone. The phone secretly deals the chits (pass it round, peek, hide), announces the Raja and the Mantri, and keeps the score while you bluff and question each other out loud.
 
+🏰 BUILD YOUR ROYAL COURT
+Every star counts. Unlock new chit designs (royal blue, emerald, peacock, gold leaf, midnight) and table cloths, from a palace carpet to a moonlit terrace.
+
 📅 DAILY TABLE
 A fresh table every day. Keep your streak going.
 
@@ -57,7 +60,7 @@ Light music, chit-flip sounds and gentle vibration, and you can switch any of th
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-settings.png` (upload in this order) |
+| Phone screenshots (7, 9:16) | `screenshots/01-home.png` … `07-levels.png` (upload in this order) |
 
 **Store settings:** Category **Card** (or **Puzzle** if Card is not offered for your account) · Tags: card game, family, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 
