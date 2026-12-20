@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from './engine/park';
 import type { ScreenMode } from './screen';
+import { SKINS, skinOpen, type Stats } from './garage';
 
 export type Toggle = 'music' | 'sound' | 'vibration';
 export type ControlMode = 'wheel' | 'buttons' | 'joystick' | 'tilt';
@@ -19,6 +20,8 @@ export type Save = {
   daily: { last: string | null; streak: number; bestStreak: number; time: number; stars: number };
   seenIntro: boolean;
   settings: Settings;
+  car: string; // the car the player drives (see garage.ts)
+  stats: Stats; // counts for the trophies
 };
 
 const KEY = 'parkpro_save_v1';
@@ -28,6 +31,8 @@ const fresh = (): Save => ({
   times: {},
   daily: { last: null, streak: 0, bestStreak: 0, time: 0, stars: 0 },
   seenIntro: false,
+  car: 'red',
+  stats: { parks: 0, perfect: 0, reverse: 0, parallel: 0, lorry: 0, hard: 0, clean: 0, run: 0 },
   settings: { music: true, sound: true, vibration: true, controls: 'wheel', screen: 'upright' },
 });
 
@@ -57,6 +62,8 @@ export async function loadSave() {
         times: saved.times && typeof saved.times === 'object' ? saved.times : {},
         settings: { ...fresh().settings, ...saved.settings, controls: controls === 'joystick' || controls === 'buttons' || controls === 'tilt' ? controls : 'wheel' },
         daily: { ...fresh().daily, ...saved.daily },
+        stats: { ...fresh().stats, ...saved.stats },
+        car: typeof saved.car === 'string' ? saved.car : 'red',
       };
     }
   } catch {
@@ -109,6 +116,36 @@ export function finishDaily(seconds: number, stars: number) {
 }
 export const dailyDone = (s: Save) => s.daily.last === todayKey();
 
+/** What kind of park it was, for the trophies. */
+export type ParkInfo = { stars: number; reverse: boolean; parallel: boolean; lorry: boolean; hard: boolean };
+
+/** Count a finished park towards the trophies. Call it after finishLevel / finishDaily. */
+export function recordPark(p: ParkInfo) {
+  const st = state.stats;
+  const perfect = p.stars >= 3;
+  const run = perfect ? st.run + 1 : 0;
+  set({
+    ...state,
+    stats: {
+      parks: st.parks + 1,
+      perfect: st.perfect + (perfect ? 1 : 0),
+      reverse: st.reverse + (p.reverse ? 1 : 0),
+      parallel: st.parallel + (p.parallel ? 1 : 0),
+      lorry: st.lorry + (p.lorry ? 1 : 0),
+      hard: st.hard + (p.hard ? 1 : 0),
+      run,
+      clean: Math.max(st.clean, run),
+    },
+  });
+}
+
+/** The ids of every car the player has earned. */
+export const openCars = (s: Save) => SKINS.filter((k) => skinOpen(k, totalStars(s), s.stats, s.daily.bestStreak)).map((k) => k.id);
+
+export function selectCar(id: string) {
+  if (openCars(state).includes(id)) set({ ...state, car: id });
+}
+
 export function markIntroSeen() {
   if (!state.seenIntro) set({ ...state, seenIntro: true });
 }
@@ -118,7 +155,7 @@ export function updateSettings(patch: Partial<Settings>) {
 }
 
 export function resetProgress() {
-  set({ ...fresh(), settings: state.settings, seenIntro: true });
+  set({ ...fresh(), settings: state.settings, seenIntro: true, car: 'red' });
 }
 
 /** Total stars collected. */

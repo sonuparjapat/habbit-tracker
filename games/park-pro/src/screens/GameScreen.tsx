@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, useSharedValue, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { coachDone, TIPS, tipText } from '../coach';
 import { groundHeight } from '../components/Backdrop';
 import { FloatingStick, Pedals, Steering, TouchHub } from '../components/Controls';
 import { Confetti } from '../components/Confetti';
-import { boardMetres, LotBoard, type CarValues } from '../components/LotBoard';
+import { boardMetres, CarShape, LotBoard, type CarValues } from '../components/LotBoard';
+import { MEDALS, MEDAL_COLORS, nextStarCar, SKINS, skinById, TROPHIES, trophyState, trophyValue, type Skin } from '../garage';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn } from '../components/ui';
-import { dailyIndex, dailyLot, dailyPlan, HOLD, robotPilot, LEVELS, levelFor, newDrive, planFor, routeProgress, STEP, starsFor, step, stickToDrive, timeFor, tracePlan, VEHICLES, type Drive, type Lot, type Twist } from '../engine/park';
+import { specOf, dailyIndex, dailyLot, dailyPlan, HOLD, robotPilot, LEVELS, levelFor, newDrive, planFor, routeProgress, STEP, starsFor, step, stickToDrive, timeFor, tracePlan, VEHICLES, type Drive, type Lot, type Twist } from '../engine/park';
 import { play, vibrate } from '../sound';
-import { finishDaily, finishLevel, getSave, markIntroSeen, todayKey, useSave } from '../store';
+import { finishDaily, finishLevel, getSave, markIntroSeen, openCars, recordPark, selectCar, todayKey, totalStars, useSave, type Save } from '../store';
 import { C, FONT } from '../theme';
 
 export type Mode = { kind: 'level'; num: number; coach?: boolean } | { kind: 'daily' };
@@ -39,6 +41,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   const { width, height } = useWindowDimensions();
   const wide = width > height;
   const controls = save.settings.controls;
+  const skin = skinById(save.car);
   const num = mode.kind === 'level' ? mode.num : 0;
 
   const lot = useMemo<Lot>(() => (mode.kind === 'daily' ? dailyLot(todayKey()) : levelFor(mode.num)), [mode]);
@@ -65,7 +68,11 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     brake: useSharedValue(0),
     reverse: useSharedValue(0),
   };
+  // the whole car park shakes a little on a scrape
+  const shake = useSharedValue(0);
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }, { translateY: shake.value * 0.4 }] }));
   const [time, setTime] = useState(0);
+  const [reward, setReward] = useState<Reward | null>(null);
   const [scratches, setScratches] = useState(0);
   const [end, setEnd] = useState<null | 'parked' | 'wrecked' | 'timeup'>(null);
   const [tip, setTip] = useState(0);
@@ -144,6 +151,8 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
             play('scrape');
             vibrate.bad();
             cflash.value = 1;
+            const k = Math.min(9, 3 + hit * 1.5);
+            shake.value = withSequence(withTiming(k, { duration: 35 }), withTiming(-k, { duration: 60 }), withTiming(k * 0.5, { duration: 60 }), withTiming(0, { duration: 70 }));
             setScratches(d.scratches);
           }
           if (d.v < -0.15 && now - lastBeep > 550) {
@@ -189,7 +198,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [running, lot, coachOn, trail, controls, limit, cx, cy, ch, cs, chold, cflash, cbrake, crev]);
+  }, [running, lot, coachOn, trail, controls, limit, cx, cy, ch, cs, chold, cflash, cbrake, crev, shake]);
 
   // ---------- finishing ----------
   const stars = starsFor(lot, time, scratches); // the time is copied from the car when the level ends
@@ -207,8 +216,12 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     vibrate.win();
     const t = Math.round(driveRef.current.time * 10) / 10;
     const s = starsFor(lot, driveRef.current.time, driveRef.current.scratches);
+    const before = getSave();
     if (mode.kind === 'level') finishLevel(mode.num, s, t);
     else finishDaily(t, s);
+    const spec = mode.kind === 'level' ? specOf(mode.num) : null;
+    recordPark({ stars: s, reverse: !!spec?.reverse, parallel: spec?.kind === 'parallel', lorry: lot.vehicle === 'van' || lot.vehicle === 'truck', hard: lot.hard });
+    setReward(rewardOf(before, getSave(), mode.kind === 'level' ? before.times[String(mode.num)] : before.daily.last === todayKey() ? before.daily.time : undefined, t));
     if (coachOn) markIntroSeen();
     triesOf.delete(lot.id);
     // build the next lot while the player reads the card, so it opens instantly
@@ -233,6 +246,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     ch.set(lot.start.h);
     setTime(0);
     setScratches(0);
+    setReward(null);
     setEnd(null);
   };
 
@@ -315,7 +329,9 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     ) : null;
   const board = (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <LotBoard lot={lot} px={px} wide={wide} car={car} trail={coachOn && tip < TIPS.length ? trail : null} />
+      <Animated.View style={shakeStyle}>
+        <LotBoard lot={lot} px={px} wide={wide} car={car} skin={skin} trail={coachOn && tip < TIPS.length ? trail : null} />
+      </Animated.View>
       {stick ? <FloatingStick setStick={setStick} active={running} /> : null}
     </View>
   );
@@ -347,7 +363,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     );
   } else if (end === 'parked' && mode.kind === 'daily') {
     card = (
-      <Card title="Daily lot parked!" stars={stars} text={`${fmt(time)} · ${scratches} scratch${scratches === 1 ? '' : 'es'}\nStreak: ${save.daily.streak} day${save.daily.streak === 1 ? '' : 's'}`}>
+      <Card title="Daily lot parked!" stars={stars} text={`${scratches} scratch${scratches === 1 ? '' : 'es'} · Streak: ${save.daily.streak} day${save.daily.streak === 1 ? '' : 's'}`} time={time} reward={reward}>
         <Btn title="Share my time" onPress={share} />
         <Btn title="Menu" kind="light" onPress={onBack} />
       </Card>
@@ -357,7 +373,9 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
       <Card
         title={coachOn ? 'Perfectly parked! 🎉' : num >= LEVELS ? 'All 600 levels parked!' : 'Parked!'}
         stars={stars}
-        text={`${fmt(time)} · ${scratches} scratch${scratches === 1 ? '' : 'es'}${stars < 3 ? `\nFor three stars: no scratches, within ${fmt(lot.par)}.` : ''}`}>
+        time={time}
+        reward={reward}
+        text={`${scratches} scratch${scratches === 1 ? '' : 'es'}${stars < 3 ? `\nFor three stars: no scratches, within ${fmt(lot.par)}.` : ''}`}>
         {num < LEVELS ? <Btn title={`Level ${num + 1}`} onPress={() => onLevel(num + 1)} /> : null}
         <Btn title="Play again" kind="light" onPress={restart} />
         <Btn title="All levels" kind="light" onPress={onLevels} />
@@ -403,21 +421,130 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   );
 }
 
-function Card({ title, text, children, stars }: { title: string; text: string; children: ReactNode; stars?: number }) {
+/** What a park earned: shown on the win card. */
+type Reward = { newBest: boolean; starsBefore: number; starsAfter: number; cars: Skin[]; medals: { name: string; medal: number }[] };
+
+function rewardOf(before: Save, after: Save, prevBest: number | undefined, t: number): Reward {
+  const had = new Set(openCars(before));
+  const medals: Reward['medals'] = [];
+  for (const tr of TROPHIES) {
+    const a = trophyState(tr.id, trophyValue(before.stats, before.daily.bestStreak, tr.id)).medals;
+    const b = trophyState(tr.id, trophyValue(after.stats, after.daily.bestStreak, tr.id)).medals;
+    if (b > a) medals.push({ name: tr.name, medal: b - 1 });
+  }
+  return {
+    newBest: prevBest !== undefined && t < prevBest - 0.05,
+    starsBefore: totalStars(before),
+    starsAfter: totalStars(after),
+    cars: SKINS.filter((k) => !had.has(k.id) && openCars(after).includes(k.id)),
+    medals,
+  };
+}
+
+/** The time counts up from zero, like a scoreboard. */
+function CountUp({ to }: { to: number }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const id = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / 700);
+      setShown(to * (1 - (1 - k) * (1 - k)));
+      if (k >= 1) clearInterval(id);
+    }, 30);
+    return () => clearInterval(id);
+  }, [to]);
+  return <Text style={styles.bigTime}>⏱ {fmt(shown)}</Text>;
+}
+
+/** A bar that fills towards the next car you can earn with stars. */
+function NextCar({ reward }: { reward: Reward }) {
+  const next = nextStarCar(reward.starsAfter);
+  const w = useSharedValue(0);
+  const goal = next ? Math.max(0.03, next.progress) : 0;
+  useEffect(() => {
+    w.set(withTiming(goal, { duration: 900 }));
+  }, [goal, w]);
+  const bar = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
+  if (!next) return null;
   return (
-    <Animated.View entering={FadeIn.duration(220)} style={styles.card}>
+    <View style={styles.next}>
+      <View style={{ transform: [{ rotate: '90deg' }], width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+        <CarShape len={32} wid={17} color="#2A2F36" body={next.skin.body} />
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={styles.nextText}>
+          Next car: <Text style={{ color: C.ink }}>{next.skin.name}</Text>  ★ {reward.starsAfter}/{next.need}
+        </Text>
+        <View style={styles.track}>
+          <Animated.View style={[styles.fill, bar]}>
+            <LinearGradient colors={['#FFD45A', '#F2A81B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+          </Animated.View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** A newly earned car, with a button to drive it straight away. */
+function NewCar({ skin }: { skin: Skin }) {
+  const save = useSave();
+  const on = save.car === skin.id;
+  return (
+    <Animated.View entering={ZoomIn.delay(900).springify()} style={styles.newCar}>
+      <LinearGradient colors={['#2B3A55', '#151C2B']} style={StyleSheet.absoluteFill} />
+      <View style={{ transform: [{ rotate: '90deg' }], width: 54, height: 54, alignItems: 'center', justifyContent: 'center' }}>
+        <CarShape len={50} wid={26} color={skin.color} body={skin.body} stripe={skin.stripe} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.newCarTop}>🎉 NEW CAR UNLOCKED</Text>
+        <Text style={styles.newCarName}>{skin.name}</Text>
+      </View>
+      <Btn title={on ? '✓ Driving' : 'Drive it'} onPress={() => selectCar(skin.id)} disabled={on} style={{ minHeight: 40, paddingVertical: 6, paddingHorizontal: 14 }} />
+    </Animated.View>
+  );
+}
+
+function Card({ title, text, children, stars, time, reward }: { title: string; text: string; children: ReactNode; stars?: number; time?: number; reward?: Reward | null }) {
+  const { width, height } = useWindowDimensions();
+  const wide = width > height; // sideways: results on the left, buttons on the right, so nothing is cut off
+  return (
+    <Animated.View entering={FadeIn.duration(220)} style={[styles.card, wide && { maxWidth: 760, flexDirection: 'row', alignItems: 'center', gap: 18, paddingVertical: 16 }]}>
+      <View style={{ flex: wide ? 1 : undefined, alignSelf: 'stretch', alignItems: 'center', gap: wide ? 6 : 10 }}>
       <Text style={[T.h2, { textAlign: 'center' }]}>{title}</Text>
       {stars !== undefined ? (
         <View style={{ flexDirection: 'row', gap: 8 }} accessibilityLabel={`${stars} of 3 stars`}>
           {[0, 1, 2].map((k) => (
-            <Animated.Text key={k} entering={ZoomIn.delay(250 + k * 220).springify()} style={{ fontSize: 44, color: k < stars ? '#F2B21B' : '#CBD3DA', textShadowColor: 'rgba(0,0,0,0.15)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 }}>
+            <Animated.Text key={k} entering={ZoomIn.delay(250 + k * 220).springify()} style={{ fontSize: 48, color: k < stars ? '#F2B21B' : '#CBD3DA', textShadowColor: k < stars ? 'rgba(242,178,27,0.6)' : 'rgba(0,0,0,0.15)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: k < stars ? 10 : 2 }}>
               ★
             </Animated.Text>
           ))}
         </View>
       ) : null}
+      {time !== undefined ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <CountUp to={time} />
+          {reward?.newBest ? (
+            <Animated.Text entering={ZoomIn.delay(800).springify()} style={styles.best}>
+              NEW BEST
+            </Animated.Text>
+          ) : null}
+        </View>
+      ) : null}
       <Text style={[T.body, { textAlign: 'center', lineHeight: 22 }]}>{text}</Text>
-      <View style={{ gap: 10, alignSelf: 'stretch', marginTop: 6 }}>{children}</View>
+      {reward?.medals.map((m) => (
+        <Animated.View key={m.name} entering={FadeInUp.delay(700)} style={styles.medal}>
+          <View style={[styles.medalDot, { backgroundColor: MEDAL_COLORS[m.medal] }]}>
+            <Text style={styles.medalStar}>★</Text>
+          </View>
+          <Text style={styles.medalText}>
+            {MEDALS[m.medal]} trophy: {m.name}
+          </Text>
+        </Animated.View>
+      ))}
+      {reward?.cars.map((k) => <NewCar key={k.id} skin={k} />)}
+      {reward && !reward.cars.length ? <NextCar reward={reward} /> : null}
+      </View>
+      <View style={[{ gap: 10, alignSelf: 'stretch', marginTop: 6 }, wide && { width: 250, alignSelf: 'center', marginTop: 0 }]}>{children}</View>
     </Animated.View>
   );
 }
@@ -434,5 +561,18 @@ const styles = StyleSheet.create({
   stickHint: { fontFamily: FONT.semi, fontSize: 13, color: C.soft, textAlign: 'center', height: 28 },
   gear: { flexDirection: 'row', gap: 5, backgroundColor: '#23282E', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   gearText: { fontFamily: FONT.bold, fontSize: 14, color: '#5D646C' },
-  card: { backgroundColor: C.bgBottom, borderRadius: 26, padding: 22, gap: 10, width: '100%', maxWidth: 420, alignItems: 'center' },
+  card: { backgroundColor: C.bgBottom, borderRadius: 26, padding: 22, gap: 10, width: '100%', maxWidth: 420, alignItems: 'center', boxShadow: '0 12px 30px rgba(10,20,35,0.35)' },
+  bigTime: { fontFamily: FONT.bold, fontSize: 26, color: C.ink, fontVariant: ['tabular-nums'] },
+  best: { fontFamily: FONT.bold, fontSize: 12, color: '#FFFFFF', backgroundColor: '#2E9B5A', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', backgroundColor: '#FFFFFF', borderRadius: 16, padding: 10 },
+  nextText: { fontFamily: FONT.semi, fontSize: 13, color: C.soft },
+  track: { height: 10, borderRadius: 5, backgroundColor: '#E3E8EC', overflow: 'hidden' },
+  fill: { height: 10, borderRadius: 5, overflow: 'hidden' },
+  newCar: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', borderRadius: 18, padding: 10, overflow: 'hidden' },
+  newCarTop: { fontFamily: FONT.bold, fontSize: 11, color: '#FFD45A', letterSpacing: 1 },
+  newCarName: { fontFamily: FONT.bold, fontSize: 18, color: '#FFFFFF' },
+  medal: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch', backgroundColor: '#FFF6DE', borderRadius: 14, padding: 8 },
+  medalDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 0 rgba(0,0,0,0.2)' },
+  medalStar: { color: '#FFFFFF', fontSize: 15, fontFamily: FONT.bold },
+  medalText: { fontFamily: FONT.semi, fontSize: 14, color: C.ink, flex: 1 },
 });

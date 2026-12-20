@@ -35,7 +35,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --test tests/park.test.mjs tests/coach.test.mjs",
+    "test": "node --test tests/park.test.mjs tests/coach.test.mjs tests/garage.test.mjs",
     "lint": "expo lint",
     "sounds": "node scripts/make-sounds.mjs",
     "levels": "node scripts/make-levels.mjs"

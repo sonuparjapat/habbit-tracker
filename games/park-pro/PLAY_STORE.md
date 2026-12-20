@@ -10,6 +10,8 @@ Everything needed to publish **Park Pro** (`com.ajay84sia.parkpro`) by **Ajay84s
   - first open: level 1 is coached. Step 1 asks you to press the accelerator pedal and steer at the same time, step 2 shows a glowing trail to the blue bay, step 3 asks you to stop in the bay until the yellow ring fills. It ends with "Perfectly parked!"
   - **Steering wheel** (the default): turn it with your left thumb while pressing the accelerator or brake pedal with your right thumb. Both thumbs must work at the same time. The front wheels of the car turn with the wheel, and it springs back when you let go
   - the pedals are drawn as an accelerator and a brake (no GO/BACK text). The brake stops the car first and then reverses; the reversing beeper sounds
+  - Garage (menu): the car turns on the showroom turntable; locked cars say how to earn them; a win that reaches a star goal shows NEW CAR UNLOCKED with Drive it, and trophy medals appear on the win card; the chosen car (and the cab of vans and lorries) is the one you drive
+  - a scrape shakes the car park briefly
   - **Settings → Controls**: try Buttons (◀ ▶ + pedals), Joystick (point where to drive, point behind the car to reverse) and Tilt (tilt to steer + pedals). All four must drive well
   - levels 1–10, a row level (11), a reverse park (21), side bays (34), parallel parking (43), a van (81), planter lanes (101), a lorry (143) and garage pillars (202). Touching anything flashes the car and counts a scratch
   - a timed level (22, 29, 36…): let the clock run out once; the next try has 25% more time
@@ -50,6 +52,9 @@ A real steering wheel with accelerator and brake pedals you work at the same tim
 
 ⭐ THREE STARS
 Park without a scratch inside the star time for three stars. Hear the reversing beeper, watch the front wheels turn, and stop until the ring fills.
+
+🏆 GARAGE AND TROPHIES
+Earn 15 cars and paint jobs (sports cars, a city cab, an SUV, a pickup, chrome and gold) with your stars and trophies, then drive them in every level. Eight trophies with bronze, silver and gold medals: reverse master, kerb hugger, big rig, nerves of steel and more. Everything is earned by playing.
 
 📅 DAILY LOT
 The same car park for everyone, every day. Keep your streak and share your time.

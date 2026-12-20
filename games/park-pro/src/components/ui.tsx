@@ -94,7 +94,14 @@ export function Btn({ title, sub, onPress, kind = 'primary', disabled, style }: 
         onPress();
       }}
       style={({ pressed }) => [styles.btn, primary ? styles.primary : styles.light, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
-      <Text style={[styles.btnText, { color: primary ? '#FFFFFF' : C.ink }]}>{title}</Text>
+      {primary ? (
+        // glossy paint: a gradient with a soft shine along the top
+        <>
+          <LinearGradient colors={['#56A6F5', C.accent, '#2569BD']} locations={[0, 0.55, 1]} style={[StyleSheet.absoluteFill, { borderRadius: 22 }]} />
+          <View style={{ position: 'absolute', left: 10, right: 10, top: 4, height: '38%', borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)' }} />
+        </>
+      ) : null}
+      <Text style={[styles.btnText, { color: primary ? '#FFFFFF' : C.ink }, primary && { textShadowColor: 'rgba(0,0,0,0.25)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 }]}>{title}</Text>
       {sub ? <Text style={[styles.btnSub, { color: primary ? '#F6D9DA' : C.soft }]}>{sub}</Text> : null}
     </Pressable>
   );

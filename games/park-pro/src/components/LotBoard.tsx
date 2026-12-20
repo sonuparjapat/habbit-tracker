@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import type { Skin } from '../garage';
 import { memo, useEffect } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -18,6 +19,7 @@ export type CarValues = {
 };
 
 type Props = {
+  skin: Skin; // the player's car from the garage
   lot: Lot;
   px: number; // pixels per metre
   wide: boolean; // phone turned sideways: the lot is shown turned a quarter clockwise
@@ -50,7 +52,7 @@ function rnd(id: string, i: number) {
  * parked cars of all kinds, cones, pillars, planters and kerbs, the glowing target bay, and your car.
  * Turned sideways, the whole board is turned a quarter (not mirrored), so steering left still turns left on screen.
  */
-export function LotBoard({ lot, px, wide, car, trail }: Props) {
+export function LotBoard({ lot, px, wide, car, trail, skin }: Props) {
   const b = boardMetres(lot);
   const W = b.w * px, H = b.h * px;
   const outer = lotSize(lot, px, wide);
@@ -64,7 +66,7 @@ export function LotBoard({ lot, px, wide, car, trail }: Props) {
           <TargetBay lot={lot} px={px} />
           <Things lot={lot} px={px} />
           <HoldRing lot={lot} px={px} hold={car.hold} />
-          <PlayerCar lot={lot} px={px} car={car} />
+          <PlayerCar lot={lot} px={px} car={car} skin={skin} />
         </View>
       </View>
     </View>
@@ -388,7 +390,9 @@ function Thing({ o, px, id, i }: { o: Obstacle; px: number; id: string; i: numbe
 }
 
 /** A car seen from above, pointing up: shaded body, glass, roof, mirrors and lights. Exported for the menu art. */
-export function CarShape({ len, wid, color, body = 'sedan', stripes = false }: { len: number; wid: number; color: string; body?: Body; stripes?: boolean }) {
+/** stripe: colour of the twin racing stripes (none if left out). stripes: white stripes (older callers). */
+export function CarShape({ len, wid, color, body = 'sedan', stripes = false, stripe }: { len: number; wid: number; color: string; body?: Body; stripes?: boolean; stripe?: string }) {
+  const sc = stripe ?? (stripes ? 'rgba(255,255,255,0.9)' : null);
   const r = wid * (body === 'suv' ? 0.18 : body === 'hatch' ? 0.34 : 0.28);
   const glass = ['#2B4660', '#16263A'] as const;
   return (
@@ -400,10 +404,10 @@ export function CarShape({ len, wid, color, body = 'sedan', stripes = false }: {
       <View style={{ position: 'absolute', right: -wid * 0.09, top: len * 0.3, width: wid * 0.14, height: len * 0.05, borderRadius: 3, backgroundColor: color }} />
       <View style={{ position: 'absolute', left: 0, top: 0, width: wid, height: len, borderRadius: r, overflow: 'hidden', backgroundColor: color }}>
         <LinearGradient colors={['rgba(255,255,255,0.35)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.25)']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        {stripes ? (
+        {sc ? (
           <>
-            <View style={{ position: 'absolute', left: wid * 0.34, top: 0, bottom: 0, width: wid * 0.1, backgroundColor: 'rgba(255,255,255,0.9)' }} />
-            <View style={{ position: 'absolute', right: wid * 0.34, top: 0, bottom: 0, width: wid * 0.1, backgroundColor: 'rgba(255,255,255,0.9)' }} />
+            <View style={{ position: 'absolute', left: wid * 0.34, top: 0, bottom: 0, width: wid * 0.1, backgroundColor: sc }} />
+            <View style={{ position: 'absolute', right: wid * 0.34, top: 0, bottom: 0, width: wid * 0.1, backgroundColor: sc }} />
           </>
         ) : null}
         {/* windscreen */}
@@ -443,7 +447,7 @@ export function CarShape({ len, wid, color, body = 'sedan', stripes = false }: {
 
 /* ---------------- your car ---------------- */
 /** Your car: moved and turned by shared values; the front wheels steer, lights react, sparks fly on a scratch. */
-function PlayerCar({ lot, px, car }: { lot: Lot; px: number; car: CarValues }) {
+function PlayerCar({ lot, px, car, skin }: { lot: Lot; px: number; car: CarValues; skin: Skin }) {
   const V = VEHICLES[lot.vehicle];
   const len = V.len * px, wid = V.wid * px;
   const big = lot.vehicle === 'truck' || lot.vehicle === 'van';
@@ -469,7 +473,7 @@ function PlayerCar({ lot, px, car }: { lot: Lot; px: number; car: CarValues }) {
       <Animated.View style={[{ position: 'absolute', right: -tw * 0.3, top: len * 0.13, width: tw, height: tl, borderRadius: 3, backgroundColor: '#15181B' }, wheel]} />
       <View style={{ position: 'absolute', left: -tw * 0.3, bottom: len * 0.11, width: tw, height: tl, borderRadius: 3, backgroundColor: '#15181B' }} />
       <View style={{ position: 'absolute', right: -tw * 0.3, bottom: len * 0.11, width: tw, height: tl, borderRadius: 3, backgroundColor: '#15181B' }} />
-      {big ? <Lorry len={len} wid={wid} van={lot.vehicle === 'van'} /> : <CarShape len={len} wid={wid} color={C.car} body={lot.vehicle === 'hatch' ? 'hatch' : 'sedan'} stripes />}
+      {big ? <Lorry len={len} wid={wid} van={lot.vehicle === 'van'} color={skin.color} /> : <CarShape len={len} wid={wid} color={skin.color} body={skin.body} stripe={skin.stripe} />}
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: wid, height: len, borderRadius: wid * 0.28, backgroundColor: '#FFFFFF' }, flash]} />
       <Sparks wid={wid} len={len} flash={car.flash} />
     </Animated.View>
@@ -477,14 +481,14 @@ function PlayerCar({ lot, px, car }: { lot: Lot; px: number; car: CarValues }) {
 }
 
 /** A van or lorry from above: a red cab in front and a white cargo box with a stripe behind. */
-function Lorry({ len, wid, van }: { len: number; wid: number; van: boolean }) {
+function Lorry({ len, wid, van, color }: { len: number; wid: number; van: boolean; color: string }) {
   const cab = len * (van ? 0.34 : 0.24);
   return (
     <View style={{ width: wid, height: len }}>
       <View style={{ position: 'absolute', left: wid * 0.12, top: len * 0.06, width: wid, height: len, borderRadius: wid * 0.15, backgroundColor: 'rgba(0,0,0,0.3)' }} />
       <View style={{ position: 'absolute', left: -wid * 0.08, top: cab * 0.55, width: wid * 0.12, height: len * 0.035, borderRadius: 2, backgroundColor: '#2C3239' }} />
       <View style={{ position: 'absolute', right: -wid * 0.08, top: cab * 0.55, width: wid * 0.12, height: len * 0.035, borderRadius: 2, backgroundColor: '#2C3239' }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: cab + wid * 0.2, borderRadius: wid * 0.22, backgroundColor: C.car, overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: cab + wid * 0.2, borderRadius: wid * 0.22, backgroundColor: color, overflow: 'hidden' }}>
         <LinearGradient colors={['rgba(255,255,255,0.35)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.25)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <LinearGradient colors={['#2B4660', '#16263A']} style={{ position: 'absolute', left: wid * 0.1, right: wid * 0.1, top: cab * 0.25, height: cab * 0.32, borderRadius: wid * 0.08 }} />
         <View style={{ position: 'absolute', left: wid * 0.07, top: 1, width: wid * 0.22, height: len * 0.03, borderRadius: 3, backgroundColor: '#FFF6C8' }} />
@@ -495,7 +499,7 @@ function Lorry({ len, wid, van }: { len: number; wid: number; van: boolean }) {
         {Array.from({ length: van ? 3 : 6 }, (_, k) => (
           <View key={k} style={{ position: 'absolute', left: 3, right: 3, top: `${((k + 1) * 100) / (van ? 4 : 7)}%`, height: 1, backgroundColor: 'rgba(0,0,0,0.12)' }} />
         ))}
-        <View style={{ position: 'absolute', left: wid * 0.4, width: wid * 0.16, top: 0, bottom: 0, backgroundColor: C.car, opacity: 0.85 }} />
+        <View style={{ position: 'absolute', left: wid * 0.4, width: wid * 0.16, top: 0, bottom: 0, backgroundColor: color, opacity: 0.85 }} />
         <View style={{ position: 'absolute', left: wid * 0.07, bottom: 1, width: wid * 0.2, height: len * 0.025, borderRadius: 2, backgroundColor: '#C93228' }} />
         <View style={{ position: 'absolute', right: wid * 0.07, bottom: 1, width: wid * 0.2, height: len * 0.025, borderRadius: 2, backgroundColor: '#C93228' }} />
       </View>

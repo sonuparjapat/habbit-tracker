@@ -8,6 +8,7 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { setLevelTable } from './src/engine/park';
 import { DAILY_DATA, LEVEL_DATA } from './src/engine/levels';
 import { GameScreen, type Mode } from './src/screens/GameScreen';
+import { GarageScreen } from './src/screens/GarageScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LevelsScreen } from './src/screens/LevelsScreen';
 import { SettingsSheet } from './src/screens/SettingsSheet';
@@ -16,7 +17,7 @@ import { lockScreen } from './src/screen';
 import { isLoaded, loadSave, useSave } from './src/store';
 import { C } from './src/theme';
 
-type Route = { name: 'home' } | { name: 'levels' } | { name: 'game'; mode: Mode; key: number };
+type Route = { name: 'home' } | { name: 'levels' } | { name: 'garage' } | { name: 'game'; mode: Mode; key: number };
 
 // Keep the splash screen up until fonts and the saved game are ready (no blank flash)
 // the stored levels (built and checked by scripts/make-levels.mjs)
@@ -58,7 +59,7 @@ export default function App() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (settingsOpen) return setSettingsOpen(false), true;
       if (route.name === 'game') return back(), true;
-      if (route.name === 'levels') return setRoute({ name: 'home' }), true;
+      if (route.name === 'levels' || route.name === 'garage') return setRoute({ name: 'home' }), true;
       return false;
     });
     return () => sub.remove();
@@ -78,10 +79,13 @@ export default function App() {
             <HomeScreen
               onPlay={(num) => go({ kind: 'level', num })}
               onLevels={() => setRoute({ name: 'levels' })}
+              onGarage={() => setRoute({ name: 'garage' })}
               onDaily={() => go({ kind: 'daily' })}
               onSettings={() => setSettingsOpen(true)}
               onLearn={training}
             />
+          ) : route.name === 'garage' ? (
+            <GarageScreen onBack={() => setRoute({ name: 'home' })} />
           ) : route.name === 'levels' ? (
             <LevelsScreen onBack={() => setRoute({ name: 'home' })} onPlay={(num) => go({ kind: 'level', num })} />
           ) : (
