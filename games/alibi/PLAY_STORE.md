@@ -10,6 +10,7 @@ Everything needed to publish **Alibi** (`com.ajay84sia.alibi`) by **Ajay84sia St
   - solve cases 1–3; on case 3 make a wrong accusation and use a hint (stars drop, hint explains a step)
   - leave a case half-done, open a different case, close the app, reopen → both cases still have their marks
   - the daily case: solve it, it shows "Solved today" with the streak; Share opens the phone's share sheet
+  - Office: after 12 stars the solved card says "New desk unlocked"; pick it in the Office and the background and grid paper change everywhere; tap a locked pen to preview it
   - a 5-suspect case (case 81+ Hard or 201+): every square easy to tap, upright and sideways
   - tap the phone-icon button to turn the game sideways and back, on the menu, in a case and in the case files: nothing may overlap and the marks stay. With auto-rotate on, tilting the phone must NOT turn the screen
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
@@ -52,6 +53,9 @@ A grand hotel, a museum, a night train, an ocean liner, a castle, a film studio,
 ⭐ STARS AND RANKS
 Solve with no hints and no wrong accusation for three stars. Climb from Rookie to Chief Inspector.
 
+🕵️ YOUR OFFICE
+Stars unlock new desks (Oak study, Rainy night, Green lamp, Noir, Royal court) and pens that change how your marks look.
+
 📅 DAILY CASE
 A new mystery every day, the same for everyone, with a tougher one on Sundays. Keep your streak and share your time.
 
@@ -64,7 +68,7 @@ No internet needed and no sign-up. Your progress stays on your phone. Play uprig
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-daily.png` (upload in this order) |
+| Phone screenshots (7, 9:16) | `screenshots/01-home.png` … `07-cases.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: logic, puzzle, mystery, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

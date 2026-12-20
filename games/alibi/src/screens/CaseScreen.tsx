@@ -6,8 +6,9 @@ import { Grid, type Cell } from '../components/Grid';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn, useWide } from '../components/ui';
 import { accuse, applyMark, CASES, caseFor, dailyCase, intro, nextHint, nextMark, reveal, starsFor, TRAINING, trainingCase, type Case, type Marks } from '../engine/alibi';
 import { play, vibrate } from '../sound';
-import { finishCase, finishDaily, markIntroSeen, progressFor, saveProgress, todayKey, useSave, type Progress } from '../store';
-import { C, FONT } from '../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { finishCase, finishDaily, getSave, markIntroSeen, progressFor, saveProgress, todayKey, totalStars, useSave, type Progress } from '../store';
+import { C, FONT, PENS, UNLOCKS } from '../theme';
 
 export type Puzzle = { kind: 'case'; num: number } | { kind: 'daily' } | { kind: 'training' };
 
@@ -40,6 +41,8 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
   const [active, setActive] = useState(true);
   const [story, setStory] = useState(false); // the full story text is shown on tap
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ink = PENS[save.pen] ?? PENS[0];
+  const [starsBefore] = useState(() => totalStars(getSave())); // to celebrate what this case opens
 
   // the clock runs only while you are working on the case (not behind a card, not in the background)
   const running = !solved && !intro1 && !paused && active;
@@ -131,7 +134,7 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
     // a wrong mark is pointed out for free; real help costs a star
     if (!h.wrong) change((q) => void (q.hints += 1));
     const m = /^Clue (\d+):/.exec(h.text);
-    setHint({ cell: { g: h.g, a: h.a, b: h.b }, text: h.wrong ? h.text : `${h.v === 1 ? '✓' : '✕'} here. ${h.text}`, clue: m ? Number(m[1]) - 1 : null, wrong: h.wrong });
+    setHint({ cell: { g: h.g, a: h.a, b: h.b }, text: h.wrong ? h.text : `Mark ${h.v === 1 ? ink.yesMark : ink.noMark} in the glowing square. ${h.text}`, clue: m ? Number(m[1]) - 1 : null, wrong: h.wrong });
     play('page');
   };
 
@@ -174,6 +177,7 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
   const size = Math.max(24, Math.min(46, Math.floor(gridBoxW / units), Math.floor(gridBoxH / unitsDown)));
   const title = puzzle.kind === 'training' ? 'Training case' : puzzle.kind === 'daily' ? 'Daily case' : `Case ${c.number}`;
   const mode = c.mode === 'hard' ? 'Hard' : c.mode === 'medium' ? 'Medium' : 'Easy';
+  const short = height < 520; // a phone held sideways: result cards squeeze
 
   const header = (
     <View style={styles.top}>
@@ -182,9 +186,19 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
         <Text style={T.h2} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={styles.sub} numberOfLines={1}>
-          {training ? `Step ${Math.min(coach + 1, TRAINING.length)} of ${TRAINING.length} · learn by doing` : `${c.setting.icon} ${mode} · ⏱ ${clock(p.seconds)}${p.mistakes ? ` · ✕ ${p.mistakes}` : ''}`}
-        </Text>
+        {training ? (
+          <Text style={styles.sub} numberOfLines={1}>
+            Step {Math.min(coach + 1, TRAINING.length)} of {TRAINING.length} · learn by doing
+          </Text>
+        ) : (
+          <View style={styles.chips} accessible accessibilityLabel={`${mode}, time ${clock(p.seconds)}${p.mistakes ? `, ${p.mistakes} wrong` : ''}`}>
+            <Text style={[styles.chipPill, c.mode === 'hard' && styles.hardPill]}>
+              {c.setting.icon} {mode}
+            </Text>
+            <Text style={styles.chipPill}>⏱ {clock(p.seconds)}</Text>
+            {p.mistakes ? <Text style={[styles.chipPill, { color: C.bad }]}>✕ {p.mistakes}</Text> : null}
+          </View>
+        )}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TurnBtn />
@@ -302,7 +316,7 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
   const actions = (...btns: ReactNode[]) => <View style={wide ? styles.actionsRow : styles.actionsCol}>{btns}</View>;
   const fill = wide ? { flex: 1 } : undefined;
 
-  const grid = <Grid c={c} marks={p.marks} hint={step ? (step.cell ?? null) : (hint?.cell ?? null)} size={size} onTap={tap} />;
+  const grid = <Grid c={c} marks={p.marks} hint={step ? (step.cell ?? null) : (hint?.cell ?? null)} size={size} onTap={tap} pen={training ? 0 : undefined} />;
 
   return (
     <Screen>
@@ -431,16 +445,31 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
       ) : solved ? (
         <Overlay back="rgba(20,18,30,0.6)">
           <Confetti />
-          <Animated.View entering={ZoomIn.duration(300)} style={[styles.card, wide && styles.cardWide]}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>Case closed!</Text>
-            <Text style={styles.stars}>{'★'.repeat(solved.stars)}<Text style={{ color: C.line }}>{'★'.repeat(3 - solved.stars)}</Text></Text>
-            <Text style={styles.reveal}>{reveal(c)}</Text>
-            <Text style={[T.body, { textAlign: 'center' }]}>
-              Solved in {clock(solved.seconds)}
-              {p.mistakes ? ` · ${p.mistakes} wrong accusation${p.mistakes > 1 ? 's' : ''}` : ''}
-              {p.hints ? ` · ${p.hints} hint${p.hints > 1 ? 's' : ''}` : ''}
-            </Text>
-            {solved.stars < 3 ? <Text style={[T.body, { textAlign: 'center', fontSize: 13, marginTop: 4 }]}>Solve with no hints and no wrong accusation for 3 stars.</Text> : null}
+          <Animated.View entering={ZoomIn.duration(300)} style={[styles.card, styles.winCard, wide && styles.cardWide]}>
+            <View style={styles.ribbon}>
+              <LinearGradient colors={['#D9585C', C.accent, C.accentDark]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+              <Text style={styles.ribbonText}>CASE CLOSED!</Text>
+            </View>
+            <View style={styles.starRow} accessible accessibilityLabel={`${solved.stars} of 3 stars`}>
+              {[0, 1, 2].map((i) => (
+                <Animated.Text key={i} entering={ZoomIn.delay(250 + i * 180).springify()} style={[styles.bigStar, i >= solved.stars && styles.starOff, i === 1 && { marginTop: -8 }]}>
+                  ★
+                </Animated.Text>
+              ))}
+            </View>
+            <Text style={[styles.reveal, short && { fontSize: 14, marginBottom: 4 }]}>{reveal(c)}</Text>
+            <View style={styles.statRow}>
+              <Stat label="Time" value={clock(solved.seconds)} />
+              <Stat label="Hints" value={String(p.hints)} good={p.hints === 0} />
+              <Stat label="Wrong" value={String(p.mistakes)} good={p.mistakes === 0} />
+            </View>
+            {solved.stars < 3 ? <Text style={[T.body, { textAlign: 'center', fontSize: 13, marginTop: 6 }]}>No hints and no wrong accusation for 3 stars.</Text> : null}
+            {UNLOCKS.filter((u) => u.stars > starsBefore && u.stars <= totalStars(save)).map((u) => (
+              <Animated.View key={u.name} entering={ZoomIn.delay(700)} style={styles.unlock}>
+                <Text style={styles.unlockText}>🎁 New {u.kind.toLowerCase()} unlocked: {u.name}</Text>
+                <Text style={styles.unlockSub}>Pick it in the Office from the menu</Text>
+              </Animated.View>
+            ))}
             {actions(
               puzzle.kind === 'case' && puzzle.num < CASES ? <Btn key="n" title={`Next case (${puzzle.num + 1})`} onPress={() => onNext(puzzle.num + 1)} style={fill} /> : null,
               <Btn key="s" title="Share" kind="light" onPress={share} style={fill} />,
@@ -473,6 +502,15 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
   );
 }
 
+function Stat({ label, value, good }: { label: string; value: string; good?: boolean }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, good && { color: C.good }]}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
 function Choice({ on, label, onPress, dot }: { on: boolean; label: string; onPress: () => void; dot?: string }) {
   return (
     <Pressable
@@ -500,7 +538,7 @@ const styles = StyleSheet.create({
   dot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   dotText: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 11 },
   chipText: { fontFamily: FONT.semi, fontSize: 13, color: C.ink },
-  clues: { backgroundColor: C.card, borderRadius: 16, padding: 10, gap: 2 },
+  clues: { backgroundColor: C.card, borderRadius: 16, padding: 10, paddingLeft: 14, gap: 2, borderLeftWidth: 4, borderLeftColor: 'rgba(181,54,58,0.55)', boxShadow: '0 3px 0 rgba(60,50,40,0.12)' },
   cluesTitle: { fontFamily: FONT.semi, fontSize: 12, color: C.soft, marginBottom: 2, marginLeft: 4 },
   clue: { flexDirection: 'row', gap: 8, paddingVertical: 6, paddingHorizontal: 4, borderRadius: 10 },
   clueLit: { backgroundColor: 'rgba(58,111,216,0.12)' },
@@ -521,6 +559,22 @@ const styles = StyleSheet.create({
   choiceOn: { backgroundColor: C.accent },
   choiceDot: { width: 12, height: 12, borderRadius: 6 },
   choiceText: { fontFamily: FONT.semi, fontSize: 14, color: C.ink },
+  winCard: { marginTop: 26, paddingTop: 6 },
+  ribbon: { alignSelf: 'center', marginTop: -30, borderRadius: 14, overflow: 'hidden', paddingHorizontal: 22, paddingVertical: 8, boxShadow: '0 5px 0 #5A161A', transform: [{ rotate: '-2deg' }] },
+  ribbonText: { fontFamily: FONT.bold, fontSize: 20, color: '#FFFFFF', letterSpacing: 2 },
+  starRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 4 },
+  bigStar: { fontSize: 44, color: C.gold, textShadowColor: 'rgba(150,100,10,0.35)', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 },
+  starOff: { color: '#E2DACB', textShadowColor: 'transparent' },
+  statRow: { flexDirection: 'row', gap: 8 },
+  stat: { flex: 1, backgroundColor: '#F5EFE5', borderRadius: 14, paddingVertical: 7, alignItems: 'center' },
+  statValue: { fontFamily: FONT.bold, fontSize: 18, color: C.ink },
+  statLabel: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
+  unlock: { marginTop: 10, borderWidth: 2, borderColor: C.gold, backgroundColor: '#FFF6E0', borderRadius: 14, padding: 8, alignItems: 'center' },
+  unlockText: { fontFamily: FONT.bold, fontSize: 15, color: '#8A5A0B' },
+  unlockSub: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
+  chips: { flexDirection: 'row', gap: 6, marginTop: 2 },
+  chipPill: { fontFamily: FONT.semi, fontSize: 12, color: C.ink, backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  hardPill: { backgroundColor: C.accent, color: '#FFFFFF' },
   stars: { fontSize: 40, color: C.gold, textAlign: 'center', marginVertical: 6, letterSpacing: 4 },
   reveal: { fontFamily: FONT.semi, fontSize: 16, color: C.ink, textAlign: 'center', marginBottom: 8, lineHeight: 22 },
   wrong: { fontFamily: FONT.bold, fontSize: 15, color: C.bad, textAlign: 'center', marginTop: 12 },

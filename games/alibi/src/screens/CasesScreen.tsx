@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T, TurnBtn, useWide } from '../components/ui';
 import { CASES, PER_PAGE, settingOf, shapeOf } from '../engine/alibi';
@@ -72,10 +73,15 @@ export function CasesScreen({ onBack, onPlay }: Props) {
                           vibrate.tap();
                           onPlay(n);
                         }}
-                        style={[styles.cell, locked ? styles.locked : now ? styles.current : null]}>
-                        {hard ? <Text style={[styles.tag, { color: now ? '#FFFFFF' : C.accent }]}>HARD</Text> : null}
+                        style={({ pressed }) => [styles.cell, locked ? styles.locked : now ? styles.current : stars === 3 ? styles.perfect : null, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+                        {now ? <LinearGradient colors={['#D9585C', C.accent, C.accentDark]} style={styles.fillAll} /> : !locked && stars > 0 ? <LinearGradient colors={stars === 3 ? ['#FFF3D1', '#F6DFA4'] : ['#FFFFFF', '#F3ECE0']} style={styles.fillAll} /> : null}
+                        {hard && !locked ? (
+                          <View style={[styles.tagPill, now && { backgroundColor: '#FFFFFF' }]}>
+                            <Text style={styles.tag}>HARD</Text>
+                          </View>
+                        ) : null}
                         <Text style={[styles.num, { color: locked ? '#B9AFA1' : now ? '#FFFFFF' : C.ink }]}>{locked ? '🔒' : n}</Text>
-                        <Text style={[styles.cellStars, { color: now ? '#F6D9DA' : C.gold }]}>{locked ? ' ' : '★'.repeat(stars) || ' '}</Text>
+                        <Text style={[styles.cellStars, { color: now ? '#FFFFFF' : C.gold }]}>{locked ? ' ' : now ? 'PLAY' : stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : ' '}</Text>
                       </Pressable>
                     );
                   })}
@@ -96,10 +102,13 @@ const styles = StyleSheet.create({
   headIcon: { fontSize: 28 },
   headTitle: { fontFamily: FONT.bold, fontSize: 18, color: C.ink },
   row: { flexDirection: 'row', gap: 8, height: CELL_H, paddingBottom: 8 },
-  cell: { flex: 1, borderRadius: 14, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 0 rgba(60,50,40,0.14)' },
-  current: { backgroundColor: C.accent, boxShadow: `0 4px 0 ${C.accentDark}` },
+  cell: { flex: 1, borderRadius: 14, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 0 rgba(60,50,40,0.14)', overflow: 'hidden' },
+  current: { backgroundColor: C.accent, boxShadow: '0 4px 0 #5A161A, 0 0 0 3px rgba(181,54,58,0.25)' },
+  perfect: { boxShadow: '0 3px 0 #C9A04A' },
+  fillAll: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  tagPill: { position: 'absolute', top: 3, right: 3, backgroundColor: 'rgba(181,54,58,0.12)', borderRadius: 6, paddingHorizontal: 3 },
   locked: { backgroundColor: 'rgba(255,255,255,0.45)', boxShadow: 'none' },
   num: { fontFamily: FONT.bold, fontSize: 19 },
-  cellStars: { fontSize: 11, letterSpacing: 1 },
-  tag: { position: 'absolute', top: 3, right: 6, fontSize: 8, fontFamily: FONT.bold },
+  cellStars: { fontSize: 11, letterSpacing: 1, fontFamily: FONT.bold },
+  tag: { fontSize: 8, fontFamily: FONT.bold, color: C.accent },
 });

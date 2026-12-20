@@ -1,7 +1,9 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { inRoom, type Case, type GridKey, type Marks } from '../engine/alibi';
-import { C, FONT } from '../theme';
+import Animated, { ZoomIn } from 'react-native-reanimated';
+import { useSave } from '../store';
+import { C, DESKS, FONT, PENS } from '../theme';
 
 export type Cell = { g: Exclude<GridKey, 'c'>; a: number; b: number };
 
@@ -14,7 +16,12 @@ export type Cell = { g: Exclude<GridKey, 'c'>; a: number; b: number };
  *
  * (the lower block is rooms across and items down, so it lines up with the room columns above it)
  */
-export const Grid = memo(function Grid({ c, marks, hint, size, onTap }: { c: Case; marks: Marks; hint: Cell | null; size: number; onTap: (cell: Cell) => void }) {
+export const Grid = memo(function Grid({ c, marks, hint, size, onTap, desk, pen }: { c: Case; marks: Marks; hint: Cell | null; size: number; onTap: (cell: Cell) => void; desk?: number; pen?: number }) {
+  const save = useSave();
+  // the chosen desk paper and pen (the office screen passes its own to preview them)
+  const d = DESKS[desk ?? save.desk] ?? DESKS[0];
+  const ink = PENS[pen ?? save.pen] ?? PENS[0];
+  const paper = { backgroundColor: d.paper, borderColor: d.line };
   const n = c.n;
   const head = Math.round(size * 1.15);
   const gap = 4;
@@ -29,8 +36,16 @@ export const Grid = memo(function Grid({ c, marks, hint, size, onTap }: { c: Cas
         accessibilityLabel={`${label}: ${v === 1 ? 'yes' : v === -1 ? 'no' : 'not marked'}`}
         hitSlop={1}
         onPress={() => onTap({ g, a, b })}
-        style={[styles.cell, { width: size, height: size }, lit && styles.lit]}>
-        {v === 1 ? <Text style={[styles.yes, { fontSize: size * 0.62 }]}>✓</Text> : v === -1 ? <Text style={[styles.no, { fontSize: size * 0.5 }]}>✕</Text> : null}
+        style={[styles.cell, { width: size, height: size, borderColor: d.line }, v === 1 && { backgroundColor: `${ink.yes}14` }, lit && styles.lit]}>
+        {v === 1 ? (
+          <Animated.Text entering={ZoomIn.duration(160)} style={[styles.yes, { color: ink.yes, fontSize: size * (ink.yesMark === '✓' ? 0.62 : 0.5) }]}>
+            {ink.yesMark}
+          </Animated.Text>
+        ) : v === -1 ? (
+          <Animated.Text entering={ZoomIn.duration(140)} style={[styles.no, { color: ink.no, fontSize: size * 0.5 }]}>
+            {ink.noMark}
+          </Animated.Text>
+        ) : null}
       </Pressable>
     );
   };
@@ -58,11 +73,11 @@ export const Grid = memo(function Grid({ c, marks, hint, size, onTap }: { c: Cas
               <Text style={[styles.avatarText, { fontSize: size * 0.42 }]}>{s.initial}</Text>
             </View>
           </View>
-          <View style={[styles.block, styles.row, si === 0 && styles.topEdge, si === n - 1 && styles.bottomEdge]}>
+          <View style={[styles.block, paper, styles.row, si === 0 && styles.topEdge, si === n - 1 && styles.bottomEdge]}>
             {c.rooms.map((r, ri) => cell('sr', si, ri, `${s.name} ${inRoom(r)}`))}
           </View>
           <View style={{ width: gap }} />
-          <View style={[styles.block, styles.row, si === 0 && styles.topEdge, si === n - 1 && styles.bottomEdge]}>
+          <View style={[styles.block, paper, styles.row, si === 0 && styles.topEdge, si === n - 1 && styles.bottomEdge]}>
             {c.items.map((t, ti) => cell('st', si, ti, `${s.name} with the ${t.name}`))}
           </View>
         </View>
@@ -74,7 +89,7 @@ export const Grid = memo(function Grid({ c, marks, hint, size, onTap }: { c: Cas
           <View style={[styles.rowHead, { width: head, height: size }]} accessibilityLabel={t.name}>
             <Text style={{ fontSize: size * 0.6 }}>{t.icon}</Text>
           </View>
-          <View style={[styles.block, styles.row, ti === 0 && styles.topEdge, ti === n - 1 && styles.bottomEdge]}>
+          <View style={[styles.block, paper, styles.row, ti === 0 && styles.topEdge, ti === n - 1 && styles.bottomEdge]}>
             {c.rooms.map((r, ri) => cell('rt', ri, ti, `the ${t.name} ${inRoom(r)}`))}
           </View>
         </View>
@@ -85,7 +100,7 @@ export const Grid = memo(function Grid({ c, marks, hint, size, onTap }: { c: Cas
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
-  block: { backgroundColor: C.paper },
+  block: { backgroundColor: C.paper, borderWidth: 1, boxShadow: '0 2px 0 rgba(60,50,40,0.12)' },
   topEdge: { borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   bottomEdge: { borderBottomLeftRadius: 6, borderBottomRightRadius: 6 },
   cell: { borderWidth: 0.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
@@ -94,6 +109,6 @@ const styles = StyleSheet.create({
   no: { color: C.no, fontFamily: FONT.bold, opacity: 0.85 },
   colHead: { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 2 },
   rowHead: { alignItems: 'center', justifyContent: 'center' },
-  avatar: { alignItems: 'center', justifyContent: 'center' },
+  avatar: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF', boxShadow: '0 2px 3px rgba(0,0,0,0.2)' },
   avatarText: { color: '#FFFFFF', fontFamily: FONT.bold },
 });

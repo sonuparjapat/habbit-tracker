@@ -8,13 +8,14 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { CaseScreen, type Puzzle } from './src/screens/CaseScreen';
 import { CasesScreen } from './src/screens/CasesScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { OfficeScreen } from './src/screens/OfficeScreen';
 import { SettingsSheet } from './src/screens/SettingsSheet';
 import { initSound, syncMusic } from './src/sound';
 import { lockScreen } from './src/screen';
 import { isLoaded, loadSave, useSave } from './src/store';
 import { C } from './src/theme';
 
-type Route = { name: 'home' } | { name: 'cases' } | { name: 'case'; puzzle: Puzzle; key: number };
+type Route = { name: 'home' } | { name: 'cases' } | { name: 'office' } | { name: 'case'; puzzle: Puzzle; key: number };
 
 // Keep the splash screen up until fonts and the saved game are ready (no blank flash)
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -51,7 +52,7 @@ export default function App() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (settingsOpen) return setSettingsOpen(false), true;
       if (route.name === 'case') return setRoute(route.puzzle.kind === 'case' ? { name: 'cases' } : { name: 'home' }), true;
-      if (route.name === 'cases') return setRoute({ name: 'home' }), true;
+      if (route.name === 'cases' || route.name === 'office') return setRoute({ name: 'home' }), true;
       return false;
     });
     return () => sub.remove();
@@ -75,7 +76,10 @@ export default function App() {
             onDaily={() => setRoute({ name: 'case', puzzle: { kind: 'daily' }, key: Date.now() })}
             onSettings={() => setSettingsOpen(true)}
             onTraining={playTraining}
+            onOffice={() => setRoute({ name: 'office' })}
           />
+        ) : route.name === 'office' ? (
+          <OfficeScreen onBack={() => setRoute({ name: 'home' })} />
         ) : route.name === 'cases' ? (
           <CasesScreen onBack={() => setRoute({ name: 'home' })} onPlay={playCase} />
         ) : (

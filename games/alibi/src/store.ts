@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { CASES, emptyMarks, type Marks } from './engine/alibi';
 import type { ScreenMode } from './screen';
+import { DESKS, PENS } from './theme';
 
 export type Toggle = 'music' | 'sound' | 'vibration' | 'autoCross';
 export type Settings = Record<Toggle, boolean> & { screen: ScreenMode };
@@ -19,6 +20,8 @@ export type Save = {
   progress: Progress[]; // cases in progress, most recent first (up to 6)
   daily: { last: string | null; streak: number; best: number; stars: number; seconds: number };
   seenIntro: boolean;
+  desk: number; // chosen desk (DESKS index)
+  pen: number; // chosen pen (PENS index)
   settings: Settings;
 };
 
@@ -31,6 +34,8 @@ const fresh = (): Save => ({
   progress: [],
   daily: { last: null, streak: 0, best: 0, stars: 0, seconds: 0 },
   seenIntro: false,
+  desk: 0,
+  pen: 0,
   settings: { music: true, sound: true, vibration: true, autoCross: true, screen: 'upright' },
 });
 
@@ -67,6 +72,8 @@ export async function loadSave() {
         progress: Array.isArray(saved.progress) ? saved.progress.filter(validProgress).slice(0, KEEP) : [],
         settings: { ...fresh().settings, ...saved.settings },
         daily: { ...fresh().daily, ...saved.daily },
+        desk: Math.min(DESKS.length - 1, Math.max(0, Number(saved.desk) || 0)),
+        pen: Math.min(PENS.length - 1, Math.max(0, Number(saved.pen) || 0)),
       };
     }
   } catch {
@@ -134,6 +141,14 @@ export const dailyDone = (s: Save) => s.daily.last === todayKey();
 
 export function markIntroSeen() {
   if (!state.seenIntro) set({ ...state, seenIntro: true });
+}
+
+/** Choose a desk or a pen (only if it's open: enough stars). */
+export function chooseDesk(i: number) {
+  if (DESKS[i] && totalStars(state) >= DESKS[i].stars) set({ ...state, desk: i });
+}
+export function choosePen(i: number) {
+  if (PENS[i] && totalStars(state) >= PENS[i].stars) set({ ...state, pen: i });
 }
 
 export function updateSettings(patch: Partial<Settings>) {
