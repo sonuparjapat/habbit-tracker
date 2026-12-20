@@ -5,16 +5,17 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, typ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { play, vibrate } from '../sound';
 import { updateSettings, useSave } from '../store';
-import { C, FONT } from '../theme';
+import { C, FONT, THEMES } from '../theme';
 import { Backdrop } from './Backdrop';
 
 /** Warm stall background behind every screen, respecting the phone's notch and home bar. */
 /** Every screen: the background colour, the scenery (`home` shows the full scene, others a calm one) and safe margins. */
 export function Screen({ children, style, scene = 'calm' }: { children: ReactNode; style?: StyleProp<ViewStyle>; scene?: 'home' | 'calm' }) {
   const insets = useSafeAreaInsets();
+  const theme = THEMES[useSave().theme] ?? THEMES[0];
   return (
-    <LinearGradient colors={[C.bgTop, C.bgBottom]} style={{ flex: 1 }}>
-      <Backdrop home={scene === 'home'} />
+    <LinearGradient colors={[theme.top, theme.bottom]} style={{ flex: 1 }}>
+      <Backdrop home={scene === 'home'} theme={theme} />
       <View style={[{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }, style]}>{children}</View>
     </LinearGradient>
   );

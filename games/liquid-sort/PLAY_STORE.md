@@ -6,7 +6,7 @@ Everything needed to publish **Sharbat Sort** (`com.ajay84sia.sharbatsort`) by *
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/sharbat-sort/privacy`
 - [ ] In Play Console → **Settings → Developer account**, set the **Developer name** to `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/liquid-sort` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play about 10 levels, the daily puzzle and settings. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play about 10 levels, the daily puzzle and settings. Finish a level and check the win card shows your stars and the next stall unlock; open **My stall** and switch glass and theme (the menu and levels must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -40,6 +40,9 @@ Every fifth level is a Hard level with an extra flavour. Timed levels give you a
 ⭐ HIT PAR FOR THREE STARS
 Every level has a par. Finish in that many moves, without hints or the extra glass, for a perfect three stars. Stuck? Undo, ask for a hint, or add one extra glass.
 
+🏪 BUILD YOUR OWN STALL
+Every star you earn counts. Unlock new glasses (jar, tumbler, crystal, golden) and new stall themes, from a sunny bazaar to a beach shack and a rose palace.
+
 📅 DAILY SHARBAT
 A fresh puzzle every day. Keep your streak going.
 
@@ -57,7 +60,7 @@ Calm music, satisfying pours and gentle vibration, and you can switch any of the
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-settings.png` (upload in this order) |
+| Phone screenshots (6, 9:16) | `screenshots/01-home.png` … `06-levels.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: puzzle, casual, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

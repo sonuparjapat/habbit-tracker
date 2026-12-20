@@ -1,5 +1,6 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { StallTheme } from '../theme';
 import { Bird, Bob, Box, Drift, hash, Sway, Tri } from './scene';
 
 /**
@@ -8,7 +9,7 @@ import { Bird, Bob, Box, Drift, hash, Sway, Tri } from './scene';
  * - Home screen held upright only: the sun, birds and a string of flags, in the empty band between
  *   the top buttons and the title. Nothing ever moves behind a glass, a word or a button.
  */
-export function Backdrop({ home }: { home: boolean }) {
+export function Backdrop({ home, theme }: { home: boolean; theme: StallTheme }) {
   const { width: w, height: h } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sky = home && h > w;
@@ -21,9 +22,16 @@ export function Backdrop({ home }: { home: boolean }) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {/* striped awning in the top strip (above the buttons) */}
-      <View style={{ position: 'absolute', left: 0, top: 0, right: 0, height: insets.top + 2, backgroundColor: '#E8542F', opacity: 0.4 }} />
+      <View style={{ position: 'absolute', left: 0, top: 0, right: 0, height: insets.top + 2, backgroundColor: theme.awning, opacity: 0.55 }} />
       {Array.from({ length: Math.ceil(w / scallop) + 1 }, (_, i) => (
-        <Box key={i} x={i * scallop - 1} y={insets.top - scallop / 2 + 2} w={scallop + 2} h={scallop} r={scallop / 2} color={i % 2 ? '#FFFFFF' : '#E8542F'} o={0.4} />
+        <Box key={i} x={i * scallop - 1} y={insets.top - scallop / 2 + 2} w={scallop + 2} h={scallop} r={scallop / 2} color={i % 2 ? '#FFFFFF' : theme.awning} o={0.6} />
+      ))}
+      {/* little glowing bulbs hanging from the awning */}
+      {Array.from({ length: Math.ceil(w / (scallop * 2)) }, (_, i) => (
+        <View
+          key={`b${i}`}
+          style={{ position: 'absolute', left: i * scallop * 2 + scallop - 3, top: insets.top - 5, width: 6, height: 7, borderRadius: 3, backgroundColor: theme.lights[i % theme.lights.length], boxShadow: `0 0 6px ${theme.lights[i % theme.lights.length]}` }}
+        />
       ))}
 
       {sky ? (
@@ -53,10 +61,10 @@ export function Backdrop({ home }: { home: boolean }) {
           const kind = Math.floor(hash(i * 7.1) * 4);
           return (
             <View key={i}>
-              <Box x={x} y={top} w={52} h={tall} color="#C9764A" />
-              {kind === 0 ? <Box x={x + 10} y={top - 15} w={32} h={32} r={16} color="#C9764A" /> : null}
-              {kind === 1 ? <Tri x={x - 4} y={top - 16} w={60} h={16} color="#C9764A" /> : null}
-              {kind === 2 ? <Box x={x + 21} y={top - 30} w={10} h={30} color="#C9764A" /> : null}
+              <Box x={x} y={top} w={52} h={tall} color={theme.skyline} />
+              {kind === 0 ? <Box x={x + 10} y={top - 15} w={32} h={32} r={16} color={theme.skyline} /> : null}
+              {kind === 1 ? <Tri x={x - 4} y={top - 16} w={60} h={16} color={theme.skyline} /> : null}
+              {kind === 2 ? <Box x={x + 21} y={top - 30} w={10} h={30} color={theme.skyline} /> : null}
               {kind === 3 ? (
                 <>
                   <Box x={x + 44} y={top - 26} w={5} h={26 + tall} color="#8A5A3A" />

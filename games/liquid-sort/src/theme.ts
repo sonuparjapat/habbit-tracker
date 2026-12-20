@@ -32,3 +32,26 @@ export const C = {
 };
 
 export const FONT = { bold: 'Fredoka_700Bold', semi: 'Fredoka_600SemiBold', body: 'Fredoka_500Medium' };
+
+/**
+ * Stall themes (the background) and glass styles, unlocked by collecting stars.
+ * Every theme is light, so the dark text stays easy to read on all of them.
+ */
+export type StallTheme = { name: string; stars: number; top: string; bottom: string; awning: string; skyline: string; lights: string[] };
+export const THEMES: StallTheme[] = [
+  { name: 'Sunny bazaar', stars: 0, top: '#FFE3C4', bottom: '#FFF7EE', awning: '#E8542F', skyline: '#C9764A', lights: ['#FFB020', '#E8542F', '#2BB673'] },
+  { name: 'Beach shack', stars: 90, top: '#CDEFFB', bottom: '#FFF4DE', awning: '#1E9FD6', skyline: '#E0B77A', lights: ['#FFB020', '#1E9FD6', '#FF7AA8'] },
+  { name: 'Mint garden', stars: 240, top: '#D6F5DF', bottom: '#F6FFF4', awning: '#22A06B', skyline: '#5BA35B', lights: ['#FFD23D', '#22A06B', '#FF8A3D'] },
+  { name: 'Rose palace', stars: 500, top: '#FFD9E4', bottom: '#FFF5F8', awning: '#C2366B', skyline: '#C98AA0', lights: ['#FFC83D', '#C2366B', '#8A5CFF'] },
+  { name: 'Lavender dusk', stars: 900, top: '#E4DBFF', bottom: '#FFF6F0', awning: '#6A4BD6', skyline: '#9A86D6', lights: ['#FFD23D', '#FF7AA8', '#4FC3FF'] },
+];
+
+/** Glass styles: `round` = how round the bottom is, `rim` = rim colour, `facets` = cut-crystal lines, straw stripes. */
+export type GlassStyle = { name: string; stars: number; round: number; rim: string; base: number; facets: boolean; straw: [string, string] };
+export const GLASSES: GlassStyle[] = [
+  { name: 'Classic', stars: 0, round: 0.32, rim: 'rgba(255,255,255,0.95)', base: 3, facets: false, straw: ['#E8542F', '#FFFFFF'] },
+  { name: 'Jar', stars: 45, round: 0.14, rim: '#C9A15A', base: 5, facets: false, straw: ['#2BB673', '#FFFFFF'] },
+  { name: 'Tumbler', stars: 150, round: 0.08, rim: 'rgba(255,255,255,0.95)', base: 9, facets: false, straw: ['#3A63D8', '#FFFFFF'] },
+  { name: 'Crystal', stars: 360, round: 0.22, rim: '#BFE9FF', base: 5, facets: true, straw: ['#7A3E9D', '#FFD6F0'] },
+  { name: 'Golden', stars: 700, round: 0.4, rim: '#FFC83D', base: 4, facets: false, straw: ['#FFC83D', '#7A4527'] },
+];

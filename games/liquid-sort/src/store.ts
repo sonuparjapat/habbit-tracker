@@ -13,6 +13,8 @@ export type Save = {
   stars: Record<string, number>; // level number → best stars (1–3)
   daily: { last: string | null; streak: number; best: number };
   settings: Settings;
+  glass: number; // chosen glass style (index into GLASSES)
+  theme: number; // chosen stall theme (index into THEMES)
 };
 
 const KEY = 'sharbat_save_v1';
@@ -20,6 +22,8 @@ const fresh = (): Save => ({
   unlocked: 1,
   stars: {},
   daily: { last: null, streak: 0, best: 0 },
+  glass: 0,
+  theme: 0,
   settings: { music: true, sound: true, vibration: true, symbols: false, screen: 'upright' },
 });
 
@@ -98,3 +102,12 @@ export function resetProgress() {
 
 /** Total stars collected (shown on the home screen). */
 export const totalStars = (s: Save) => Object.values(s.stars).reduce((a, b) => a + b, 0);
+
+/** Stall items open when the player has collected enough stars. */
+export const itemOpen = (save: Save, needStars: number) => totalStars(save) >= needStars;
+export function chooseGlass(i: number) {
+  set({ ...state, glass: i });
+}
+export function chooseTheme(i: number) {
+  set({ ...state, theme: i });
+}

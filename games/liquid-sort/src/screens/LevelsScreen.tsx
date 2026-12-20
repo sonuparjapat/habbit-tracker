@@ -1,9 +1,10 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T } from '../components/ui';
 import { levelSpec } from '../engine/puzzle';
 import { play, vibrate } from '../sound';
 import { useSave } from '../store';
-import { C, FONT } from '../theme';
+import { C, FLAVOURS, FONT } from '../theme';
 
 type Props = { onBack: () => void; onPlay: (level: number) => void };
 
@@ -55,10 +56,17 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                     vibrate.tap();
                     onPlay(n);
                   }}
-                  style={[styles.cell, locked ? styles.locked : current ? styles.current : null]}>
-                  {tag ? <Text style={[styles.tag, { color: current ? '#FFFFFF' : spec.hard ? C.accent : C.soft }]}>{tag}</Text> : null}
-                  <Text style={[styles.num, { color: locked ? '#C9B6A6' : current ? '#FFFFFF' : C.ink }]}>{n}</Text>
-                  <Text style={[styles.cellStars, { color: current ? '#FFE4D8' : C.gold }]}>{locked ? ' ' : '★'.repeat(stars) || ' '}</Text>
+                  style={({ pressed }) => [styles.cell, locked ? styles.locked : current ? styles.current : null, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+                  {/* a cleared level fills with sharbat: a third per star */}
+                  {!locked && !current && stars > 0 ? (
+                    <View style={[styles.fill, { height: `${(stars / 3) * 100}%` }]}>
+                      <LinearGradient colors={[FLAVOURS[n % FLAVOURS.length].light, FLAVOURS[n % FLAVOURS.length].color]} style={StyleSheet.absoluteFill} />
+                    </View>
+                  ) : null}
+                  {current ? <LinearGradient colors={['#FF8A5B', C.accent]} style={StyleSheet.absoluteFill} /> : null}
+                  {tag ? <Text style={[styles.tag, spec.hard ? styles.hardTag : { color: current ? '#FFFFFF' : C.soft }]}>{tag}</Text> : null}
+                  <Text style={[styles.num, { color: locked ? '#C9B6A6' : current ? '#FFFFFF' : C.ink }, stars > 0 && !current && styles.numOnFill]}>{locked ? '🔒' : n}</Text>
+                  <Text style={[styles.cellStars, { color: current ? '#FFE4D8' : stars > 0 ? '#FFFFFF' : C.gold }]}>{locked ? ' ' : current ? 'PLAY' : '★'.repeat(stars) || ' '}</Text>
                 </Pressable>
               );
             })}
@@ -76,11 +84,14 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   row: { flexDirection: 'row', gap: 10, height: ROW_H, paddingBottom: 10 },
-  cell: { flex: 1, borderRadius: 18, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 0 rgba(120,85,60,0.15)' },
-  current: { backgroundColor: C.accent, boxShadow: '0 4px 0 #B93E1E' },
+  cell: { flex: 1, borderRadius: 18, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1.5, borderColor: 'rgba(120,85,60,0.12)', boxShadow: '0 3px 0 rgba(120,85,60,0.15)' },
+  fill: { position: 'absolute', left: 0, right: 0, bottom: 0, opacity: 0.9 },
+  numOnFill: { textShadowColor: 'rgba(255,255,255,0.95)', textShadowRadius: 4 },
+  hardTag: { color: '#FFFFFF', backgroundColor: '#B93E1E', borderRadius: 6, paddingHorizontal: 4, overflow: 'hidden', top: 3, right: 4 },
+  current: { backgroundColor: C.accent, borderColor: '#FFD2B0', boxShadow: '0 4px 0 #B93E1E, 0 0 14px rgba(232,84,47,0.5)' },
   locked: { backgroundColor: 'rgba(255,255,255,0.5)', boxShadow: 'none' },
   num: { fontFamily: FONT.bold, fontSize: 22 },
-  cellStars: { fontSize: 12, letterSpacing: 1 },
+  cellStars: { fontSize: 12, letterSpacing: 1, textShadowColor: 'rgba(60,30,10,0.55)', textShadowRadius: 3 },
   sub: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
   tag: { position: 'absolute', top: 4, right: 8, fontSize: 10, fontFamily: FONT.bold },
 });
