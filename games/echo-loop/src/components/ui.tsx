@@ -5,16 +5,17 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, typ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { play, vibrate } from '../sound';
 import { updateSettings, useSave } from '../store';
-import { C, FONT } from '../theme';
+import { C, FONT, LABS } from '../theme';
 import { Backdrop } from './Backdrop';
 
 /** Warm festive background behind every screen, respecting the phone's notch and home bar. */
 /** Every screen: the background colour, the scenery (`home` shows the full scene, others a calm one) and safe margins. */
 export function Screen({ children, style, scene = 'calm' }: { children: ReactNode; style?: StyleProp<ViewStyle>; scene?: 'home' | 'calm' }) {
   const insets = useSafeAreaInsets();
+  const lab = LABS[useSave().lab] ?? LABS[0]; // the sky follows the chosen room theme
   return (
-    <LinearGradient colors={[C.bgTop, C.bgBottom]} style={{ flex: 1 }}>
-      <Backdrop home={scene === 'home'} />
+    <LinearGradient colors={[lab.top, lab.bottom]} style={{ flex: 1 }}>
+      <Backdrop home={scene === 'home'} lab={lab} />
       <View style={[{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }, style]}>{children}</View>
     </LinearGradient>
   );
@@ -94,6 +95,12 @@ export function Btn({ title, sub, onPress, kind = 'primary', disabled, style }: 
         onPress();
       }}
       style={({ pressed }) => [styles.btn, primary ? styles.primary : styles.light, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
+      {primary ? (
+        <>
+          <LinearGradient colors={['#A58BFF', C.accent, '#4B34C9']} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
+          <View style={styles.shine} />
+        </>
+      ) : null}
       <Text style={[styles.btnText, { color: primary ? '#FFFFFF' : C.ink }]}>{title}</Text>
       {sub ? <Text style={[styles.btnSub, { color: primary ? '#E3DCFF' : C.soft }]}>{sub}</Text> : null}
     </Pressable>
@@ -131,8 +138,9 @@ export const T = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  btn: { borderRadius: 22, paddingVertical: 16, paddingHorizontal: 22, alignItems: 'center', minHeight: 56, justifyContent: 'center' },
-  primary: { backgroundColor: C.accent, boxShadow: '0 6px 0 #4B34C9' },
+  btn: { borderRadius: 22, paddingVertical: 16, paddingHorizontal: 22, alignItems: 'center', minHeight: 56, justifyContent: 'center', overflow: 'hidden' },
+  primary: { backgroundColor: C.accent, boxShadow: '0 6px 0 #3A27A0, 0 0 18px rgba(124,92,255,0.45)' },
+  shine: { position: 'absolute', left: 12, right: 12, top: 4, height: '40%', borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)' },
   light: { backgroundColor: C.card, boxShadow: '0 4px 0 rgba(0,0,0,0.35)' },
   btnText: { fontFamily: FONT.bold, fontSize: 20 },
   btnSub: { fontFamily: FONT.body, fontSize: 14, marginTop: 2 },

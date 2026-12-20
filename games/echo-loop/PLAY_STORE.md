@@ -6,7 +6,7 @@ Everything needed to publish **Echo Loop** (`com.ajay84sia.echoloop`) by **Ajay8
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/echo-loop/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if the other games are up)
 - [ ] Link the game to Expo (one time): `cd games/echo-loop` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all four controls (Settings → Controls: buttons, joystick, swipe, tilt; tilt only works on a real phone), play levels 1, 2 (tutorial), 10 (hard), a level past 100, the daily room, hint, undo, restart and settings. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all four controls (Settings → Controls: buttons, joystick, swipe, tilt; tilt only works on a real phone), play levels 1, 2 (tutorial), 10 (hard), a level past 100, the daily room, hint, undo, restart and settings. Finish a level and check the win card shows the next hero-lab unlock; open **Hero lab** and switch hero and room (the menu room, the levels and the sky must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -37,6 +37,9 @@ Each loop lasts a fixed number of ticks. Plates only open their doors while some
 🧠 600 PUZZLE ROOMS, AND COUNTING
 Every room is checked by a computer solver, and its par is the proven fewest loops possible. Beat par for three stars. Rooms grow bigger, with more colours and longer chains of echoes, and every fifth room is a Hard room that needs one more echo.
 
+🧪 UNLOCK HEROES AND ROOMS
+Every star counts. Unlock glowing heroes (mint, ember, rose, sun, nova, frost, prism) and new room themes, from a neon city to the deep sea and an ember forge.
+
 📅 DAILY ROOM
 A new room every day, the same for everyone in the world. Keep your streak going, and share your result with friends.
 
@@ -60,7 +63,7 @@ Calm music, soft sounds and gentle vibration, and you can switch any of them off
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-daily.png` (upload in this order) |
+| Phone screenshots (6, 9:16) | `screenshots/01-home.png` … `06-levels.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: puzzle, logic, brain games, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

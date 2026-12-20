@@ -1,9 +1,10 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T } from '../components/ui';
 import { isHard, LEVEL_COUNT } from '../engine/levels';
 import { play, vibrate } from '../sound';
 import { useSave } from '../store';
-import { C, FONT } from '../theme';
+import { C, FONT, HEROES } from '../theme';
 
 type Props = { onBack: () => void; onPlay: (level: number) => void };
 
@@ -43,6 +44,8 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
               const stars = save.stars[String(n)] ?? 0;
               const hard = isHard(n);
               const tag = hard ? 'HARD' : null;
+              const cleared = !locked && !current && stars > 0;
+              const look = HEROES[n % 6];
               return (
                 <Pressable
                   key={n}
@@ -54,10 +57,17 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                     vibrate.tap();
                     onPlay(n);
                   }}
-                  style={[styles.cell, locked ? styles.locked : current ? styles.current : null]}>
-                  {tag ? <Text style={[styles.tag, { color: current ? '#FFFFFF' : hard ? C.hero : C.soft }]}>{tag}</Text> : null}
-                  <Text style={[styles.num, { color: locked ? '#8E87D0' : current ? '#FFFFFF' : C.ink }]}>{n}</Text>
-                  <Text style={[styles.cellStars, { color: current ? '#E3DCFF' : C.gold }]}>{locked ? ' ' : '★'.repeat(stars) || ' '}</Text>
+                  style={({ pressed }) => [styles.cell, locked ? styles.locked : current ? styles.current : null, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+                  {/* cleared levels glow in a hero colour; the more stars, the brighter */}
+                  {cleared ? <LinearGradient colors={[look.deep, '#1A1740']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 18, opacity: 0.4 + stars * 0.2 }]} /> : null}
+                  {current ? <LinearGradient colors={['#A58BFF', C.accent, '#4B34C9']} style={[StyleSheet.absoluteFill, { borderRadius: 18 }]} /> : null}
+                  {tag ? (
+                    <View style={styles.tagBox}>
+                      <Text style={styles.tag}>{tag}</Text>
+                    </View>
+                  ) : null}
+                  {locked ? <Text style={styles.lock}>🔒</Text> : <Text style={[styles.num, { color: '#FFFFFF' }, (current || cleared) && styles.numShadow]}>{n}</Text>}
+                  {current ? <Text style={styles.playTag}>PLAY</Text> : locked ? null : <Text style={styles.cellStars}>{'★'.repeat(stars) || ' '}</Text>}
                 </Pressable>
               );
             })}
@@ -75,11 +85,15 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   row: { flexDirection: 'row', gap: 10, height: ROW_H, paddingBottom: 10 },
-  cell: { flex: 1, borderRadius: 18, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 0 rgba(0,0,0,0.3)' },
-  current: { backgroundColor: C.accent, boxShadow: '0 4px 0 #4B34C9' },
+  cell: { flex: 1, overflow: 'hidden', borderRadius: 18, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 0 rgba(0,0,0,0.3)' },
+  current: { backgroundColor: C.accent, boxShadow: '0 4px 0 #3A27A0, 0 0 14px rgba(124,92,255,0.6)' },
   locked: { backgroundColor: 'rgba(255,255,255,0.05)', boxShadow: 'none', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
   num: { fontFamily: FONT.bold, fontSize: 22 },
-  cellStars: { fontSize: 12, letterSpacing: 1 },
+  cellStars: { fontSize: 12, letterSpacing: 1, color: C.gold },
+  numShadow: { textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 },
+  lock: { fontSize: 17, opacity: 0.45 },
+  playTag: { fontFamily: FONT.bold, fontSize: 11, color: '#FFFFFF', letterSpacing: 1.5 },
+  tagBox: { position: 'absolute', top: 3, right: 4, borderRadius: 6, paddingHorizontal: 4, backgroundColor: C.bad, zIndex: 2 },
   sub: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
-  tag: { position: 'absolute', top: 4, right: 8, fontSize: 10, fontFamily: FONT.bold },
+  tag: { fontSize: 10, fontFamily: FONT.bold, color: '#FFFFFF' },
 });

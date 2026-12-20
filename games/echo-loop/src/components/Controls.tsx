@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { Accelerometer } from 'expo-sensors';
@@ -78,6 +79,7 @@ function Arrow({ icon, label, onPress, disabled, small }: { icon: string; label:
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.arrow, small ? { backgroundColor: C.card } : null, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+      {small ? null : <LinearGradient colors={['#A58BFF', C.accent, '#4B34C9']} style={StyleSheet.absoluteFill} />}
       <Text style={[styles.arrowText, small ? { fontSize: 15, color: C.soft, fontFamily: FONT.semi } : null]}>{icon}</Text>
     </Pressable>
   );
@@ -275,7 +277,7 @@ function WaitButton({ disabled, onMove }: Omit<Props, 'mode'>) {
 const styles = StyleSheet.create({
   pad: { width: 184, flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   gap: { width: 56, height: 56 },
-  arrow: { width: 56, height: 56, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 0 #4B34C9' },
+  arrow: { width: 56, height: 56, borderRadius: 18, overflow: 'hidden', backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 0 #3A27A0' },
   arrowText: { fontSize: 22, color: '#FFFFFF' },
   row: { width: 184 + 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   base: { userSelect: 'none', width: BASE, height: BASE, borderRadius: BASE, backgroundColor: C.card, borderWidth: 2, borderColor: C.cardLight, alignItems: 'center', justifyContent: 'center' },

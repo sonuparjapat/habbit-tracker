@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { Board } from '../components/Board';
 import { Controls } from '../components/Controls';
 import { Confetti } from '../components/Confetti';
@@ -8,8 +9,8 @@ import { Btn, IconBtn, Screen, T, Overlay, Sides, TurnBtn } from '../components/
 import { PLATE, replay, solve, starsFor, stepFrom, occupancy, type Run } from '../engine/echo';
 import { dailyLevel, isHard, LEVEL_COUNT, loadLevel } from '../engine/levels';
 import { play, vibrate } from '../sound';
-import { finishDaily, finishLevel, todayKey, useSave } from '../store';
-import { C, FONT } from '../theme';
+import { finishDaily, finishLevel, getSave, todayKey, totalStars, useSave } from '../store';
+import { C, FONT, UNLOCKS } from '../theme';
 
 export type Puzzle = { kind: 'level'; level: number } | { kind: 'daily' };
 
@@ -30,7 +31,10 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const shakeX = useSharedValue(0);
-  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
+  const flash = useSharedValue(0); // a purple flash over the room when time rewinds
+  const flashStyle = useAnimatedStyle(() => ({ opacity: flash.get() }));
+  const [starsBefore] = useState(() => totalStars(getSave())); // for the "new in your hero lab" line on the win card
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
     const t = timers.current;
@@ -53,8 +57,9 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       setNote(auto ? 'Out of ticks: your run became an echo.' : 'Echo saved. It will repeat that run.');
       play('rewind');
       vibrate.step();
+      flash.set(withSequence(withTiming(0.55, { duration: 90 }), withTiming(0, { duration: 420 })));
     },
-    [won, t, trail, level, here],
+    [won, t, trail, level, here, flash],
   );
 
   const move = (dir: number) => {
@@ -94,6 +99,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
           setBusy(false);
           setNote('Out of ticks: your run became an echo.');
           play('rewind');
+          flash.set(withSequence(withTiming(0.55, { duration: 90 }), withTiming(0, { duration: 420 })));
         }, 650),
       );
     }
@@ -167,6 +173,8 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   })();
 
   const wide = width > height;
+  const liveStars = Math.min(starsFor(loops, data.par), usedHint ? 2 : 3); // what the player would get right now
+  const short = height < 520; // phone held sideways: a more compact win card
   const boardW = wide ? Math.min(height - 80, width * 0.46, 440) : Math.min(width - 32, height * 0.46, 440);
   const title = puzzle.kind === 'daily' ? 'Daily room' : `Level ${puzzle.level}`;
   const last = puzzle.kind === 'level' && puzzle.level >= LEVEL_COUNT;
@@ -181,9 +189,15 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
         <View style={{ alignItems: 'center', flex: 1 }}>
           <Text style={T.h2}>{title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={T.body}>
-              Loop {loops} · par {data.par}
-            </Text>
+            <View style={styles.pill} accessibilityLabel={`Loop ${loops}, par ${data.par}`}>
+              <Text style={styles.pillText}>
+                Loop {loops} <Text style={styles.pillPar}>/ par {data.par}</Text>
+              </Text>
+              <Text style={styles.liveStars}>
+                {'★'.repeat(liveStars)}
+                <Text style={{ color: 'rgba(255,255,255,0.2)' }}>{'★'.repeat(3 - liveStars)}</Text>
+              </Text>
+            </View>
             {puzzle.kind === 'level' && isHard(puzzle.level) ? <Text style={styles.hard}>Hard</Text> : null}
           </View>
         </View>
@@ -203,7 +217,10 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
         }
         board={
       <Animated.View style={[styles.stage, shakeStyle]}>
-        <Board level={level} ghosts={ghosts} t={t} runner={here} hintRun={hintRun} symbols={save.settings.symbols} width={boardW} />
+        <View>
+          <Board level={level} ghosts={ghosts} t={t} runner={here} hintRun={hintRun} symbols={save.settings.symbols} width={boardW} />
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: '#B28CFF' }, flashStyle]} />
+        </View>
       </Animated.View>
 
         }
@@ -222,6 +239,7 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
             disabled={t === 0 || busy || won !== null}
             onPress={() => rewind()}
             style={({ pressed }) => [styles.rewind, { opacity: t === 0 || busy ? 0.45 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
+            <LinearGradient colors={['#B8F6FF', C.hero, '#1FA8C8']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
             <Text style={styles.rewindIcon}>◀◀</Text>
             <Text style={styles.rewindText}>Rewind</Text>
           </Pressable>
@@ -239,24 +257,43 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       {won !== null ? (
         <Overlay back="rgba(8,6,30,0.65)">
           <Confetti />
-          <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>{puzzle.kind === 'daily' ? 'Daily room cleared!' : `Level ${puzzle.level} cleared!`}</Text>
-            <View style={styles.stars}>
+          <Animated.View entering={ZoomIn.duration(320)} style={[styles.card, styles.winCard, short && styles.cardShort]}>
+            <View style={[styles.ribbon, short && { paddingVertical: 8 }]}>
+              <LinearGradient colors={['#A58BFF', C.accent, '#4B34C9']} style={StyleSheet.absoluteFill} />
+              <Text style={styles.ribbonText}>{puzzle.kind === 'daily' ? 'Daily room cleared!' : `Level ${puzzle.level} cleared!`}</Text>
+            </View>
+            <View style={[styles.stars, short && { marginVertical: 2 }]}>
               {[1, 2, 3].map((s) => (
-                <Animated.Text key={s} entering={ZoomIn.delay(150 * s).springify()} style={[styles.star, { color: s <= won ? C.gold : '#4A4390' }]}>
+                <Animated.Text key={s} entering={ZoomIn.delay(150 * s).springify()} style={[styles.star, short && { fontSize: 34 }, s <= won ? { color: C.gold, textShadowColor: 'rgba(255,200,61,0.8)', textShadowRadius: 14 } : { color: '#4A4390' }]}>
                   ★
                 </Animated.Text>
               ))}
             </View>
-            <Text style={[T.body, { textAlign: 'center', marginBottom: 18 }]}>
-              {loops} loop{loops > 1 ? 's' : ''} · par {data.par}
-              {won < 3 ? `\nSolve it in ${data.par} loop${data.par > 1 ? 's' : ''}, without a hint, for 3 stars` : '\nPerfect!'}
+            <View style={styles.statRow}>
+              <View style={styles.stat}>
+                <Text style={styles.statNum}>{loops}</Text>
+                <Text style={styles.statLabel}>loop{loops > 1 ? 's' : ''}</Text>
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.statNum}>{data.par}</Text>
+                <Text style={styles.statLabel}>par</Text>
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.statNum}>{ghosts.length}</Text>
+                <Text style={styles.statLabel}>echo{ghosts.length === 1 ? '' : 'es'}</Text>
+              </View>
+            </View>
+            <Text style={[T.body, { textAlign: 'center', marginBottom: short ? 4 : 8 }]}>
+              {won < 3 ? `Solve it in ${data.par} loop${data.par > 1 ? 's' : ''}, without a hint, for 3 stars` : 'Perfect timing!'}
             </Text>
-            {puzzle.kind === 'level' && !last ? <Btn title={`Next: level ${puzzle.level + 1}`} onPress={() => onNext(puzzle.level + 1)} /> : null}
-            {last ? <Text style={[T.body, { textAlign: 'center', marginBottom: 10 }]}>You finished every level! New rooms appear daily.</Text> : null}
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <Btn title="Share" kind="light" onPress={share} style={{ flex: 1 }} />
-              <Btn title={puzzle.kind === 'daily' ? 'Done' : 'Menu'} kind="light" onPress={onBack} style={{ flex: 1 }} />
+            {last ? <Text style={[T.body, { textAlign: 'center', marginBottom: 8 }]}>You finished every level! New rooms appear daily.</Text> : null}
+            <Unlocks before={starsBefore} after={totalStars(save)} />
+            <View style={[{ gap: 10, marginTop: 10 }, short && { flexDirection: 'row-reverse' }]}>
+              {puzzle.kind === 'level' && !last ? <Btn title={`Next: level ${puzzle.level + 1}`} onPress={() => onNext(puzzle.level + 1)} style={short ? { flex: 1.3, paddingHorizontal: 8 } : undefined} /> : null}
+              <View style={{ flexDirection: 'row', gap: 10, flex: short ? 2 : undefined }}>
+                <Btn title="Share" kind="light" onPress={share} style={{ flex: 1, paddingHorizontal: 8 }} />
+                <Btn title={puzzle.kind === 'daily' ? 'Done' : 'Menu'} kind="light" onPress={onBack} style={{ flex: 1, paddingHorizontal: 8 }} />
+              </View>
             </View>
           </Animated.View>
         </Overlay>
@@ -265,6 +302,31 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   );
 }
 
+/** On the win card: a new hero or room just opened, or how close the next one is. */
+function Unlocks({ before, after }: { before: number; after: number }) {
+  const opened = UNLOCKS.filter((x) => x.stars > before && x.stars <= after);
+  const next = UNLOCKS.find((x) => x.stars > after);
+  if (opened.length)
+    return (
+      <Animated.View entering={ZoomIn.delay(900).springify()} style={styles.newItem}>
+        <Text style={styles.newItemText}>🎁 New in your hero lab: {opened.map((o) => o.name).join(', ')}!</Text>
+        <Text style={styles.newItemSub}>Choose it on the home screen → Hero lab</Text>
+      </Animated.View>
+    );
+  if (!next) return null;
+  const prev = [...UNLOCKS].reverse().find((x) => x.stars <= after)?.stars ?? 0;
+  const k = Math.max(0.04, (after - prev) / (next.stars - prev));
+  return (
+    <Animated.View entering={FadeInDown.delay(600)} style={{ gap: 6 }} accessible accessibilityLabel={`Next: ${next.name} at ${next.stars} stars, you have ${after}`}>
+      <Text style={styles.nextText}>
+        Next: <Text style={{ color: C.hero }}>{next.name}</Text> · ★ {after}/{next.stars}
+      </Text>
+      <View style={styles.track}>
+        <LinearGradient colors={[C.gold, C.hero]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 8, borderRadius: 4, width: `${k * 100}%` }} />
+      </View>
+    </Animated.View>
+  );
+}
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -275,10 +337,27 @@ const styles = StyleSheet.create({
   note: { textAlign: 'center', minHeight: 44, fontSize: 15 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4 },
   side: { flex: 1, gap: 12 },
-  rewind: { backgroundColor: C.hero, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, boxShadow: '0 5px 0 #1C9DB8' },
+  rewind: { backgroundColor: C.hero, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, boxShadow: '0 5px 0 #157A93, 0 0 18px rgba(79,227,255,0.45)' },
   rewindIcon: { fontSize: 22, color: '#10264A', letterSpacing: -6, marginLeft: -6 },
   rewindText: { fontFamily: FONT.bold, fontSize: 18, color: '#10264A' },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 22, width: '100%', maxWidth: 420, borderWidth: 1, borderColor: C.cardLight },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 8 },
   star: { fontSize: 46 },
+  winCard: { paddingTop: 0, overflow: 'hidden' },
+  cardShort: { maxWidth: 520, padding: 14, paddingTop: 0 },
+  ribbon: { marginHorizontal: -22, paddingVertical: 14, alignItems: 'center', overflow: 'hidden' },
+  ribbonText: { fontFamily: FONT.bold, fontSize: 22, color: '#FFFFFF' },
+  statRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  stat: { flex: 1, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 14, paddingVertical: 6 },
+  statNum: { fontFamily: FONT.bold, fontSize: 22, color: C.ink },
+  statLabel: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
+  newItem: { backgroundColor: 'rgba(255,200,61,0.14)', borderRadius: 14, padding: 10, borderWidth: 2, borderColor: C.gold },
+  newItemText: { fontFamily: FONT.bold, fontSize: 15, color: C.ink, textAlign: 'center' },
+  newItemSub: { fontFamily: FONT.body, fontSize: 12, color: C.soft, textAlign: 'center' },
+  nextText: { fontFamily: FONT.semi, fontSize: 13, color: C.soft, textAlign: 'center' },
+  track: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 3, marginTop: 2, borderWidth: 1, borderColor: C.cardLight },
+  pillText: { fontFamily: FONT.bold, fontSize: 15, color: C.ink },
+  pillPar: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
+  liveStars: { fontSize: 13, color: C.gold, letterSpacing: 1 },
 });

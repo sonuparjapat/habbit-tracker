@@ -1,5 +1,6 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LABS, type LabTheme } from '../theme';
 import { Bob, Box, Drift, hash, Tri, Twinkle } from './scene';
 
 /**
@@ -8,7 +9,7 @@ import { Bob, Box, Drift, hash, Tri, Twinkle } from './scene';
  * - Home screen held upright only: the moon and drifting fireflies, in the empty band between the
  *   top buttons and the title. Nothing ever moves behind the grid, a word or a button.
  */
-export function Backdrop({ home }: { home: boolean }) {
+export function Backdrop({ home, lab = LABS[0] }: { home: boolean; lab?: LabTheme }) {
   const { width: w, height: h } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sky = home && h > w;
@@ -40,16 +41,16 @@ export function Backdrop({ home }: { home: boolean }) {
       {/* mountains and ruined arches */}
       <View style={{ position: 'absolute', left: 0, top: h - base, width: w, height: base }}>
         {Array.from({ length: Math.ceil(w / 120) + 1 }, (_, i) => (
-          <Tri key={`m${i}`} x={i * 120 - 40} y={base - (60 + hash(i) * 30) * s} w={200} h={(60 + hash(i) * 30) * s} color="#2A2060" />
+          <Tri key={`m${i}`} x={i * 120 - 40} y={base - (60 + hash(i) * 30) * s} w={200} h={(60 + hash(i) * 30) * s} color={lab.edge} />
         ))}
         {Array.from({ length: Math.ceil(w / 150) }, (_, i) => {
           const x = i * 150 + 40 + hash(i * 3.1) * 40;
           return (
             <View key={`a${i}`} style={{ opacity: 0.85 }}>
-              <Box x={x} y={base - 48 * s} w={10 * s} h={48 * s} color="#3A2E80" />
-              <Box x={x + 34 * s} y={base - 48 * s} w={10 * s} h={48 * s} color="#3A2E80" />
-              <Box x={x - 2 * s} y={base - 58 * s} w={48 * s} h={12 * s} r={4} color="#3A2E80" />
-              <Box x={x + 17 * s} y={base - 54 * s} w={10 * s} h={4 * s} r={2} color="#7C5CFF" o={0.9} />
+              <Box x={x} y={base - 48 * s} w={10 * s} h={48 * s} color={lab.floor} />
+              <Box x={x + 34 * s} y={base - 48 * s} w={10 * s} h={48 * s} color={lab.floor} />
+              <Box x={x - 2 * s} y={base - 58 * s} w={48 * s} h={12 * s} r={4} color={lab.floor} />
+              <Box x={x + 17 * s} y={base - 54 * s} w={10 * s} h={4 * s} r={2} color={lab.glow} o={0.9} />
             </View>
           );
         })}

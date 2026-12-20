@@ -15,6 +15,8 @@ export type Save = {
   unlocked: number; // highest level the player may open
   stars: Record<string, number>; // level number → best stars (1–3)
   daily: { last: string | null; streak: number; best: number };
+  hero: number; // chosen hero look (HEROES in theme.ts)
+  lab: number; // chosen room theme (LABS in theme.ts)
   settings: Settings;
 };
 
@@ -23,6 +25,8 @@ const fresh = (): Save => ({
   unlocked: 1,
   stars: {},
   daily: { last: null, streak: 0, best: 0 },
+  hero: 0,
+  lab: 0,
   settings: { music: true, sound: true, vibration: true, symbols: true, controls: 'buttons', screen: 'upright' },
 });
 
@@ -101,3 +105,12 @@ export function resetProgress() {
 
 /** Total stars collected (shown on the home screen). */
 export const totalStars = (s: Save) => Object.values(s.stars).reduce((a, b) => a + b, 0);
+
+/** A hero look or room theme is open once the player has collected enough stars. */
+export const itemOpen = (save: Save, needStars: number) => totalStars(save) >= needStars;
+export function chooseHero(i: number) {
+  set({ ...state, hero: i });
+}
+export function chooseLab(i: number) {
+  set({ ...state, lab: i });
+}

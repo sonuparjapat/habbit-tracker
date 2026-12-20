@@ -1,37 +1,104 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { DOOR, EXIT, PLATE, WALL, type Level, type Run } from '../engine/echo';
-import { C, GHOSTS, KEYS } from '../theme';
+import { useSave } from '../store';
+import { C, GHOSTS, HEROES, KEYS, LABS, RAINBOW, type HeroLook } from '../theme';
 
 const MOVE_MS = 150;
 
-/** A glowing dot that glides to its cell. Used for you and for every echo. */
-function Sprite({ cell, level, cs, color, size, ring, eyes = false, opacity = 1 }: { cell: number; level: Level; cs: number; color: string; size: number; ring?: string; eyes?: boolean; opacity?: number }) {
+/** A clock from 0 to 1 that repeats (stands still when the phone asks for reduced motion). */
+function useLoop(ms: number, bounce: boolean) {
+  const still = useReducedMotion();
+  const p = useSharedValue(0);
+  useEffect(() => {
+    if (!still) p.set(withRepeat(withTiming(1, { duration: ms, easing: bounce ? Easing.inOut(Easing.sin) : Easing.linear }), -1, bounce));
+  }, [p, ms, bounce, still]);
+  return p;
+}
+
+/** The glowing hero orb (also used, standing still, in the hero lab). */
+export function HeroOrb({ look, size, eyes = true }: { look: HeroLook; size: number; eyes?: boolean }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', borderWidth: 2, borderColor: '#FFFFFF', boxShadow: `0 0 ${size * 0.55}px ${look.glow}`, alignItems: 'center', justifyContent: 'center' }}>
+      <LinearGradient colors={look.rainbow ? [...RAINBOW] : [look.core, look.deep]} start={{ x: 0.2, y: 0.1 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={{ position: 'absolute', top: size * 0.1, left: size * 0.18, width: size * 0.3, height: size * 0.2, borderRadius: size, backgroundColor: 'rgba(255,255,255,0.75)', transform: [{ rotate: '-25deg' }] }} />
+      {eyes ? (
+        <View style={styles.eyes}>
+          <View style={[styles.eye, { width: size * 0.17, height: size * 0.25 }]} />
+          <View style={[styles.eye, { width: size * 0.17, height: size * 0.25 }]} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Glides to its cell. Used for you and for every echo. */
+function Sprite({ cell, level, cs, size, children }: { cell: number; level: Level; cs: number; size: number; children: React.ReactNode }) {
   const x = (cell % level.w) * cs + (cs - size) / 2;
   const y = Math.floor(cell / level.w) * cs + (cs - size) / 2;
   const sx = useSharedValue(x);
   const sy = useSharedValue(y);
   useEffect(() => {
-    sx.value = withTiming(x, { duration: MOVE_MS, easing: Easing.out(Easing.quad) });
-    sy.value = withTiming(y, { duration: MOVE_MS, easing: Easing.out(Easing.quad) });
+    sx.set(withTiming(x, { duration: MOVE_MS, easing: Easing.out(Easing.quad) }));
+    sy.set(withTiming(y, { duration: MOVE_MS, easing: Easing.out(Easing.quad) }));
   }, [x, y, sx, sy]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: sx.value }, { translateY: sy.value }] }));
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: sx.get() }, { translateY: sy.get() }] }));
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.sprite,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: color, opacity, borderColor: ring ?? 'transparent', boxShadow: `0 0 ${size * 0.5}px ${color}` },
-        style,
-      ]}>
-      {eyes ? (
-        <View style={styles.eyes}>
-          <View style={[styles.eye, { width: size * 0.2, height: size * 0.26 }]} />
-          <View style={[styles.eye, { width: size * 0.2, height: size * 0.26 }]} />
-        </View>
-      ) : null}
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, style]}>
+      {children}
     </Animated.View>
+  );
+}
+
+/** A plate: a glowing ring. While somebody stands on it, it fills with colour and a ring pulses out. */
+function Plate({ cs, color, on, symbol }: { cs: number; color: string; on: boolean; symbol: string | null }) {
+  const p = useLoop(900, false);
+  const pulse = useAnimatedStyle(() => ({ opacity: on ? 0.8 * (1 - p.get()) : 0, transform: [{ scale: 0.7 + p.get() * 0.6 }] }));
+  const d = cs * 0.66;
+  return (
+    <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={[{ position: 'absolute', width: d, height: d, borderRadius: d, borderWidth: 2, borderColor: color }, pulse]} />
+      <View style={[styles.plate, { width: d, height: d, borderRadius: d, borderColor: color, backgroundColor: on ? color : 'rgba(0,0,0,0.25)', boxShadow: on ? `0 0 ${cs * 0.45}px ${color}` : `0 0 ${cs * 0.15}px ${color}` }]}>
+        <View style={{ width: d * 0.42, height: d * 0.42, borderRadius: d, backgroundColor: on ? 'rgba(255,255,255,0.45)' : color, opacity: on ? 1 : 0.35 }} />
+        {symbol ? <Text style={[styles.sym, { position: 'absolute', fontSize: cs * 0.28, color: on ? C.wall : color }]}>{symbol}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+/** A door: a striped energy wall when shut, a dashed outline when open. */
+function Door({ cs, color, open, symbol }: { cs: number; color: string; open: boolean; symbol: string | null }) {
+  const s = cs * 0.9;
+  if (open)
+    return (
+      <View style={[styles.door, { width: s, height: s, borderColor: color, borderStyle: 'dashed', opacity: 0.75 }]}>
+        {symbol ? <Text style={[styles.sym, { fontSize: cs * 0.32, color }]}>{symbol}</Text> : null}
+      </View>
+    );
+  return (
+    <View style={[styles.door, { width: s, height: s, borderColor: '#FFFFFF', overflow: 'hidden', boxShadow: `0 0 ${cs * 0.3}px ${color}` }]}>
+      <LinearGradient colors={[color, color + 'AA']} style={StyleSheet.absoluteFill} />
+      {[-0.5, 0, 0.5].map((k) => (
+        <View key={k} style={{ position: 'absolute', width: s * 0.14, height: s * 1.6, backgroundColor: 'rgba(255,255,255,0.28)', left: s * (0.43 + k), top: -s * 0.3, transform: [{ rotate: '35deg' }] }} />
+      ))}
+      {symbol ? <Text style={[styles.sym, { fontSize: cs * 0.34, color: C.wall }]}>{symbol}</Text> : null}
+    </View>
+  );
+}
+
+/** The exit: a golden portal with a turning dashed ring around a star. */
+function Portal({ cs }: { cs: number }) {
+  const p = useLoop(5000, false);
+  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${p.get() * 360}deg` }] }));
+  const d = cs * 0.86;
+  return (
+    <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', width: d * 0.8, height: d * 0.8, borderRadius: d, backgroundColor: 'rgba(255,200,61,0.25)', boxShadow: `0 0 ${cs * 0.5}px ${C.gold}` }} />
+      <Animated.View style={[{ position: 'absolute', width: d, height: d, borderRadius: d, borderWidth: Math.max(2, cs * 0.06), borderColor: C.gold, borderStyle: 'dashed' }, spin]} />
+      <Text style={[styles.exit, { fontSize: cs * 0.5, lineHeight: cs * 0.6 }]}>★</Text>
+    </View>
   );
 }
 
@@ -40,7 +107,10 @@ function Sprite({ cell, level, cs, color, size, ring, eyes = false, opacity = 1 
  * A plate glows while somebody stands on it, and its doors are open at that moment.
  */
 export function Board({ level, ghosts, t, runner, hintRun, symbols, width }: { level: Level; ghosts: Run[]; t: number; runner: number; hintRun: Run | null; symbols: boolean; width: number }) {
-  const cs = Math.floor(width / level.w);
+  const save = useSave();
+  const lab = LABS[save.lab] ?? LABS[0];
+  const hero = HEROES[save.hero] ?? HEROES[0];
+  const cs = Math.floor((width - 8) / level.w); // 8 = the glowing frame
   const held = [false, false, false]; // per colour: its doors are open
   const pressed = new Set<number>(); // the plates somebody is standing on
   for (const cell of [...ghosts.map((g) => g[Math.min(t, g.length - 1)]), runner]) {
@@ -51,67 +121,73 @@ export function Board({ level, ghosts, t, runner, hintRun, symbols, width }: { l
   }
 
   return (
-    <View style={[styles.board, { width: cs * level.w, height: cs * level.h }]} accessible accessibilityLabel={`Room, ${level.w} by ${level.h}. Tick ${t} of ${level.T}.`}>
-      {level.cells.map((type, i) => {
-        const left = (i % level.w) * cs;
-        const top = Math.floor(i / level.w) * cs;
-        const key = KEYS[level.color[i]];
-        const pad = Math.max(1, cs * 0.04);
-        let inner = null;
-        let bg = ((i % level.w) + Math.floor(i / level.w)) % 2 ? C.floorAlt : C.floor;
-        if (type === WALL) bg = C.wall;
-        if (type === PLATE) {
-          const on = pressed.has(i);
-          inner = (
-            <View style={[styles.plate, { width: cs * 0.62, height: cs * 0.62, borderRadius: cs * 0.31, borderColor: key.color, backgroundColor: on ? key.color : 'transparent', boxShadow: on ? `0 0 ${cs * 0.4}px ${key.color}` : 'none' }]}>
-              {symbols ? <Text style={[styles.sym, { fontSize: cs * 0.3, color: on ? C.wall : key.color }]}>{key.symbol}</Text> : null}
-            </View>
-          );
-        } else if (type === DOOR) {
-          const open = held[level.color[i]];
-          inner = (
-            <View style={[styles.door, { width: cs - pad * 2, height: cs - pad * 2, borderColor: key.color, backgroundColor: open ? 'transparent' : key.color, borderStyle: open ? 'dashed' : 'solid', opacity: open ? 0.7 : 1 }]}>
-              {symbols ? <Text style={[styles.sym, { fontSize: cs * 0.34, color: open ? key.color : C.wall }]}>{key.symbol}</Text> : null}
-            </View>
-          );
-        } else if (type === EXIT) {
-          inner = <Text style={[styles.exit, { fontSize: cs * 0.62 }]}>★</Text>;
-        } else if (i === level.start) {
-          inner = <View style={{ width: cs * 0.5, height: cs * 0.5, borderRadius: cs * 0.25, borderWidth: 2, borderColor: C.soft, opacity: 0.5 }} />;
-        }
-        return (
-          <View key={i} style={[styles.cell, { left: left + pad, top: top + pad, width: cs - pad * 2, height: cs - pad * 2, backgroundColor: bg, borderRadius: Math.max(3, cs * 0.12) }]}>
-            {inner}
-          </View>
-        );
-      })}
-
-      {hintRun
-        ? hintRun.slice(t + 1).map((cell, k) => (
+    <View style={[styles.board, { width: cs * level.w + 8, height: cs * level.h + 8, backgroundColor: lab.edge, borderColor: lab.glow + '88', boxShadow: `0 0 26px ${lab.glow}55` }]} accessible accessibilityLabel={`Room, ${level.w} by ${level.h}. Tick ${t} of ${level.T}.`}>
+      <View style={{ width: cs * level.w, height: cs * level.h }}>
+        {level.cells.map((type, i) => {
+          const left = (i % level.w) * cs;
+          const top = Math.floor(i / level.w) * cs;
+          const key = KEYS[level.color[i]];
+          const pad = Math.max(1, cs * 0.04);
+          let inner = null;
+          let bg = ((i % level.w) + Math.floor(i / level.w)) % 2 ? lab.floorAlt : lab.floor;
+          if (type === WALL) bg = lab.wall;
+          if (type === PLATE) inner = <Plate cs={cs} color={key.color} on={pressed.has(i)} symbol={symbols ? key.symbol : null} />;
+          else if (type === DOOR) inner = <Door cs={cs} color={key.color} open={held[level.color[i]]} symbol={symbols ? key.symbol : null} />;
+          else if (type === EXIT) inner = <Portal cs={cs} />;
+          else if (i === level.start) inner = <View style={{ width: cs * 0.5, height: cs * 0.5, borderRadius: cs * 0.25, borderWidth: 2, borderColor: hero.glow, borderStyle: 'dashed', opacity: 0.6 }} />;
+          return (
             <View
-              key={`h${k}`}
-              pointerEvents="none"
-              style={{ position: 'absolute', left: (cell % level.w) * cs + cs * 0.4, top: Math.floor(cell / level.w) * cs + cs * 0.4, width: cs * 0.2, height: cs * 0.2, borderRadius: cs * 0.1, backgroundColor: C.gold, opacity: 0.85 }}
-            />
-          ))
-        : null}
+              key={i}
+              style={[
+                styles.cell,
+                { left: left + pad, top: top + pad, width: cs - pad * 2, height: cs - pad * 2, backgroundColor: bg, borderRadius: Math.max(3, cs * 0.14) },
+                type === WALL ? styles.wall : styles.floorEdge,
+              ]}>
+              {inner}
+            </View>
+          );
+        })}
 
-      {ghosts.map((g, i) => (
-        <Sprite key={i} cell={g[Math.min(t, g.length - 1)]} level={level} cs={cs} color={GHOSTS[i % GHOSTS.length]} size={cs * 0.56} opacity={0.62} ring="rgba(255,255,255,0.7)" />
-      ))}
-      <Sprite cell={runner} level={level} cs={cs} color={C.hero} size={cs * 0.66} eyes ring="#FFFFFF" />
+        {hintRun
+          ? hintRun.slice(t + 1).map((cell, k) => (
+              <View
+                key={`h${k}`}
+                pointerEvents="none"
+                style={{ position: 'absolute', left: (cell % level.w) * cs + cs * 0.4, top: Math.floor(cell / level.w) * cs + cs * 0.4, width: cs * 0.2, height: cs * 0.2, borderRadius: cs * 0.1, backgroundColor: C.gold, opacity: 0.85, boxShadow: `0 0 6px ${C.gold}` }}
+              />
+            ))
+          : null}
+
+        {ghosts.map((g, i) => {
+          const size = cs * 0.56;
+          const color = GHOSTS[i % GHOSTS.length];
+          return (
+            <Sprite key={i} cell={g[Math.min(t, g.length - 1)]} level={level} cs={cs} size={size}>
+              <View style={[styles.ghost, { width: size, height: size, borderRadius: size, backgroundColor: color, boxShadow: `0 0 ${size * 0.5}px ${color}` }]}>
+                <Text style={[styles.ghostNum, { fontSize: size * 0.44 }]}>{i + 1}</Text>
+              </View>
+            </Sprite>
+          );
+        })}
+        <Sprite cell={runner} level={level} cs={cs} size={cs * 0.68}>
+          <HeroOrb look={hero} size={cs * 0.68} />
+        </Sprite>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  board: { backgroundColor: C.wallEdge, borderRadius: 18, overflow: 'hidden', alignSelf: 'center' },
+  board: { borderRadius: 20, overflow: 'hidden', alignSelf: 'center', padding: 2, borderWidth: 2 },
   cell: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  wall: { borderTopWidth: 2, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 2, borderBottomColor: 'rgba(0,0,0,0.35)' },
+  floorEdge: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)' },
   plate: { borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
-  door: { borderWidth: 3, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  door: { borderWidth: 2.5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   sym: { fontWeight: '900' },
-  exit: { color: C.gold, textShadowColor: C.gold, textShadowRadius: 10 },
-  sprite: { position: 'absolute', left: 0, top: 0, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  exit: { color: '#FFF4C8', textShadowColor: C.gold, textShadowRadius: 10 },
+  ghost: { opacity: 0.66, borderWidth: 2, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' },
+  ghostNum: { fontWeight: '900', color: 'rgba(20,16,50,0.75)' },
   eyes: { flexDirection: 'row', gap: 4 },
   eye: { backgroundColor: '#1A1740', borderRadius: 4 },
 });
