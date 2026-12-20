@@ -75,6 +75,22 @@ export const GAMES = [
     ads: false,
     updated: '19 December 2026',
   },
+  {
+    slug: 'quiltwork',
+    name: 'Quiltwork',
+    packageName: 'com.ajay84sia.quiltwork',
+    tagline: 'Fit fabric pieces into the hoop and stitch rows away in 600 block puzzle levels, endless mode and a daily quilt.',
+    ads: false,
+    updated: '20 December 2026',
+  },
+  {
+    slug: 'marblewood',
+    name: 'Marblewood',
+    packageName: 'com.ajay84sia.marblewood',
+    tagline: 'Tilt your phone and roll a marble through 600 wooden mazes past holes, doors and mud, plus a daily maze.',
+    ads: false,
+    updated: '20 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);
