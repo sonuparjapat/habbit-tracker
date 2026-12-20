@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LinearGradient } from "expo-linear-gradient";
 import {
   Pressable,
   ScrollView,
@@ -56,7 +57,7 @@ import {
   useSave,
   type RunEnd,
 } from "../store";
-import { C, FONT } from "../theme";
+import { C, FONT, LIBRARIES, TILE_SETS } from "../theme";
 
 const clone = (r: Run) => JSON.parse(JSON.stringify(r)) as Run;
 type Pop = { id: number; word: string; points: number; notes: string[] };
@@ -73,6 +74,11 @@ export function RunScreen({
   onTraining: () => void;
 }) {
   const save = useSave();
+  // what the library held when this screen opened, to celebrate anything new at the end
+  const [openAtStart] = useState(() => {
+    const s0 = getSave();
+    return { words: s0.words, floor: s0.bestFloor };
+  });
   const run = save.run;
   const { width, height } = useWindowDimensions();
   const wide = useWide();
@@ -256,9 +262,10 @@ export function RunScreen({
         {won ? <Confetti /> : null}
         <ScrollView contentContainerStyle={styles.endWrap}>
           <Animated.View entering={ZoomIn.duration(300)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: "center" }]}>
-              {won ? "You conquered the library! 👑" : "The run is over"}
-            </Text>
+            <Ribbon
+              text={won ? "Library conquered! 👑" : "The run is over"}
+              gold={won}
+            />
             <Text style={[T.body, { textAlign: "center", marginTop: 4 }]}>
               {ending.why ||
                 (won
@@ -314,6 +321,25 @@ export function RunScreen({
                 <Text style={styles.doneText}>{RELICS[k].text}</Text>
               </Animated.View>
             ))}
+            {TILE_SETS.filter((t) => t.words > openAtStart.words && t.words <= save.words)
+              .map((t) => `${t.name} tiles`)
+              .concat(
+                LIBRARIES.filter((l) => l.floor > openAtStart.floor && l.floor <= save.bestFloor).map((l) => l.name),
+              )
+              .map((name) => (
+                <Animated.View
+                  key={name}
+                  entering={ZoomIn.delay(400)}
+                  style={[styles.done, styles.gift]}
+                >
+                  <Text style={[styles.doneTitle, { color: C.accentDark }]}>
+                    🎁 New in your library: {name}
+                  </Text>
+                  <Text style={styles.doneText}>
+                    Open the Library from the menu to use it.
+                  </Text>
+                </Animated.View>
+              ))}
             <Btn
               title={r.daily ? "Back to the menu" : "New run"}
               onPress={r.daily ? onHome : () => onNewRun(false)}
@@ -616,14 +642,15 @@ export function RunScreen({
         <Text style={T.h2} numberOfLines={1}>
           {r.daily ? "Daily · " : ""}Floor {r.floor}
         </Text>
-        <Text
-          style={T.body}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
+        <View
+          style={styles.chips}
+          accessible
+          accessibilityLabel={`${r.coins} coins, ${r.playsLeft} plays, ${r.swapsLeft} swaps`}
         >
-          💰 {r.coins} · {r.playsLeft} plays · {r.swapsLeft} swaps
-        </Text>
+          <Text style={styles.chip}>💰 {r.coins}</Text>
+          <Text style={styles.chip}>▶ {r.playsLeft} plays</Text>
+          <Text style={styles.chip}>⇄ {r.swapsLeft} swaps</Text>
+        </View>
       </View>
       <TurnBtn />
     </View>
@@ -634,7 +661,13 @@ export function RunScreen({
       <View style={styles.barRow}>
         <Text style={styles.score}>{r.score}</Text>
         <View style={styles.bar}>
-          <View style={[styles.fill, { width: `${progress * 100}%` }]} />
+          <LinearGradient
+            colors={progress >= 1 ? ["#4FD18B", C.good] : ["#9A73F0", C.accent]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[styles.fill, { width: `${Math.max(progress * 100, 3)}%` }]}
+          />
+          <View style={styles.barShine} />
         </View>
         <Text style={styles.goal}>{goal}</Text>
       </View>
@@ -734,6 +767,13 @@ export function RunScreen({
           />
         ))}
       </View>
+      {/* the wooden rack the tiles stand on */}
+      <View
+        style={[
+          styles.shelf,
+          { width: Math.min(boardW, perRow * tileSize + (perRow - 1) * 8 + 2) + 24 },
+        ]}
+      />
     </View>
   );
 
@@ -820,16 +860,21 @@ export function RunScreen({
         <Overlay back="rgba(30,20,60,0.5)">
           {r.phase === "won" ? <Confetti /> : null}
           <Animated.View entering={ZoomIn.duration(280)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: "center" }]}>
-              {r.phase === "won"
-                ? "Floor 12 conquered! 👑"
-                : `Floor ${cleared.floor} cleared!`}
-            </Text>
-            <Text style={styles.big}>{cleared.points}</Text>
-            <Text style={[T.body, { textAlign: "center" }]}>
-              points (target {targetFor(cleared.floor)})
-            </Text>
-            <Text style={styles.coins}>+{cleared.coins} coins</Text>
+            <Ribbon
+              text={r.phase === "won" ? "Floor 12 conquered! 👑" : `Floor ${cleared.floor} cleared!`}
+              gold={r.phase === "won"}
+            />
+            <View style={styles.statRow}>
+              <Stat label="Points" value={String(cleared.points)} hot />
+              <Stat label="Target" value={String(targetFor(cleared.floor))} />
+              <Stat
+                label="Extra"
+                value={`+${Math.max(0, cleared.points - targetFor(cleared.floor))}`}
+              />
+            </View>
+            <Animated.Text entering={ZoomIn.delay(250).springify()} style={styles.coins}>
+              💰 +{cleared.coins} coins
+            </Animated.Text>
             <Text style={[T.body, { textAlign: "center", fontSize: 13 }]}>
               4 for the floor, +1 for each unused play
               {guardianOf(r, cleared.floor) ? ", +3 for the guardian" : ""}
@@ -1036,7 +1081,36 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(108,63,209,0.14)",
     overflow: "hidden",
   },
-  fill: { height: 16, borderRadius: 8, backgroundColor: C.accent },
+  fill: { height: 16, borderRadius: 8 },
+  barShine: {
+    position: "absolute",
+    left: 6,
+    right: 6,
+    top: 3,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(255,255,255,0.35)",
+  },
+  chips: { flexDirection: "row", gap: 6, marginTop: 3 },
+  chip: {
+    fontFamily: FONT.semi,
+    fontSize: 13,
+    color: C.ink,
+    backgroundColor: "rgba(255,255,255,0.85)",
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+    overflow: "hidden",
+  },
+  shelf: {
+    height: 12,
+    borderRadius: 6,
+    marginTop: 6,
+    backgroundColor: "#A8743E",
+    borderTopWidth: 3,
+    borderTopColor: "#C99458",
+    boxShadow: "0 4px 0 #7A4F22",
+  },
   guardian: {
     marginTop: 8,
     backgroundColor: "rgba(214,69,69,0.1)",
@@ -1077,9 +1151,10 @@ const styles = StyleSheet.create({
   tray: {
     width: "100%",
     borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.65)",
-    borderWidth: 1.5,
-    borderColor: "rgba(108,63,209,0.18)",
+    backgroundColor: "#FFFBEF",
+    borderWidth: 2,
+    borderColor: "#E3CF9E",
+    boxShadow: "inset 0 2px 6px rgba(120,90,40,0.15), 0 2px 0 rgba(120,90,40,0.12)",
     alignItems: "center",
     justifyContent: "center",
     padding: 8,
@@ -1164,7 +1239,27 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     boxShadow: "0 10px 30px rgba(40,20,80,0.25)",
   },
-  endWrap: { flexGrow: 1, justifyContent: "center", paddingVertical: 10 },
+  endWrap: { flexGrow: 1, justifyContent: "center", paddingTop: 34, paddingBottom: 10 },
+  ribbon: {
+    alignSelf: "center",
+    marginTop: -40,
+    marginBottom: 6,
+    borderRadius: 16,
+    overflow: "hidden",
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    boxShadow: "0 5px 0 rgba(40,20,90,0.35)",
+  },
+  ribbonText: {
+    fontFamily: FONT.bold,
+    fontSize: 20,
+    color: "#FFFFFF",
+    textAlign: "center",
+    textShadowColor: "rgba(0,0,0,0.2)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 2,
+  },
+  gift: { borderColor: C.accent, backgroundColor: "rgba(108,63,209,0.08)" },
   big: {
     fontFamily: FONT.bold,
     fontSize: 48,
@@ -1266,3 +1361,18 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 });
+
+/** The bright banner that sits on the top edge of a result card. */
+function Ribbon({ text, gold }: { text: string; gold?: boolean }) {
+  return (
+    <Animated.View entering={ZoomIn.springify()} style={styles.ribbon}>
+      <LinearGradient
+        colors={gold ? ["#F6C453", "#D08A1E"] : ["#9A73F0", C.accent, "#4E2A9E"]}
+        style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
+      />
+      <Text style={styles.ribbonText} numberOfLines={1} adjustsFontSizeToFit>
+        {text}
+      </Text>
+    </Animated.View>
+  );
+}

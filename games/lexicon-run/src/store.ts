@@ -30,6 +30,8 @@ export type Save = {
   nextMissionId: number;
   daily: { last: string | null; streak: number; best: number; bestFloor: number; todayFloor: number; todayKey: string | null };
   seenIntro: boolean;
+  tileSet: number; // chosen tile set (TILE_SETS in theme.ts)
+  library: number; // chosen library room (LIBRARIES in theme.ts)
   settings: Settings;
 };
 
@@ -51,6 +53,8 @@ const fresh = (): Save => ({
   nextMissionId: 4,
   daily: { last: null, streak: 0, best: 0, bestFloor: 0, todayFloor: 0, todayKey: null },
   seenIntro: false,
+  tileSet: 0,
+  library: 0,
   settings: { music: true, sound: true, vibration: true, screen: 'upright' },
 });
 
@@ -216,3 +220,13 @@ export function resetProgress() {
 }
 
 export const dailyDoneToday = (s: Save) => s.daily.todayKey === todayKey() && s.daily.last === todayKey();
+
+/** Tile sets open by words played in all runs; library rooms open by the best floor reached. */
+export const tileSetOpen = (save: Save, words: number) => save.words >= words;
+export const libraryOpen = (save: Save, floor: number) => save.bestFloor >= floor;
+export function chooseTileSet(i: number) {
+  set({ ...state, tileSet: i });
+}
+export function chooseLibrary(i: number) {
+  set({ ...state, library: i });
+}

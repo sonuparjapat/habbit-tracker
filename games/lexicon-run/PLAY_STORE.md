@@ -11,6 +11,7 @@ Everything needed to publish **Lexicon Run** (`com.ajay84sia.lexiconrun`) by **A
   - leave in the middle of a floor and in the shop, close the app, reopen → **Continue** must bring back the same tiles
   - the daily run: play it once, it must say "Daily done" until tomorrow; Share opens the phone's share sheet
   - tap the phone-icon button to turn the game sideways and back, on the menu, in a floor and in the shop: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen
+  - Library: play words and climb floors, then pick a new tile set and room; the tiles and the background must change everywhere. The end-of-run card shows "New in your library" when something opens
   - the first word check after opening the app is instant (the word list is unpacked in the background)
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
@@ -49,6 +50,9 @@ Every third floor has a guardian with a twist: vowels worth nothing, no letter E
 ⭐ MISSIONS, PERKS AND UNLOCKS
 Missions earn stars for permanent perks. New relics unlock as you play.
 
+📚 YOUR OWN LIBRARY
+Play words to unlock tile sets (Marble, Jade, Ruby, Midnight, Gold leaf) and climb higher to open new reading rooms.
+
 📅 DAILY RUN
 The same tiles for everyone each day. One try, keep your streak going and share your score.
 
@@ -63,7 +67,7 @@ Soft library music, satisfying sounds and gentle vibration, and you can switch a
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-won.png` (upload in this order) |
+| Phone screenshots (6, 9:16) | `screenshots/01-home.png` … `06-relics.png` (upload in this order) |
 
 **Store settings:** Category **Word** · Tags: word, puzzle, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 
