@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
 import { Room, ROLL_MS_PER_CELL, TURN_MS } from '../components/Room';
 import { TurnControls } from '../components/TurnControls';
 import { Btn, IconBtn, Screen, T, Overlay, Sides, TurnBtn } from '../components/ui';
 import { dailyInfo, extendedLimit, levelInfo, prepareLevel, solve, starsFor, turnRoom, type LevelInfo, type State, type Turn } from '../engine/room';
 import { play, vibrate } from '../sound';
-import { finishDaily, finishLevel, todayKey, useSave } from '../store';
-import { C, FONT } from '../theme';
+import { finishDaily, finishLevel, getSave, todayKey, totalStars, useSave } from '../store';
+import { C, FONT, UNLOCKS } from '../theme';
 
 export type Puzzle = { kind: 'level'; level: number } | { kind: 'daily' };
 type Props = { puzzle: Puzzle; onBack: () => void; onNext: (level: number) => void };
@@ -46,6 +47,8 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   const [busy, setBusy] = useState(false);
   const [won, setWon] = useState<number | null>(null);
   const [broken, setBroken] = useState(false);
+  const [bump, setBump] = useState(0); // the room squashes a little when the marble lands
+  const [starsBefore] = useState(() => totalStars(getSave())); // for the "new in your jar" line on the win card
 
   // Timer (same fair rules as every game): starts on the first turn, pauses in the background, +25% after each time-up
   const [timesUp, setTimesUp] = useState(0);
@@ -120,6 +123,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
       } else if (travel > 0) {
         play('thud');
         vibrate.roll();
+        setBump((b) => b + 1);
       }
     }, TURN_MS + rollMs + 40);
   };
@@ -169,6 +173,8 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   const roomWidth = wide ? Math.min(height - 70, width * 0.48, 440) : Math.min(width - 48, height * 0.46, 440);
   const nextLevel = puzzle.kind === 'level' ? puzzle.level + 1 : Math.max(1, save.unlocked);
   const lowTime = limit !== null && left <= 15;
+  const liveStars = starsFor({ moves, par: info.par, usedHint }); // what the player would get right now
+  const short = height < 520; // phone held sideways: a more compact win card
 
   return (
     <Screen>
@@ -179,9 +185,12 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         <IconBtn icon="‹" label="Back" onPress={onBack} />
         <View style={{ alignItems: 'center', flex: 1 }}>
           <Text style={T.h2}>{title}</Text>
-          <Text style={T.body}>
-            Turns {moves} · par {info.par}
-          </Text>
+          <View style={styles.movesPill} accessibilityLabel={`${moves} turns, par ${info.par}`}>
+            <Text style={styles.movesText}>
+              {moves} <Text style={styles.movesPar}>/ par {info.par}</Text>
+            </Text>
+            <Text style={styles.liveStars}>{'★'.repeat(liveStars)}<Text style={{ color: '#D5DEEA' }}>{'★'.repeat(3 - liveStars)}</Text></Text>
+          </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TurnBtn />
@@ -203,7 +212,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         }
         board={
       <View style={styles.stage}>
-        <Room room={info.room} turns={turns} ball={state.ball} crates={state.crates} rollCells={roll} outcome={outcome} width={roomWidth} bold={save.settings.bold} marble={puzzle.kind === 'level' ? puzzle.level : 0} />
+        <Room room={info.room} turns={turns} ball={state.ball} crates={state.crates} rollCells={roll} outcome={outcome} width={roomWidth} bold={save.settings.bold} marble={save.marble} look={save.room} bump={bump} />
       </View>
 
         }
@@ -239,22 +248,41 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
       {won !== null ? (
         <Overlay>
           <Confetti />
-          <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>{puzzle.kind === 'daily' ? 'Daily room cleared!' : `Level ${puzzle.level} cleared!`}</Text>
-            <View style={styles.stars}>
+          <Animated.View entering={ZoomIn.duration(320)} style={[styles.card, styles.winCard, short && styles.cardShort]}>
+            <View style={[styles.ribbon, short && { paddingVertical: 8 }]}>
+              <LinearGradient colors={['#5C9BFF', C.accent, '#1D57C0']} style={StyleSheet.absoluteFill} />
+              <Text style={styles.ribbonText}>{puzzle.kind === 'daily' ? 'Daily room cleared!' : `Level ${puzzle.level} cleared!`}</Text>
+            </View>
+            <View style={[styles.stars, short && { marginVertical: 4 }]}>
               {[1, 2, 3].map((s) => (
-                <Animated.Text key={s} entering={ZoomIn.delay(150 * s).springify()} style={[styles.star, { color: s <= won ? C.gold : '#DCE6F2' }]}>
+                <Animated.Text key={s} entering={ZoomIn.delay(150 * s).springify()} style={[styles.star, short && { fontSize: 36 }, s <= won ? { color: C.gold, textShadowColor: 'rgba(255,176,32,0.7)', textShadowRadius: 12 } : { color: '#DCE6F2' }]}>
                   ★
                 </Animated.Text>
               ))}
             </View>
-            <Text style={[T.body, { textAlign: 'center', marginBottom: 18 }]}>
-              {moves} turns · par {info.par}
-              {limit !== null ? ` · ${clock(left)} left` : ''}
-              {won < 3 ? '\nReach the hole in par turns, without a hint, for 3 stars' : '\nPerfect!'}
-            </Text>
-            {puzzle.kind === 'level' ? <Btn title={`Next: level ${nextLevel}`} onPress={() => onNext(nextLevel)} /> : null}
-            <Btn title={puzzle.kind === 'daily' ? 'Done' : 'Menu'} kind="light" onPress={onBack} style={{ marginTop: 10 }} />
+            <View style={styles.statRow}>
+              <View style={styles.stat}>
+                <Text style={styles.statNum}>{moves}</Text>
+                <Text style={styles.statLabel}>turns</Text>
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.statNum}>{info.par}</Text>
+                <Text style={styles.statLabel}>par</Text>
+              </View>
+              {limit !== null ? (
+                <View style={styles.stat}>
+                  <Text style={styles.statNum}>{clock(left)}</Text>
+                  <Text style={styles.statLabel}>left</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={[T.body, { textAlign: 'center', marginBottom: short ? 4 : 8 }]}>{won < 3 ? (usedHint ? 'Solve it without a hint, in par turns, for 3 stars' : `Reach the hole in ${info.par} turns for 3 stars`) : 'Perfect rolling!'}</Text>
+            <Unlocks before={starsBefore} after={totalStars(save)} />
+            {/* sideways the two buttons sit side by side, so the card fits the short screen */}
+            <View style={short ? { flexDirection: 'row-reverse', gap: 10, marginTop: 8 } : { marginTop: 8 }}>
+              {puzzle.kind === 'level' ? <Btn title={`Next: level ${nextLevel}`} onPress={() => onNext(nextLevel)} style={short ? { flex: 1.4 } : undefined} /> : null}
+              <Btn title={puzzle.kind === 'daily' ? 'Done' : 'Menu'} kind="light" onPress={onBack} style={short ? { flex: 1 } : { marginTop: 10 }} />
+            </View>
           </Animated.View>
         </Overlay>
       ) : null}
@@ -287,6 +315,31 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   );
 }
 
+/** On the win card: a new marble or room just opened, or how close the next one is. */
+function Unlocks({ before, after }: { before: number; after: number }) {
+  const opened = UNLOCKS.filter((x) => x.stars > before && x.stars <= after);
+  const next = UNLOCKS.find((x) => x.stars > after);
+  if (opened.length)
+    return (
+      <Animated.View entering={ZoomIn.delay(900).springify()} style={styles.newItem}>
+        <Text style={styles.newItemText}>🎁 New in your marble jar: {opened.map((o) => o.name).join(', ')}!</Text>
+        <Text style={styles.newItemSub}>Choose it on the home screen → Marble jar</Text>
+      </Animated.View>
+    );
+  if (!next) return null;
+  const prev = [...UNLOCKS].reverse().find((x) => x.stars <= after)?.stars ?? 0;
+  const k = Math.max(0.04, (after - prev) / (next.stars - prev));
+  return (
+    <Animated.View entering={FadeInDown.delay(600)} style={styles.nextItem} accessible accessibilityLabel={`Next: ${next.name} at ${next.stars} stars, you have ${after}`}>
+      <Text style={styles.nextText}>
+        Next: <Text style={{ color: C.accentDark }}>{next.name}</Text> · ★ {after}/{next.stars}
+      </Text>
+      <View style={styles.track}>
+        <LinearGradient colors={['#FFC83D', C.accent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 8, borderRadius: 4, width: `${k * 100}%` }} />
+      </View>
+    </Animated.View>
+  );
+}
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -300,4 +353,22 @@ const styles = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 28, padding: 24, width: '100%', maxWidth: 380, alignItems: 'stretch' },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 14 },
   star: { fontSize: 54, fontFamily: FONT.bold },
+  winCard: { paddingTop: 0, overflow: 'hidden' },
+  cardShort: { maxWidth: 440, padding: 14, paddingTop: 0 },
+  ribbon: { marginHorizontal: -24, paddingVertical: 14, alignItems: 'center', overflow: 'hidden' },
+  ribbonText: { fontFamily: FONT.bold, fontSize: 22, color: '#FFFFFF' },
+  statRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  stat: { flex: 1, alignItems: 'center', backgroundColor: '#EEF4FD', borderRadius: 14, paddingVertical: 6 },
+  statNum: { fontFamily: FONT.bold, fontSize: 22, color: C.ink },
+  statLabel: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
+  newItem: { backgroundColor: '#FFF4D6', borderRadius: 14, padding: 10, borderWidth: 2, borderColor: C.gold },
+  newItemText: { fontFamily: FONT.bold, fontSize: 15, color: C.ink, textAlign: 'center' },
+  newItemSub: { fontFamily: FONT.body, fontSize: 12, color: C.soft, textAlign: 'center' },
+  nextItem: { gap: 6 },
+  nextText: { fontFamily: FONT.semi, fontSize: 13, color: C.soft, textAlign: 'center' },
+  track: { height: 8, borderRadius: 4, backgroundColor: '#E3EBF6', overflow: 'hidden' },
+  movesPill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 3, marginTop: 2, boxShadow: '0 2px 0 rgba(40,70,120,0.15)' },
+  movesText: { fontFamily: FONT.bold, fontSize: 16, color: C.ink },
+  movesPar: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
+  liveStars: { fontSize: 13, color: C.gold, letterSpacing: 1 },
 });

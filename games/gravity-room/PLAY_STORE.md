@@ -6,7 +6,7 @@ Everything needed to publish **Gravity Room** (`com.ajay84sia.gravityroom`) by *
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/gravity-room/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if Sharbat Sort is up)
 - [ ] Link the game to Expo (one time): `cd games/gravity-room` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all three controls (Settings → Controls; tilt only works on a real phone), play about 10 levels (including a timed and a Hard one), the daily room and settings. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all three controls (Settings → Controls; tilt only works on a real phone), play about 10 levels (including a timed and a Hard one), the daily room and settings. Finish a level and check the win card shows the next marble-jar unlock; open **Marble jar** and switch marble and room (the home room, the levels and the sky must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -43,6 +43,9 @@ Every room has a par: the fewest turns possible. Reach the hole in par, without 
 ⚠️ MIND THE SPIKES
 One careless turn and the marble rolls onto spikes. Undo and think again.
 
+🔮 FILL YOUR MARBLE JAR
+Every star counts. Unlock glossy marbles (jungle, ember, galaxy, golden, rainbow) and new rooms, from an ice cave to a candy shop and a space station.
+
 📅 DAILY ROOM
 A fresh room every day. Keep your streak rolling.
 
@@ -63,7 +66,7 @@ Calm music, rolling sounds and gentle vibration, and you can switch any of them 
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-settings.png` (upload in this order) |
+| Phone screenshots (6, 9:16) | `screenshots/01-home.png` … `06-levels.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: puzzle, brain games, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

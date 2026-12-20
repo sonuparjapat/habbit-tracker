@@ -8,7 +8,7 @@ import { Bird, Bob, Box, Cloud, Drift, hash, Tri } from './scene';
  * - Home screen held upright only: clouds, a hot-air balloon and birds, in the empty band between
  *   the top buttons and the title. Nothing ever moves behind the room, a word or a button.
  */
-export function Backdrop({ home }: { home: boolean }) {
+export function Backdrop({ home, skyline = '#4A78B8' }: { home: boolean; skyline?: string }) {
   const { width: w, height: h } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sky = home && h > w;
@@ -50,9 +50,9 @@ export function Backdrop({ home }: { home: boolean }) {
           const top = groundH - tall;
           return (
             <View key={i}>
-              <Box x={x} y={top} w={38} h={tall} color="#4A78B8" />
-              {hash(i * 9.1) > 0.7 ? <Box x={x + 17} y={top - 14} w={4} h={14} color="#4A78B8" /> : null}
-              {hash(i * 5.3) > 0.6 ? <Tri x={x} y={top - 12} w={38} h={12} color="#4A78B8" /> : null}
+              <Box x={x} y={top} w={38} h={tall} color={skyline} />
+              {hash(i * 9.1) > 0.7 ? <Box x={x + 17} y={top - 14} w={4} h={14} color={skyline} /> : null}
+              {hash(i * 5.3) > 0.6 ? <Tri x={x} y={top - 12} w={38} h={12} color={skyline} /> : null}
             </View>
           );
         })}

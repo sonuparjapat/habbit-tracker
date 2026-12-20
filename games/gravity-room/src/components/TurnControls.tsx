@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { Accelerometer } from 'expo-sensors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { toScreen, useScreenTurn } from '../screen';
 import { C, FONT } from '../theme';
 
@@ -45,7 +46,9 @@ function TurnButton({ dir, glow, disabled, onPress }: { dir: Turn; glow: boolean
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={dir === 1 ? 'Turn the room right' : 'Turn the room left'}
-      style={({ pressed }) => [styles.turn, glow && styles.glow, { opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
+      style={({ pressed }) => [styles.turn, glow && styles.glow, { opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.93 : 1 }, { translateY: pressed ? 3 : 0 }] }]}>
+      <LinearGradient colors={['#5C9BFF', C.accent, '#1D57C0']} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
+      <View style={styles.shine} />
       <Text style={styles.turnIcon}>{dir === 1 ? '⟳' : '⟲'}</Text>
       <Text style={styles.turnLabel}>{dir === 1 ? 'Turn right' : 'Turn left'}</Text>
     </Pressable>
@@ -178,9 +181,10 @@ function TiltPad({ disabled, glow, onTurn }: Omit<Props, 'mode' | 'middle'>) {
 
 const styles = StyleSheet.create({
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  turn: { flex: 1, maxWidth: 150, height: 96, borderRadius: 26, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', boxShadow: `0 6px 0 ${C.accentDark}`, borderWidth: 3, borderColor: 'transparent' },
+  turn: { flex: 1, maxWidth: 150, height: 96, borderRadius: 26, overflow: 'hidden', backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 0 #16469E, 0 10px 16px rgba(20,50,110,0.25)', borderWidth: 3, borderColor: 'transparent' },
+  shine: { position: 'absolute', left: 10, right: 10, top: 4, height: '38%', borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)' },
   glow: { borderColor: C.gold, boxShadow: '0 0 0 4px rgba(255,176,32,0.45)' },
-  turnIcon: { fontSize: 40, color: '#FFFFFF', fontFamily: FONT.bold, lineHeight: 44 },
+  turnIcon: { fontSize: 42, color: '#FFFFFF', fontFamily: FONT.bold, lineHeight: 46, textShadowColor: 'rgba(0,0,0,0.2)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
   turnLabel: { fontSize: 15, color: '#FFFFFF', fontFamily: FONT.semi },
   pad: { userSelect: 'none', flex: 1, height: 96, borderRadius: 26, backgroundColor: C.card, borderWidth: 3, borderColor: '#B9D4F5', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
   padIcon: { fontSize: 24, color: C.accent, fontFamily: FONT.bold },

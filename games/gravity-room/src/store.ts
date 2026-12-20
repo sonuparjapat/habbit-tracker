@@ -15,6 +15,8 @@ export type Save = {
   unlocked: number; // highest level the player may open
   stars: Record<string, number>; // level number → best stars (1–3)
   daily: { last: string | null; streak: number; best: number };
+  marble: number; // chosen marble (MARBLES in theme.ts)
+  room: number; // chosen room style (ROOMS in theme.ts)
   settings: Settings;
 };
 
@@ -23,6 +25,8 @@ const fresh = (): Save => ({
   unlocked: 1,
   stars: {},
   daily: { last: null, streak: 0, best: 0 },
+  marble: 0,
+  room: 0,
   settings: { music: true, sound: true, vibration: true, bold: false, controls: 'buttons', screen: 'upright' },
 });
 
@@ -101,3 +105,12 @@ export function resetProgress() {
 
 /** Total stars collected (shown on the home screen). */
 export const totalStars = (s: Save) => Object.values(s.stars).reduce((a, b) => a + b, 0);
+
+/** A marble or room style is open once the player has collected enough stars. */
+export const itemOpen = (save: Save, needStars: number) => totalStars(save) >= needStars;
+export function chooseMarble(i: number) {
+  set({ ...state, marble: i });
+}
+export function chooseRoom(i: number) {
+  set({ ...state, room: i });
+}
