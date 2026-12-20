@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { createPicture, Skia, type SkPicture } from '@shopify/react-native-skia';
 import Animated, { FadeIn, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -9,12 +10,12 @@ import { Controls, type MoveInput } from '../components/Controls';
 import { COACH, coachDone, coachTrack, fresh } from '../coach';
 import { Btn, T, Overlay, TurnBtn } from '../components/ui';
 import {
-  setView, PASSIVES, PASSIVE_MAX, WEAPONS, WEAPON_MAX, chooseUpgrade, createRun, dailySeed, nightLength, resultOf, step,
+  setView, NIGHTS, PASSIVES, PASSIVE_MAX, WEAPONS, WEAPON_MAX, chooseUpgrade, createRun, dailySeed, isHard, nightLength, resultOf, step, toughness, worldOf,
   type PassiveId, type Result, type UpgradeId, type WeaponId, type World,
 } from '../engine/glow';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishEndless, finishNight, markIntroSeen, todayKey, useSave } from '../store';
-import { C, FONT } from '../theme';
+import { C, FONT, WORLDS, worldTheme } from '../theme';
 
 export type Puzzle = { kind: 'night'; night: number } | { kind: 'endless' } | { kind: 'daily' };
 
@@ -67,10 +68,10 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
   const [tip, setTip] = useState(save.seenIntro && !coach ? -1 : 0);
   const world = useRef<World | null>(null);
   // values the game loop reads (the loop outlives a single render, so it reads them from here)
-  const live = useRef({ paused: false, tip: save.seenIntro && !coach ? -1 : 0, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: save.meta });
+  const live = useRef({ paused: false, tip: save.seenIntro && !coach ? -1 : 0, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: save.meta, glow: WORLDS[save.glow]?.glow ?? C.hero });
   useEffect(() => {
-    live.current = { paused, tip, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: live.current.meta };
-  }, [paused, tip, width, height, save.settings.controls, save.settings.lowFx]);
+    live.current = { paused, tip, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: live.current.meta, glow: WORLDS[save.glow]?.glow ?? C.hero };
+  }, [paused, tip, width, height, save.settings.controls, save.settings.lowFx, save.glow]);
 
   // ---- the game loop ----
   useEffect(() => {
@@ -78,7 +79,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
     world.current = w;
     if (process.env.EXPO_PUBLIC_DEMO) {
       // test builds only (set while exporting the browser preview): jump near the boss with a strong, tough hero
-      w.t = Math.max(0, nightLength(w.cfg.night) - 3);
+      w.t = Math.max(0, nightLength(toughness(w.cfg.night)) - 3);
       w.player.maxHp = w.player.hp = 2000;
       w.weapons.spark = 6;
       w.passives.might = 5;
@@ -139,7 +140,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
       }
       w.events.length = 0;
       // draw
-      picture.value = drawWorld(w, { w: L.width, h: L.height, scale: viewScale(L.height), lowFx: L.lowFx });
+      picture.value = drawWorld(w, { w: L.width, h: L.height, scale: viewScale(L.height), lowFx: L.lowFx, glow: L.glow });
       // the screen text: a few times a second, or at once when the state changes
       frame++;
       if (frame % 6 === 0 || w.state !== lastState) {
@@ -204,9 +205,15 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
     setTip(-1);
   };
   const tipKey = tip >= 0 ? COACH[tip].key : null;
-  const title = puzzle.kind === 'night' ? `Night ${puzzle.night}` : puzzle.kind === 'endless' ? 'Endless' : 'Daily run';
-  const nightLen = puzzle.kind === 'night' ? nightLength(puzzle.night) : puzzle.kind === 'daily' ? nightLength(configFor(puzzle, save.meta).night) : 0;
+  const title = puzzle.kind === 'night' ? `${worldTheme(worldOf(puzzle.night)).name} · Night ${puzzle.night}` : puzzle.kind === 'endless' ? 'Endless' : 'Daily run';
+  const nightLen = puzzle.kind === 'night' ? nightLength(toughness(puzzle.night)) : puzzle.kind === 'daily' ? nightLength(configFor(puzzle, save.meta).night) : 0;
   const untilBoss = Math.max(0, nightLen - hud.time);
+  const hard = puzzle.kind === 'night' && isHard(puzzle.night);
+  const low = hud.hp / hud.maxHp < 0.3;
+  // clearing the last night of a world earns that world's glow and opens the next world
+  const clearedWorld = !!result?.won && puzzle.kind === 'night' && puzzle.night % 12 === 0;
+  const newGlow = clearedWorld && puzzle.kind === 'night' && puzzle.night / 12 < WORLDS.length ? WORLDS[puzzle.night / 12] : null;
+  const nextWorld = clearedWorld && puzzle.kind === 'night' && puzzle.night < NIGHTS ? worldTheme(worldOf(puzzle.night + 1)) : null;
 
   return (
     <View style={styles.root}>
@@ -216,9 +223,6 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
 
       {/* top bar */}
       <View style={[styles.top, { paddingTop: insets.top + 6, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]} pointerEvents="box-none">
-        <View style={styles.xpTrack} accessible accessibilityLabel={`Level ${hud.level}`}>
-          <View style={[styles.xpFill, { width: `${Math.min(100, hud.xp * 100)}%` }]} />
-        </View>
         <View style={styles.row}>
           <Pressable
             accessibilityRole="button"
@@ -238,21 +242,38 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
               {fmt(hud.time)}
             </Text>
             <Text style={styles.sub}>
-              {title} · Lv {hud.level}
+              {title}
+              {hard ? <Text style={{ color: C.bad }}> · HARD</Text> : null}
               {nightLen > 0 && hud.boss === null && hud.state === 'play' ? ` · boss in ${fmt(untilBoss)}` : ''}
             </Text>
           </View>
-          <View style={{ alignItems: 'flex-end' }} pointerEvents="none">
-            <Text style={styles.kills}>✕ {hud.kills}</Text>
+          <View style={styles.killChip} pointerEvents="none" accessible accessibilityLabel={`${hud.kills} defeated`}>
+            <Text style={styles.killIcon}>✕</Text>
+            <Text style={styles.kills}>{hud.kills}</Text>
           </View>
         </View>
-        <View style={styles.hpTrack} accessible accessibilityLabel={`Health ${Math.round(hud.hp)} of ${Math.round(hud.maxHp)}`} pointerEvents="none">
-          <View style={[styles.hpFill, { width: `${Math.max(0, (hud.hp / hud.maxHp) * 100)}%`, backgroundColor: hud.hp / hud.maxHp < 0.3 ? C.bad : C.good }]} />
+        {/* level and experience */}
+        <View style={styles.meterRow} pointerEvents="none" accessible accessibilityLabel={`Level ${hud.level}`}>
+          <View style={styles.lvBadge}>
+            <Text style={styles.lvText}>{hud.level}</Text>
+          </View>
+          <View style={styles.xpTrack}>
+            <LinearGradient colors={['#3DFFB0', '#4FE3FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.xpFill, { width: `${Math.min(100, hud.xp * 100)}%` }]} />
+          </View>
+        </View>
+        {/* health */}
+        <View style={styles.meterRow} pointerEvents="none" accessible accessibilityLabel={`Health ${Math.round(hud.hp)} of ${Math.round(hud.maxHp)}`}>
+          <Text style={[styles.heart, low && { color: C.bad }]}>♥</Text>
+          <View style={styles.hpTrack}>
+            <LinearGradient colors={low ? ['#FF2E63', '#FF8A3D'] : ['#5CF2A6', '#2BD39A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.hpFill, { width: `${Math.max(0, (hud.hp / hud.maxHp) * 100)}%` }]} />
+            <View style={styles.hpShine} />
+          </View>
+          <Text style={styles.hpNum}>{Math.max(0, Math.round(hud.hp))}</Text>
         </View>
         {hud.boss !== null ? (
           <View style={styles.bossTrack} pointerEvents="none">
-            <View style={[styles.bossFill, { width: `${Math.max(0, hud.boss * 100)}%` }]} />
-            <Text style={styles.bossText}>BOSS</Text>
+            <LinearGradient colors={['#FF2E63', '#B04FFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.bossFill, { width: `${Math.max(0, hud.boss * 100)}%` }]} />
+            <Text style={styles.bossText}>☠ BOSS</Text>
           </View>
         ) : null}
         {/* the coach sits in the top bar, away from the hero in the middle */}
@@ -293,7 +314,10 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
       {hud.state === 'levelup' && !result ? (
         <Overlay back="rgba(5,4,20,0.72)">
           <Animated.View entering={ZoomIn.duration(200)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>Level {hud.level}!</Text>
+            <LinearGradient colors={['#2C2670', '#15123A']} style={StyleSheet.absoluteFill} />
+            <View style={styles.lvBig}>
+              <Text style={styles.lvBigText}>LEVEL {hud.level}</Text>
+            </View>
             <Text style={[T.body, { textAlign: 'center', marginBottom: 10 }]}>Pick an upgrade</Text>
             {hud.options.map((id, i) => (
               <UpgradeCard key={`${id}${i}`} id={id} owned={hud.levels[id] ?? 0} onPress={() => pick(i)} />
@@ -307,24 +331,49 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
         <Overlay back="rgba(5,4,20,0.72)">
           {result.won ? <Confetti /> : null}
           <Animated.View entering={ZoomIn.duration(300)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>{result.won ? (puzzle.kind === 'night' ? `Night ${puzzle.night} cleared!` : 'Boss defeated!') : puzzle.kind === 'endless' ? 'Run over' : 'You fell…'}</Text>
+            <LinearGradient colors={result.won ? ['#2C2670', '#15123A'] : ['#3A1838', '#15123A']} style={StyleSheet.absoluteFill} />
+            <Text style={[styles.resultHead, { color: result.won ? C.gold : '#FF8FB0' }]}>
+              {result.won ? (puzzle.kind === 'night' ? `Night ${puzzle.night} cleared!` : 'Boss defeated!') : puzzle.kind === 'endless' ? 'Run over' : 'You fell…'}
+            </Text>
             {puzzle.kind === 'night' ? (
               <View style={styles.stars}>
-                {[1, 2, 3].map((s) => (
-                  <Text key={s} style={[styles.star, { color: s <= result.stars ? C.gold : '#3A3580' }]}>
-                    ★
-                  </Text>
-                ))}
+                {[1, 2, 3].map((s) =>
+                  s <= result.stars ? (
+                    <Animated.Text key={s} entering={ZoomIn.delay(250 + s * 280).springify()} style={[styles.star, { color: C.gold, textShadowColor: 'rgba(255,200,61,0.8)', textShadowRadius: 14 }]}>
+                      ★
+                    </Animated.Text>
+                  ) : (
+                    <Text key={s} style={[styles.star, { color: '#3A3580' }]}>
+                      ★
+                    </Text>
+                  ),
+                )}
               </View>
             ) : null}
-            <Text style={[T.body, { textAlign: 'center', marginBottom: 6 }]}>
-              Survived {fmt(result.time)} · {result.kills} defeated · level {result.level}
-            </Text>
+            <View style={styles.statRow}>
+              <Stat icon="⏱" label="survived" value={fmt(result.time)} />
+              <Stat icon="✕" label="defeated" value={<CountUp to={result.kills} style={styles.statValue} />} />
+              <Stat icon="⬆" label="level" value={String(result.level)} />
+            </View>
             {puzzle.kind === 'night' && result.won && result.stars < 3 ? <Text style={[T.body, { textAlign: 'center' }]}>Finish with more health for more stars</Text> : null}
             {puzzle.kind === 'endless' && save.bestEndless > 0 ? <Text style={[T.body, { textAlign: 'center' }]}>Best: {fmt(save.bestEndless)}</Text> : null}
-            <Text style={styles.coins}>+{result.coins} coins</Text>
-            {puzzle.kind === 'night' && result.won && puzzle.night < 12 ? <Btn title={`Next: night ${puzzle.night + 1}`} onPress={() => onNext(puzzle.night + 1)} /> : null}
-            {puzzle.kind !== 'daily' ? <Btn title={result.won && puzzle.kind === 'night' ? 'Play again' : 'Try again'} kind={result.won && puzzle.kind === 'night' && puzzle.night < 12 ? 'light' : 'primary'} onPress={restart} style={{ marginTop: 10 }} /> : null}
+            {newGlow ? (
+              <Animated.View entering={ZoomIn.delay(1100).springify()} style={[styles.unlock, { borderColor: newGlow.glow }]}>
+                <View style={[styles.unlockDot, { backgroundColor: newGlow.glow, boxShadow: `0 0 12px ${newGlow.glow}` }]} />
+                <Text style={styles.unlockText}>New hero glow: {newGlow.name}! Wear it in Upgrades</Text>
+              </Animated.View>
+            ) : null}
+            {nextWorld ? (
+              <Animated.View entering={ZoomIn.delay(1300).springify()} style={[styles.unlock, { borderColor: nextWorld.glow }]}>
+                <Text style={styles.unlockText}>🌌 World {worldOf(puzzle.kind === 'night' ? puzzle.night + 1 : 1) + 1} opened: {nextWorld.name}</Text>
+              </Animated.View>
+            ) : null}
+            <View style={styles.coinRow}>
+              <View style={styles.coinDot} />
+              <CountUp to={result.coins} style={styles.coins} prefix="+" />
+            </View>
+            {puzzle.kind === 'night' && result.won && puzzle.night < NIGHTS ? <Btn title={`Next: night ${puzzle.night + 1}`} onPress={() => onNext(puzzle.night + 1)} /> : null}
+            {puzzle.kind !== 'daily' ? <Btn title={result.won && puzzle.kind === 'night' ? 'Play again' : 'Try again'} kind={result.won && puzzle.kind === 'night' && puzzle.night < NIGHTS ? 'light' : 'primary'} onPress={restart} style={{ marginTop: 10 }} /> : null}
             <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
           </Animated.View>
         </Overlay>
@@ -337,19 +386,63 @@ function UpgradeCard({ id, owned, onPress }: { id: UpgradeId; owned: number; onP
   const isWeapon = id in WEAPONS;
   const info = id === 'heal' ? { name: 'Heal', blurb: 'Restore 40 health', icon: '♥' } : isWeapon ? WEAPONS[id as WeaponId] : PASSIVES[id as PassiveId];
   const max = isWeapon ? WEAPON_MAX : PASSIVE_MAX;
+  // weapons glow cyan, passives violet, healing pink: the kind is readable at a glance
+  const tint = id === 'heal' ? '#FF4F7B' : isWeapon ? '#4FE3FF' : '#B98CFF';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${info.name}: ${info.blurb}`} onPress={onPress} style={({ pressed }) => [styles.upgrade, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-      <Text style={styles.upIcon}>{info.icon}</Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${info.name}: ${info.blurb}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.upgrade, { borderColor: tint, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+      <View style={[styles.upIconBox, { backgroundColor: `${tint}22`, borderColor: `${tint}88` }]}>
+        <Text style={[styles.upIcon, { color: tint }]}>{info.icon}</Text>
+      </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.upName}>
           {info.name}
-          {id !== 'heal' ? (
-            <Text style={styles.upTag}>  {owned === 0 ? 'NEW' : `Lv ${owned} → ${Math.min(max, owned + 1)}`}</Text>
-          ) : null}
+          {id !== 'heal' ? <Text style={styles.upTag}>  {owned === 0 ? 'NEW' : `Lv ${owned} → ${Math.min(max, owned + 1)}`}</Text> : null}
         </Text>
         <Text style={T.body}>{info.blurb}</Text>
+        {id !== 'heal' ? (
+          <View style={styles.pips}>
+            {Array.from({ length: max }, (_, i) => (
+              <View key={i} style={[styles.pip, i < owned ? { backgroundColor: tint } : i === owned ? { backgroundColor: `${tint}77` } : null]} />
+            ))}
+          </View>
+        ) : null}
       </View>
     </Pressable>
+  );
+}
+
+/** One result number with its icon and label. */
+function Stat({ icon, label, value }: { icon: string; label: string; value: ReactNode }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statIcon}>{icon}</Text>
+      {typeof value === 'string' ? <Text style={styles.statValue}>{value}</Text> : value}
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+/** A number that counts up like a scoreboard. */
+function CountUp({ to, style, prefix = '' }: { to: number; style: object; prefix?: string }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const id = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / 900);
+      setShown(Math.round(to * (1 - (1 - k) * (1 - k))));
+      if (k >= 1) clearInterval(id);
+    }, 30);
+    return () => clearInterval(id);
+  }, [to]);
+  return (
+    <Text style={style}>
+      {prefix}
+      {shown}
+    </Text>
   );
 }
 
@@ -376,26 +469,50 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bgTop },
   top: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 14, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  xpTrack: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
-  xpFill: { height: 8, backgroundColor: '#3DFFB0' },
-  pause: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(46,41,104,0.9)', alignItems: 'center', justifyContent: 'center' },
+  meterRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lvBadge: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#1F1B4A', borderWidth: 2, borderColor: '#3DFFB0', alignItems: 'center', justifyContent: 'center' },
+  lvText: { fontFamily: FONT.bold, fontSize: 13, color: '#FFFFFF' },
+  xpTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
+  xpFill: { height: 8, borderRadius: 4 },
+  pause: { width: 44, height: 44, borderRadius: 15, backgroundColor: 'rgba(46,41,104,0.9)', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(79,227,255,0.4)', boxShadow: '0 3px 0 rgba(0,0,0,0.35)' },
   bar: { width: 5, height: 16, borderRadius: 2, backgroundColor: '#FFFFFF' },
   timer: { fontFamily: FONT.bold, fontSize: 26, color: '#FFFFFF' },
   sub: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
-  kills: { fontFamily: FONT.semi, fontSize: 16, color: C.soft, minWidth: 54, textAlign: 'right' },
-  hpTrack: { height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
-  hpFill: { height: 10, borderRadius: 5 },
-  bossTrack: { height: 16, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden', justifyContent: 'center' },
-  bossFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: '#FF2E63' },
+  killChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(20,18,60,0.8)', borderRadius: 14, paddingHorizontal: 10, height: 34, borderWidth: 1, borderColor: 'rgba(255,79,123,0.45)', minWidth: 64, justifyContent: 'center' },
+  killIcon: { fontFamily: FONT.bold, fontSize: 14, color: C.bad },
+  kills: { fontFamily: FONT.bold, fontSize: 16, color: '#FFFFFF' },
+  heart: { width: 26, textAlign: 'center', fontSize: 18, color: C.good },
+  hpTrack: { flex: 1, height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
+  hpFill: { height: 12, borderRadius: 6 },
+  hpShine: { position: 'absolute', left: 4, right: 4, top: 2, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' },
+  hpNum: { fontFamily: FONT.bold, fontSize: 13, color: '#FFFFFF', minWidth: 30, textAlign: 'right' },
+  bossTrack: { height: 18, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(255,46,99,0.6)', backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden', justifyContent: 'center' },
+  bossFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   bossText: { fontFamily: FONT.bold, fontSize: 11, color: '#FFFFFF', textAlign: 'center', letterSpacing: 2 },
   msg: { fontFamily: FONT.bold, fontSize: 22, color: C.gold, textAlign: 'center', marginTop: 8 },
-  card: { backgroundColor: C.card, borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, borderWidth: 1, borderColor: C.cardLight },
+  card: { backgroundColor: C.card, borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, borderWidth: 1.5, borderColor: 'rgba(124,108,255,0.5)', overflow: 'hidden', boxShadow: '0 16px 40px rgba(0,0,0,0.5)' },
+  lvBig: { alignSelf: 'center', backgroundColor: '#3DFFB0', borderRadius: 16, paddingHorizontal: 18, paddingVertical: 4, boxShadow: '0 0 18px rgba(61,255,176,0.6)', marginBottom: 6 },
+  lvBigText: { fontFamily: FONT.bold, fontSize: 22, color: '#06261A', letterSpacing: 2 },
+  resultHead: { fontFamily: FONT.bold, fontSize: 28, textAlign: 'center' },
+  statRow: { flexDirection: 'row', gap: 8, marginVertical: 10 },
+  stat: { flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, paddingVertical: 8 },
+  statIcon: { fontSize: 16, color: C.hero },
+  statValue: { fontFamily: FONT.bold, fontSize: 22, color: '#FFFFFF' },
+  statLabel: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
+  unlock: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8, backgroundColor: 'rgba(255,255,255,0.06)' },
+  unlockDot: { width: 18, height: 18, borderRadius: 9 },
+  unlockText: { flex: 1, fontFamily: FONT.bold, fontSize: 14, color: '#FFFFFF' },
+  coinRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginVertical: 10 },
+  coinDot: { width: 20, height: 20, borderRadius: 10, backgroundColor: C.gold, borderWidth: 3, borderColor: '#E59A00' },
+  pips: { flexDirection: 'row', gap: 3, marginTop: 6 },
+  pip: { flex: 1, maxWidth: 18, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)' },
+  upIconBox: { width: 50, height: 50, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   para: { textAlign: 'center', marginVertical: 14 },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 6 },
   star: { fontSize: 44 },
-  coins: { fontFamily: FONT.bold, fontSize: 22, color: C.gold, textAlign: 'center', marginVertical: 10 },
-  upgrade: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.cardLight, borderRadius: 18, padding: 14, marginBottom: 10 },
-  upIcon: { fontSize: 30, width: 40, textAlign: 'center', color: C.hero },
+  coins: { fontFamily: FONT.bold, fontSize: 24, color: C.gold },
+  upgrade: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(46,41,104,0.85)', borderRadius: 18, padding: 12, marginBottom: 10, borderWidth: 1.5 },
+  upIcon: { fontSize: 26, textAlign: 'center' },
   upName: { fontFamily: FONT.bold, fontSize: 18, color: '#FFFFFF' },
   upTag: { fontFamily: FONT.semi, fontSize: 13, color: C.gold },
 });

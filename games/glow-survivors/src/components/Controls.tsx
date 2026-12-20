@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { vibrate } from '../sound';
 import { Accelerometer } from 'expo-sensors';
 import { toScreen, useScreenTurn } from '../screen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +9,7 @@ import { C, FONT } from '../theme';
 
 export const CONTROL_MODES: { key: ControlMode; label: string; hint: string }[] = [
   { key: 'joystick', label: 'Joystick', hint: 'Touch anywhere and drag: the stick appears under your thumb' },
-  { key: 'buttons', label: 'Buttons', hint: 'Arrow buttons at the bottom; press two for diagonals' },
+  { key: 'buttons', label: 'Buttons', hint: 'A direction pad at the bottom; slide your thumb between two arrows for diagonals' },
   { key: 'tilt', label: 'Tilt', hint: 'Tilt the phone to steer; tap the dot to centre' },
 ];
 
@@ -73,45 +74,73 @@ function FloatingStick({ setMove, active }: Omit<Props, 'mode'>) {
   );
 }
 
-/* ---------- Buttons: a D-pad (two arrows together make a diagonal) ---------- */
+/* ---------- Buttons: one D-pad your thumb rolls across ----------
+   It is a single touch area (not four buttons), so diagonals need just one finger:
+   Android sends a second finger to the first button it touched, so two separate buttons could never work together. */
+const PAD = 190;
 function DPad({ setMove, active }: Omit<Props, 'mode'>) {
   const insets = useSafeAreaInsets();
-  const held = useRef({ u: false, d: false, l: false, r: false });
-  const update = () => {
-    const h = held.current;
-    setMove((h.r ? 1 : 0) - (h.l ? 1 : 0), (h.d ? 1 : 0) - (h.u ? 1 : 0));
-  };
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const rect = useRef({ x: 0, y: 0 });
+  const [held, setHeld] = useState({ x: 0, y: 0 });
+  const last = useRef({ x: 0, y: 0 });
+  const dir = active ? held : { x: 0, y: 0 }; // when the game pauses, the pad shows nothing pressed
   useEffect(() => {
-    if (!active) {
-      held.current = { u: false, d: false, l: false, r: false };
-      setMove(0, 0);
-    }
+    if (!active) setMove(0, 0);
   }, [active, setMove]);
-  const key = (k: 'u' | 'd' | 'l' | 'r', icon: string, label: string) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPressIn={() => {
-        held.current[k] = true;
-        update();
-      }}
-      onPressOut={() => {
-        held.current[k] = false;
-        update();
-      }}
-      style={({ pressed }) => [styles.arrow, pressed && { backgroundColor: C.accent }]}>
-      <Text style={styles.arrowText}>{icon}</Text>
-    </Pressable>
-  );
-  return (
-    <View style={[styles.dpad, { left: insets.left + 14 }]} pointerEvents="box-none">
-      <View style={styles.dpadRow}>{key('u', '▲', 'Move up')}</View>
-      <View style={styles.dpadRow}>
-        {key('l', '◀', 'Move left')}
-        <View style={styles.arrowGap} />
-        {key('r', '▶', 'Move right')}
+  const measure = () => ref.current?.measure((_x, _y, _w, _h, pageX, pageY) => (rect.current = { x: pageX, y: pageY }));
+  const at = (e: GestureResponderEvent) => {
+    const dx = e.nativeEvent.pageX - rect.current.x - PAD / 2;
+    const dy = e.nativeEvent.pageY - rect.current.y - PAD / 2;
+    if (Math.hypot(dx, dy) < 16) return { x: 0, y: 0 }; // the middle: stand still
+    // eight directions: the nearest of the 8 compass points
+    const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+    return { x: Math.round(Math.cos(a)), y: Math.round(Math.sin(a)) };
+  };
+  const press = (e: GestureResponderEvent) => {
+    const d = at(e);
+    if (d.x === last.current.x && d.y === last.current.y) return;
+    last.current = d;
+    vibrate.tap(); // a small click each time the direction changes
+    setHeld(d);
+    setMove(d.x, d.y);
+  };
+  const release = () => {
+    last.current = { x: 0, y: 0 };
+    setHeld({ x: 0, y: 0 });
+    setMove(0, 0);
+  };
+  const arrow = (x: number, y: number, icon: string, pos: object) => {
+    const on = (x !== 0 && dir.x === x) || (y !== 0 && dir.y === y);
+    return (
+      <View style={[styles.arrow, pos, on && styles.arrowOn]} pointerEvents="none">
+        <Text style={[styles.arrowText, on && { color: '#06261A' }]}>{icon}</Text>
       </View>
-      <View style={styles.dpadRow}>{key('d', '▼', 'Move down')}</View>
+    );
+  };
+  return (
+    <View
+      ref={ref}
+      onLayout={measure}
+      style={[styles.dpad, { left: insets.left + 14 }]}
+      onStartShouldSetResponder={() => active}
+      onMoveShouldSetResponder={() => active}
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) => {
+        measure();
+        press(e);
+      }}
+      onResponderMove={press}
+      onResponderRelease={release}
+      onResponderTerminate={release}
+      accessible
+      accessibilityLabel="Direction pad: press an arrow, or between two arrows for a diagonal">
+      <View style={styles.padRing} pointerEvents="none" />
+      {arrow(0, -1, '▲', { top: 6, left: PAD / 2 - 31 })}
+      {arrow(0, 1, '▼', { bottom: 6, left: PAD / 2 - 31 })}
+      {arrow(-1, 0, '◀', { left: 6, top: PAD / 2 - 31 })}
+      {arrow(1, 0, '▶', { right: 6, top: PAD / 2 - 31 })}
+      <View style={[styles.nub, { transform: [{ translateX: dir.x * 14 }, { translateY: dir.y * 14 }] }]} pointerEvents="none" />
     </View>
   );
 }
@@ -210,11 +239,12 @@ function TiltDot({ setMove, active }: Omit<Props, 'mode'>) {
 const styles = StyleSheet.create({
   base: { position: 'absolute', width: STICK, height: STICK, borderRadius: STICK / 2, backgroundColor: 'rgba(79,227,255,0.12)', borderWidth: 2, borderColor: 'rgba(79,227,255,0.45)', alignItems: 'center', justifyContent: 'center' },
   knob: { width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: 'rgba(79,227,255,0.65)' },
-  dpad: { position: 'absolute', left: 14, bottom: 22, alignItems: 'center', gap: 4 },
-  dpadRow: { flexDirection: 'row', gap: 4, justifyContent: 'center' },
-  arrow: { width: 62, height: 62, borderRadius: 20, backgroundColor: 'rgba(46,41,104,0.9)', borderWidth: 2, borderColor: 'rgba(79,227,255,0.4)', alignItems: 'center', justifyContent: 'center' },
+  dpad: { position: 'absolute', left: 14, bottom: 22, width: PAD, height: PAD },
+  padRing: { position: 'absolute', left: 8, top: 8, right: 8, bottom: 8, borderRadius: PAD, backgroundColor: 'rgba(20,18,60,0.55)', borderWidth: 2, borderColor: 'rgba(79,227,255,0.25)' },
+  arrow: { position: 'absolute', width: 62, height: 62, borderRadius: 20, backgroundColor: 'rgba(46,41,104,0.92)', borderWidth: 2, borderColor: 'rgba(79,227,255,0.4)', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 0 rgba(0,0,0,0.35)' },
+  arrowOn: { backgroundColor: '#3DFFB0', borderColor: '#BFFFE6', boxShadow: '0 0 16px rgba(61,255,176,0.7)' },
   arrowText: { fontSize: 22, color: '#FFFFFF' },
-  arrowGap: { width: 62, height: 62 },
+  nub: { position: 'absolute', left: PAD / 2 - 16, top: PAD / 2 - 16, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(79,227,255,0.35)', borderWidth: 2, borderColor: 'rgba(79,227,255,0.7)' },
   tiltBox: { position: 'absolute', left: 14, bottom: 22, alignItems: 'center', gap: 4, maxWidth: 220 },
   tiltRing: { width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: 'rgba(79,227,255,0.45)', backgroundColor: 'rgba(79,227,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   tiltDot: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.hero },

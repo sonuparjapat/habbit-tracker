@@ -94,8 +94,11 @@ export function Btn({ title, sub, onPress, kind = 'primary', disabled, style }: 
         onPress();
       }}
       style={({ pressed }) => [styles.btn, primary ? styles.primary : styles.light, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
-      <Text style={[styles.btnText, { color: primary ? '#FFFFFF' : C.ink }]}>{title}</Text>
-      {sub ? <Text style={[styles.btnSub, { color: primary ? '#E3DCFF' : C.soft }]}>{sub}</Text> : null}
+      {/* glossy neon face: a gradient with a soft shine across the top */}
+      <LinearGradient colors={primary ? ['#5CFFE4', '#14D6B8', '#00A891'] : ['#37327E', '#1F1B4A']} style={[StyleSheet.absoluteFill, { borderRadius: 22 }]} />
+      <View style={styles.shine} pointerEvents="none" />
+      <Text style={[styles.btnText, { color: primary ? '#03231E' : C.ink }]}>{title}</Text>
+      {sub ? <Text style={[styles.btnSub, { color: primary ? '#064A40' : C.soft }]}>{sub}</Text> : null}
     </Pressable>
   );
 }
@@ -131,9 +134,10 @@ export const T = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  btn: { borderRadius: 22, paddingVertical: 16, paddingHorizontal: 22, alignItems: 'center', minHeight: 56, justifyContent: 'center' },
-  primary: { backgroundColor: C.accent, boxShadow: '0 6px 0 #4B34C9' },
-  light: { backgroundColor: C.card, boxShadow: '0 4px 0 rgba(0,0,0,0.35)' },
+  btn: { borderRadius: 22, paddingVertical: 16, paddingHorizontal: 22, alignItems: 'center', minHeight: 56, justifyContent: 'center', overflow: 'hidden' },
+  shine: { position: 'absolute', left: 12, right: 12, top: 4, height: '38%', borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)' },
+  primary: { backgroundColor: C.accent, boxShadow: '0 6px 0 #006355, 0 0 22px rgba(20,214,184,0.35)' },
+  light: { backgroundColor: C.card, borderWidth: 1, borderColor: 'rgba(124,108,255,0.35)', boxShadow: '0 4px 0 rgba(0,0,0,0.35)' },
   btnText: { fontFamily: FONT.bold, fontSize: 20 },
   btnSub: { fontFamily: FONT.body, fontSize: 14, marginTop: 2 },
   icon: { width: 52, height: 52, borderRadius: 18, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 0 rgba(0,0,0,0.35)' },

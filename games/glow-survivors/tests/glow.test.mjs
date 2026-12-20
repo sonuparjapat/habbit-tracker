@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createRun, step, chooseUpgrade, noMeta, starsFor, dailySeed, nightLength, hpMul, spawnRate, xpNeed,
   MAX_ENEMIES, MAX_GEMS, NIGHTS, WEAPON_MAX, PASSIVE_MAX, kindWeights, metaCost, META_MAX, makeRng,
+  toughness, isHard, worldOf, WORLD_SIZE,
 } from '../src/engine/glow.ts';
 import { playBot, sample } from './bot.mjs';
 
@@ -154,4 +155,27 @@ test('coins are earned for kills, time and wins; shop prices only go up', () => 
   assert.ok(r.coins > 20);
   for (const k of Object.keys(META_MAX)) for (let l = 1; l < META_MAX[k]; l++) assert.ok(metaCost(k, l) > metaCost(k, l - 1));
   assert.ok(xpNeed(10) > xpNeed(5) && xpNeed(5) > xpNeed(2));
+});
+
+test('600 nights in worlds of 12: each world climbs, starts a bit tougher than the last, and ends on its hardest night', () => {
+  assert.ok(NIGHTS >= 500, 'at least 500 nights');
+  for (let n = 1; n <= 12; n++) assert.equal(toughness(n), n, 'the first 12 nights keep their tested tuning');
+  const worlds = Math.ceil(NIGHTS / WORLD_SIZE);
+  for (let w = 1; w < worlds; w++) {
+    const first = w * WORLD_SIZE + 1;
+    const last = Math.min(NIGHTS, first + WORLD_SIZE - 1);
+    for (let n = first + 1; n <= last; n++) assert.ok(toughness(n) > toughness(n - 1), `night ${n} is tougher than night ${n - 1}`);
+    if (w > 1) assert.ok(toughness(first) > toughness(first - WORLD_SIZE), `world ${w + 1} starts tougher than world ${w}`);
+    assert.ok(isHard(last) && worldOf(last) === w, `night ${last} is the Hard boss night of world ${w + 1}`);
+  }
+  // it levels off, so the last nights stay winnable
+  assert.ok(toughness(NIGHTS) < 16);
+});
+
+test('a strong hero with full upgrades can still win the late Hard nights', () => {
+  const full = { health: 5, damage: 5, speed: 5, magnet: 5, head: 3 };
+  for (const n of [240, NIGHTS]) {
+    const wins = winRate(sample(n, seeds, { skill: 0.9 }, full));
+    assert.ok(wins >= 0.33, `night ${n}: won ${wins}`);
+  }
 });

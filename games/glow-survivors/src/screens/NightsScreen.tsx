@@ -1,52 +1,94 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { IconBtn, Screen, T } from '../components/ui';
-import { NIGHTS, hpMul, nightLength } from '../engine/glow';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { IconBtn, Screen } from '../components/ui';
+import { NIGHTS, WORLD_SIZE, isHard, worldOf } from '../engine/glow';
 import { play, vibrate } from '../sound';
 import { useSave } from '../store';
-import { C, FONT } from '../theme';
+import { C, FONT, WORLDS, worldTheme } from '../theme';
 
-/** The twelve nights, each ending with a boss. */
+const WORLD_COUNT = Math.ceil(NIGHTS / WORLD_SIZE);
+
+/** The night map: 600 nights in worlds of 12. Each world has its own colour and ends with a Hard boss night. */
 export function NightsScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (night: number) => void }) {
   const save = useSave();
+  const { width, height } = useWindowDimensions();
+  const wide = width > height;
   const cleared = Math.min(NIGHTS, save.unlocked - 1);
+  const [world, setWorld] = useState(worldOf(Math.min(NIGHTS, save.unlocked)));
+  const theme = worldTheme(world);
+  const first = world * WORLD_SIZE + 1;
+  const nights = Array.from({ length: WORLD_SIZE }, (_, i) => first + i).filter((n) => n <= NIGHTS);
+  const worldStars = nights.reduce((a, n) => a + (save.stars[String(n)] ?? 0), 0);
+  const glowIndex = world + 1; // clearing this world earns this glow
+  const go = (d: number) => {
+    play('tap');
+    vibrate.tap();
+    setWorld((w) => Math.max(0, Math.min(WORLD_COUNT - 1, w + d)));
+  };
+  const node = (wide ? Math.min(78, (width - 120) / 6 - 12) : Math.min(78, (width - 60) / 4 - 12)) | 0;
+
   return (
     <Screen>
       <View style={styles.top}>
         <IconBtn icon="‹" label="Back" onPress={onBack} />
         <View style={{ alignItems: 'center' }}>
-          <Text style={T.h2}>Nights</Text>
+          <Text style={styles.title}>Night map</Text>
           <Text style={styles.sub}>
             {cleared} of {NIGHTS} cleared
           </Text>
         </View>
         <View style={{ width: 52 }} />
       </View>
-      <ScrollView contentContainerStyle={{ paddingVertical: 16, gap: 10 }}>
-        {Array.from({ length: NIGHTS }, (_, i) => i + 1).map((n) => {
+
+      {/* the world, with arrows to the previous and next ones */}
+      <View style={[styles.worldBar, { borderColor: theme.glow }]}>
+        <LinearGradient colors={[theme.neb[0], '#15123A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <IconBtn icon="‹" label="Previous world" onPress={() => go(-1)} disabled={world === 0} />
+        <Animated.View key={world} entering={FadeIn.duration(250)} style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={styles.worldName}>
+            World {world + 1} · <Text style={{ color: theme.glow }}>{theme.name}</Text>
+          </Text>
+          <Text style={styles.worldSub}>
+            ★ {worldStars}/{nights.length * 3}
+            {glowIndex < WORLDS.length ? `  ·  clear it to earn the ${WORLDS[glowIndex].name} glow` : ''}
+          </Text>
+        </Animated.View>
+        <IconBtn icon="›" label="Next world" onPress={() => go(1)} disabled={world >= WORLD_COUNT - 1} />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.grid}>
+        {nights.map((n) => {
           const locked = n > save.unlocked;
-          const current = n === save.unlocked && n <= NIGHTS;
+          const current = n === save.unlocked;
           const stars = save.stars[String(n)] ?? 0;
-          const len = nightLength(n);
+          const hard = isHard(n);
           return (
             <Pressable
               key={n}
               disabled={locked}
               accessibilityRole="button"
-              accessibilityLabel={`Night ${n}${locked ? ', locked' : `, ${stars} stars`}`}
+              accessibilityLabel={`Night ${n}${hard ? ', hard' : ''}${locked ? ', locked' : `, ${stars} stars`}`}
               onPress={() => {
                 play('tap');
                 vibrate.tap();
                 onPlay(n);
               }}
-              style={[styles.card, locked ? styles.locked : current ? styles.current : null]}>
-              <Text style={[styles.num, { color: locked ? '#6D66B8' : '#FFFFFF' }]}>{n}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.name, { color: locked ? '#6D66B8' : '#FFFFFF' }]}>Night {n}</Text>
-                <Text style={[styles.meta, { color: locked ? '#6D66B8' : C.soft }]}>
-                  Boss at {Math.floor(len / 60)}:{String(len % 60).padStart(2, '0')} · enemies ×{hpMul(n).toFixed(1)} tough
-                </Text>
+              style={({ pressed }) => [{ width: node + 12, alignItems: 'center', gap: 3, transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+              <View
+                style={[
+                  styles.node,
+                  { width: node, height: node, borderRadius: node / 2, borderColor: hard ? C.bad : theme.glow },
+                  locked && styles.nodeLocked,
+                  current && { borderWidth: 3, boxShadow: `0 0 18px ${theme.glow}` },
+                  !locked && !current && stars > 0 && { backgroundColor: `${theme.neb[0]}` },
+                ]}>
+                {current ? <LinearGradient colors={[theme.glow, theme.neb[0]]} style={[StyleSheet.absoluteFill, { borderRadius: node / 2, opacity: 0.55 }]} /> : null}
+                {locked ? <Text style={styles.lock}>🔒</Text> : <Text style={styles.num}>{n}</Text>}
+                {hard && !locked ? <Text style={styles.skull}>☠</Text> : null}
               </View>
-              <Text style={[styles.stars, { color: C.gold }]}>{locked ? '🔒' : '★'.repeat(stars) + '☆'.repeat(3 - stars)}</Text>
+              <Text style={styles.stars}>{locked ? (hard ? 'HARD' : ' ') : '★'.repeat(stars) + '☆'.repeat(3 - stars)}</Text>
             </Pressable>
           );
         })}
@@ -57,12 +99,16 @@ export function NightsScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontFamily: FONT.bold, fontSize: 22, color: '#FFFFFF', letterSpacing: 1 },
   sub: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.card, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1, borderColor: C.cardLight },
-  current: { backgroundColor: C.accentDark, borderColor: C.accent },
-  locked: { backgroundColor: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.06)' },
-  num: { fontFamily: FONT.bold, fontSize: 30, width: 44, textAlign: 'center' },
-  name: { fontFamily: FONT.bold, fontSize: 18 },
-  meta: { fontFamily: FONT.body, fontSize: 13 },
-  stars: { fontFamily: FONT.bold, fontSize: 18, letterSpacing: 1 },
+  worldBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, padding: 8, borderRadius: 22, borderWidth: 1.5, overflow: 'hidden' },
+  worldName: { fontFamily: FONT.bold, fontSize: 18, color: '#FFFFFF', textAlign: 'center' },
+  worldSub: { fontFamily: FONT.body, fontSize: 12, color: '#DCD8FF', textAlign: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, paddingVertical: 16 },
+  node: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, backgroundColor: 'rgba(31,27,74,0.9)', overflow: 'hidden' },
+  nodeLocked: { borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.04)' },
+  num: { fontFamily: FONT.bold, fontSize: 22, color: '#FFFFFF' },
+  lock: { fontSize: 18, opacity: 0.7 },
+  skull: { position: 'absolute', bottom: 4, fontSize: 12, color: C.bad },
+  stars: { fontFamily: FONT.bold, fontSize: 13, color: C.gold, letterSpacing: 1 },
 });

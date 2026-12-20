@@ -3,11 +3,11 @@
  * Plain TypeScript (no JSX), so tests/world.test.mjs can draw it with a strict fake Skia.
  */
 import { createPicture, PaintStyle, Skia, type SkCanvas, type SkPaint, type SkPath, type SkPicture } from '@shopify/react-native-skia';
-import { ORBIT, PLAYER_R, lvlOf, type Enemy, type World } from '../engine/glow.ts';
-import { C, ENEMY } from '../theme.ts';
+import { ORBIT, PLAYER_R, lvlOf, worldOf, type Enemy, type World } from '../engine/glow.ts';
+import { C, ENEMY, worldTheme } from '../theme.ts';
 
 /** The playing field. The engine runs in world units; this draws them with Skia, one picture per frame. */
-export type View2 = { w: number; h: number; scale: number; lowFx: boolean };
+export type View2 = { w: number; h: number; scale: number; lowFx: boolean; glow?: string };
 
 // Paints and paths are made once and reused every frame (making them 60 times a second would be slow)
 let fillP: SkPaint | null = null;
@@ -45,7 +45,17 @@ const stroke = (hex: string, width: number, a = 1) => {
   return strokeP!;
 };
 
-function drawEnemy(c: SkCanvas, e: Enemy, sx: number, sy: number, k: number, lowFx: boolean) {
+/** Two little eyes that look at the hero: they make every enemy a character, not a dot. */
+function eyes(c: SkCanvas, sx: number, sy: number, r: number, look: number, gap = 0.34) {
+  const lx = Math.cos(look) * r * 0.12;
+  const ly = Math.sin(look) * r * 0.12;
+  for (const side of [-1, 1]) {
+    c.drawCircle(sx + side * r * gap, sy - r * 0.08, r * 0.26, fill('#FFFFFF', 0.95));
+    c.drawCircle(sx + side * r * gap + lx, sy - r * 0.08 + ly, r * 0.13, fill('#14061F'));
+  }
+}
+
+function drawEnemy(c: SkCanvas, e: Enemy, sx: number, sy: number, k: number, lowFx: boolean, look: number) {
   const r = e.r * k;
   const color = e.hurt > 0 ? '#FFFFFF' : ENEMY[e.kind];
   if (!lowFx && e.kind !== 'mini') c.drawCircle(sx, sy, r * 1.6, fill(ENEMY[e.kind], 0.16)); // soft glow
@@ -66,7 +76,7 @@ function drawEnemy(c: SkCanvas, e: Enemy, sx: number, sy: number, k: number, low
     }
     case 'dasher': {
       c.drawCircle(sx, sy, r, fill(color));
-      c.drawCircle(sx, sy, r * 0.5, fill('#2A1500', 0.6));
+      eyes(c, sx, sy, r, look, 0.3);
       if (e.state === 1) c.drawCircle(sx, sy, r * (1.5 + 0.4 * Math.sin(e.timer * 30)), stroke('#FFFFFF', 2, 0.9)); // winding up
       if (e.state === 2) c.drawCircle(sx, sy, r * 1.25, stroke('#FFFFFF', 2, 0.6));
       break;
@@ -81,15 +91,24 @@ function drawEnemy(c: SkCanvas, e: Enemy, sx: number, sy: number, k: number, low
       c.drawCircle(sx, sy, r * 1.35, fill(color, 0.18));
       c.drawCircle(sx, sy, r, fill(color));
       c.drawCircle(sx, sy, r * 0.7, stroke('#FFFFFF', 3, 0.5));
-      c.drawCircle(sx - r * 0.3, sy - r * 0.12, r * 0.16, fill('#1A0010'));
-      c.drawCircle(sx + r * 0.3, sy - r * 0.12, r * 0.16, fill('#1A0010'));
+      // angry eyes and a crown of spikes
+      eyes(c, sx, sy, r, look, 0.32);
+      c.drawLine(sx - r * 0.55, sy - r * 0.45, sx - r * 0.15, sy - r * 0.3, stroke('#1A0010', 4, 0.9));
+      c.drawLine(sx + r * 0.55, sy - r * 0.45, sx + r * 0.15, sy - r * 0.3, stroke('#1A0010', 4, 0.9));
+      for (let j = 0; j < 5; j++) {
+        const a = -Math.PI / 2 + (j - 2) * 0.42;
+        c.drawCircle(sx + Math.cos(a) * r * 1.08, sy + Math.sin(a) * r * 1.08, r * 0.13, fill('#FFD23D'));
+      }
       break;
     }
     default: {
       c.drawCircle(sx, sy, r, fill(color));
-      c.drawCircle(sx, sy, r * 0.38, fill('#1A0010', 0.55));
+      if (e.kind === 'mini') c.drawCircle(sx, sy, r * 0.38, fill('#1A0010', 0.55));
+      else eyes(c, sx, sy, r, look);
     }
   }
+  // a soft shine on the top left gives every enemy a rounded, solid look
+  if (e.kind !== 'mini') c.drawCircle(sx - r * 0.35, sy - r * 0.42, r * 0.22, fill('#FFFFFF', 0.35));
   if (e.kind === 'tank' || e.kind === 'boss') {
     const f = Math.max(0, e.hp / e.maxHp);
     c.drawRect(Skia.XYWHRect(sx - r, sy - r - 8, r * 2, 4), fill('#000000', 0.5));
@@ -112,12 +131,17 @@ export function drawWorld(w: World, v: View2): SkPicture {
     const py = w.player.y;
     const ox = v.w / 2 - px * k;
     const oy = v.h / 2 - py * k;
-    const X = (x: number) => x * k + ox;
-    const Y = (y: number) => y * k + oy;
+    // a short shake right after the hero is hit
+    const kick = Math.max(0, w.player.iframes - 0.5) * 40;
+    const ox2 = kick > 0 ? Math.sin(w.t * 90) * kick : 0;
+    const oy2 = kick > 0 ? Math.cos(w.t * 77) * kick : 0;
+    const theme = worldTheme(w.cfg.mode === 'night' ? worldOf(w.cfg.night) : w.cfg.mode === 'daily' ? 2 : 7);
+    const X = (x: number) => x * k + ox + ox2;
+    const Y = (y: number) => y * k + oy + oy2;
 
     // deep space: soft nebula clouds and far stars move slower than the field, so they feel far away
     if (!v.lowFx) {
-      const NEB = ['#2A1A6E', '#0E4A5A', '#4A1A5A'];
+      const NEB = theme.neb;
       const spanX = v.w + 700;
       const spanY = v.h + 700;
       for (let i = 0; i < 3; i++) {
@@ -150,13 +174,13 @@ export function drawWorld(w: World, v: View2): SkPicture {
             tri.lineTo(bx, dy - hgt);
             tri.lineTo(bx + 5 * k, dy);
             tri.close();
-            c.drawPath(tri.build(), fill(j === 1 ? '#5A4AB0' : '#3A3480', 0.55));
+            c.drawPath(tri.build(), fill(j === 1 ? theme.rock[0] : theme.rock[1], 0.55));
           }
         } else {
-          c.drawCircle(dx, dy, 26 * k, stroke('#3A3480', 3 * k, 0.5)); // an old stone ring
+          c.drawCircle(dx, dy, 26 * k, stroke(theme.rock[1], 3 * k, 0.5)); // an old stone ring
           for (let j = 0; j < 5; j++) {
             const a = (j / 5) * Math.PI * 2 + r;
-            c.drawCircle(dx + Math.cos(a) * 26 * k, dy + Math.sin(a) * 26 * k, 4 * k, fill('#4A4290', 0.6));
+            c.drawCircle(dx + Math.cos(a) * 26 * k, dy + Math.sin(a) * 26 * k, 4 * k, fill(theme.rock[0], 0.6));
           }
         }
       }
@@ -172,8 +196,16 @@ export function drawWorld(w: World, v: View2): SkPicture {
     // gems
     for (const g of w.gems) {
       const big = g.v >= 10 ? 1.9 : g.v >= 3 ? 1.4 : 1;
-      c.drawCircle(X(g.x), Y(g.y), 4.2 * k * big, fill('#3DFFB0', 0.9));
-      if (!v.lowFx) c.drawCircle(X(g.x), Y(g.y), 8 * k * big, fill('#3DFFB0', 0.14));
+      const gc = g.v >= 10 ? '#FFC83D' : g.v >= 3 ? '#4FE3FF' : '#3DFFB0'; // bigger gems have their own colour
+      const gx = X(g.x);
+      const gy = Y(g.y) + Math.sin(w.t * 4 + g.x) * 1.5 * k; // a gentle bob
+      if (!v.lowFx) c.drawCircle(gx, gy, 9 * k * big, fill(gc, 0.16));
+      c.save();
+      c.translate(gx, gy);
+      c.scale(4 * k * big, 5.4 * k * big);
+      c.drawPath(diamond!, fill(gc));
+      c.restore();
+      c.drawCircle(gx - 1.2 * k * big, gy - 1.6 * k * big, 1.1 * k * big, fill('#FFFFFF', 0.85));
     }
 
     // enemy shots
@@ -187,7 +219,7 @@ export function drawWorld(w: World, v: View2): SkPicture {
       const sx = X(e.x);
       const sy = Y(e.y);
       if (sx < -40 || sy < -40 || sx > v.w + 40 || sy > v.h + 40) continue; // off screen: skip
-      drawEnemy(c, e, sx, sy, k, v.lowFx);
+      drawEnemy(c, e, sx, sy, k, v.lowFx, Math.atan2(py - e.y, px - e.x));
     }
 
     // effects
@@ -218,12 +250,23 @@ export function drawWorld(w: World, v: View2): SkPicture {
 
     // the hero (blinks while protected after a hit)
     const blink = w.player.iframes > 0 && Math.floor(w.t * 16) % 2 === 0;
+    const hero = v.glow ?? C.hero;
     if (!blink) {
-      c.drawCircle(X(px), Y(py), PLAYER_R * 2.4 * k, fill(C.hero, 0.14));
-      c.drawCircle(X(px), Y(py), PLAYER_R * 1.5 * k, fill(C.hero, 0.3));
+      const pulse = 1 + Math.sin(w.t * 5) * 0.08;
+      c.drawCircle(X(px), Y(py), PLAYER_R * 2.6 * k * pulse, fill(hero, 0.12));
+      c.drawCircle(X(px), Y(py), PLAYER_R * 1.6 * k, fill(hero, 0.3));
+      c.drawCircle(X(px), Y(py), PLAYER_R * 1.9 * k * pulse, stroke(hero, 1.5, 0.5));
       c.drawCircle(X(px), Y(py), PLAYER_R * k, fill('#FFFFFF'));
-      c.drawCircle(X(px), Y(py), PLAYER_R * 0.72 * k, fill(C.hero));
+      c.drawCircle(X(px), Y(py), PLAYER_R * 0.72 * k, fill(hero));
+      c.drawCircle(X(px) - PLAYER_R * 0.3 * k, Y(py) - PLAYER_R * 0.32 * k, PLAYER_R * 0.2 * k, fill('#FFFFFF', 0.8));
       c.drawCircle(X(px + Math.cos(w.player.face) * 3.2), Y(py + Math.sin(w.player.face) * 3.2), 2.2 * k, fill('#0B0A1F'));
+    }
+
+    // low health: the screen edges glow red and pulse
+    const hpf = w.player.hp / w.player.maxHp;
+    if (hpf < 0.3 && w.state === 'play') {
+      const a = (0.3 - hpf) * 1.6 * (0.6 + 0.4 * Math.sin(w.t * 8));
+      for (let i = 0; i < 4; i++) c.drawRect(Skia.XYWHRect(i * 6, i * 6, v.w - i * 12, v.h - i * 12), stroke(C.bad, 12, a * (1 - i * 0.22)));
     }
   }, Skia.XYWHRect(0, 0, v.w, v.h));
 }

@@ -19,6 +19,7 @@ export type Save = {
   bestEndless: number; // seconds
   daily: { last: string | null; streak: number; best: number; score: number }; // score = best kills today
   seenIntro: boolean;
+  glow: number; // the hero's glow colour (index into WORLDS)
   settings: Settings;
 };
 
@@ -31,6 +32,7 @@ const fresh = (): Save => ({
   bestEndless: 0,
   daily: { last: null, streak: 0, best: 0, score: 0 },
   seenIntro: false,
+  glow: 0,
   settings: { music: true, sound: true, vibration: true, lowFx: false, controls: 'joystick', screen: 'upright' },
 });
 
@@ -132,3 +134,11 @@ export function resetProgress() {
   set({ ...fresh(), settings: state.settings });
 }
 export const totalStars = (s: Save) => Object.values(s.stars).reduce((a, b) => a + b, 0);
+
+/** Glow colours: the first is free; clearing world i (night 12·i) earns glow i. */
+export const glowOpen = (save: Save, i: number) => i === 0 || save.unlocked > 12 * i;
+export function selectGlow(i: number) {
+  if (!glowOpen(state, i) || state.glow === i) return false;
+  set({ ...state, glow: i });
+  return true;
+}

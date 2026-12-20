@@ -96,7 +96,9 @@ const SCREENS = [
 ];
 
 test('every night, endless and daily draw with no bad values (strict like native Skia)', () => {
-  const cfgs = [...Array.from({ length: NIGHTS }, (_, i) => ({ mode: 'night', night: i + 1, seed: 11 + i, meta: noMeta() })), { mode: 'endless', night: 1, seed: 5, meta: noMeta() }, { mode: 'daily', night: 1, seed: 9, meta: noMeta() }];
+  // the first 12 nights, the first and the Hard last night of every world colour, and the very last nights
+  const picks = [...Array.from({ length: 12 }, (_, i) => i + 1), ...Array.from({ length: 8 }, (_, w) => [12 * w + 13, 12 * w + 24]).flat(), 300, NIGHTS - 1, NIGHTS];
+  const cfgs = [...picks.map((n) => ({ mode: 'night', night: n, seed: 11 + n, meta: noMeta() })), { mode: 'endless', night: 1, seed: 5, meta: noMeta() }, { mode: 'daily', night: 1, seed: 9, meta: noMeta() }];
   for (const cfg of cfgs) {
     let f = 0;
     playBot(cfg, {
@@ -108,7 +110,7 @@ test('every night, endless and daily draw with no bad values (strict like native
         const scale = sh / 560;
         setView(w, sw / scale / 2, 560 / 2);
         for (const lowFx of [false, true]) {
-          assert.doesNotThrow(() => drawWorld(w, { w: sw, h: sh, scale, lowFx }), `${cfg.mode} ${cfg.night} at ${w.t.toFixed(1)}s on ${sw}×${sh}`);
+          assert.doesNotThrow(() => drawWorld(w, { w: sw, h: sh, scale, lowFx, glow: ['#FF8A3D', '#4FE3FF', undefined][f % 3] }), `${cfg.mode} ${cfg.night} at ${w.t.toFixed(1)}s on ${sw}×${sh}`);
         }
       },
     });

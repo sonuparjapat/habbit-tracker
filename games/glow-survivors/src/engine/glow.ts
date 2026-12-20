@@ -124,11 +124,26 @@ export const ENEMY_BASE: Record<EnemyKind, { hp: number; speed: number; r: numbe
 
 export const MAX_ENEMIES = 160; // keeps old phones smooth
 export const MAX_GEMS = 120;
-export const NIGHTS = 12;
+export const NIGHTS = 600;
+/** Nights come in worlds of 12; each world has its own colours, and its last night is a Hard boss night. */
+export const WORLD_SIZE = 12;
+export const worldOf = (n: number) => Math.floor((n - 1) / WORLD_SIZE); // 0 = the first world
+export const isHard = (n: number) => n > WORLD_SIZE && n % WORLD_SIZE === 0;
+/**
+ * How tough night n is. The first 12 nights are 1..12. After that each world climbs from easy-ish to hard,
+ * every new world starts a little tougher than the one before, and it levels off so a strong hero can always win.
+ */
+export function toughness(n: number) {
+  if (n <= WORLD_SIZE) return n;
+  const w = worldOf(n);
+  const pos = (n - 1) % WORLD_SIZE; // 0..11 inside the world
+  const base = 5 + 3.6 * (1 - Math.exp(-w / 12));
+  return base + pos * 0.5 + (isHard(n) ? 1 : 0);
+}
 export const PLAYER_R = 8;
 
 /** Night n lasts this long before its boss shows up. */
-export const nightLength = (n: number) => Math.min(200, 100 + 8 * n);
+export const nightLength = (n: number) => Math.min(200, Math.round(100 + 8 * n));
 /** Enemy health multiplier for a night (and for the minutes of endless play). */
 export const hpMul = (n: number) => 1 + 0.045 * Math.pow(n - 1, 1.5);
 /** Enemies per second, early and late in the night. */
@@ -179,7 +194,7 @@ export function createRun(cfg: RunConfig): World {
   };
   w.player.need = xpNeed(w.player.level);
   // free upgrades to pick right away: the Head start levels, plus a few on later nights (you arrive with a build)
-  w.pending = cfg.meta.head + (cfg.mode === 'night' ? Math.min(4, Math.floor(cfg.night / 3)) : 0);
+  w.pending = cfg.meta.head + (cfg.mode === 'night' ? Math.min(4, Math.floor(toughness(cfg.night) / 3)) : 0);
   if (w.pending > 0) openLevelUp(w);
   return w;
 }
@@ -209,7 +224,7 @@ function nearest(w: World, x: number, y: number, maxD = Infinity, skip?: number[
 export function spawnEnemy(w: World, kind: EnemyKind, x: number, y: number, mul: number): Enemy | null {
   if (w.enemies.length >= MAX_ENEMIES && kind !== 'boss' && kind !== 'mini') return null;
   const b = ENEMY_BASE[kind];
-  const hp = Math.round(b.hp * (kind === 'boss' ? 1 + 0.55 * (w.cfg.night - 1) : mul));
+  const hp = Math.round(b.hp * (kind === 'boss' ? 1 + 0.55 * (toughness(w.cfg.night) - 1) : mul));
   const e: Enemy = { id: w.nextId++, kind, x, y, vx: 0, vy: 0, hp, maxHp: hp, r: b.r, speed: b.speed, dmg: b.dmg, hurt: 0, timer: 1 + w.rng() * 2, state: 0, orbHit: 0 };
   w.enemies.push(e);
   return e;
@@ -268,7 +283,7 @@ function killEnemy(w: World, e: Enemy) {
   addGem(w, e.x, e.y, xp);
   if (e.kind === 'splitter') {
     for (let i = 0; i < 2; i++) {
-      const m = spawnEnemy(w, 'mini', e.x + (i ? 8 : -8), e.y, hpMul(w.cfg.night));
+      const m = spawnEnemy(w, 'mini', e.x + (i ? 8 : -8), e.y, hpMul(toughness(w.cfg.night)));
       if (m) m.vx = (i ? 1 : -1) * 90;
     }
   }
@@ -427,7 +442,7 @@ export type Input = { mx: number; my: number }; // movement, each -1..1 (length 
 export function step(w: World, input: Input, dt: number) {
   if (w.state !== 'play') return;
   const p = w.player;
-  const night = w.cfg.night;
+  const night = toughness(w.cfg.night);
   const endless = w.cfg.mode === 'endless';
   w.t += dt;
 
@@ -711,7 +726,7 @@ export function resultOf(w: World): Result {
   const won = w.state === 'won';
   const hpFrac = w.player.hp / w.player.maxHp;
   const stars = w.cfg.mode === 'night' ? starsFor(won, hpFrac) : 0;
-  const coins = Math.round(w.kills * 0.25 + w.t * 0.35 + (won ? 25 + 6 * w.cfg.night : 0));
+  const coins = Math.round(w.kills * 0.25 + w.t * 0.35 + (won ? Math.round(25 + 6 * toughness(w.cfg.night)) : 0));
   return { won, time: w.t, kills: w.kills, level: w.player.level, hpLeft: Math.round(w.player.hp), stars, coins };
 }
 

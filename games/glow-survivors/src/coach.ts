@@ -12,7 +12,7 @@ export const fresh = (): Seen => ({ t: 0, moved: 0, kills: 0, gems: 0, levelup: 
 
 const MOVE: Record<ControlMode, string> = {
   joystick: 'Touch anywhere and drag your thumb to move your glowing hero, like the hand shows.',
-  buttons: 'Hold the arrow buttons to move your glowing hero.',
+  buttons: 'Hold an arrow on the pad to move your glowing hero. Between two arrows goes diagonally.',
   tilt: 'Tilt your phone to move your glowing hero.',
 };
 

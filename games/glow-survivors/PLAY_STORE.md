@@ -7,6 +7,7 @@ Everything needed to publish **Glow Survivors** (`com.ajay84sia.glowsurvivors`) 
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/glow-survivors` → `npx eas-cli@latest init`
 - [ ] **Phone test is important for this game** (it was only tested in a browser): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth movement (if it stutters, turn on Settings → Smooth mode), the three controls (joystick, buttons, tilt; tilt only works on a real phone, so check the direction feels right), night 1, a boss fight, pause, the level-up cards, the shop, the daily run and endless mode. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Also check the new look on the phone: the menu (world pill, big Play button, five tiles), the night map (arrows between worlds, Hard boss night), Upgrades (hero glows, locked ones show a lock), the HUD (level badge, health number), the result card, and the new direction pad: hold between ▲ and ▶ with ONE thumb and the hero must go diagonally
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -35,8 +36,11 @@ Steer with one thumb. Weapons fire automatically at the nearest enemy. Collect g
 ⚔️ FOUR WEAPONS, FIVE BOOSTS
 Sparks, a ring of orbiting orbs, a shock pulse and chain lightning, plus might, haste, swiftness, vitality and a gem magnet. Mix them and level them up.
 
-🌙 12 NIGHTS, EACH ENDING WITH A BOSS
-Every night is longer and tougher, with new enemies: dashers, tanks, splitters and shooters. Beat the boss to clear the night, and earn up to three stars.
+🌙 600 NIGHTS IN 50 WORLDS
+Every night ends with a boss. Each world has its own colours and climbs to a Hard boss night, with dashers, tanks, splitters and shooters. Clear the night for up to three stars.
+
+✨ EARN NEW GLOWS
+Clear a world to earn its glow colour for your hero.
 
 ♾️ ENDLESS MODE AND DAILY RUN
 Unlock Endless mode and see how long you can last. Take on a new daily run, the same for everyone, and keep your streak.
@@ -45,7 +49,7 @@ Unlock Endless mode and see how long you can last. Take on a new daily run, the 
 Spend the coins you earn on permanent upgrades: health, damage, speed, gem magnet and a head start.
 
 🎮 YOUR CONTROLS
-Play with a floating joystick, on-screen buttons, or tilt your phone. Choose in Settings.
+Play with a floating joystick, a direction pad, or tilt your phone. Choose in Settings.
 
 📶 PLAY ANYWHERE
 No internet needed and no sign-up. Your progress stays on your phone.
@@ -58,7 +62,7 @@ Music, sounds and vibration can each be switched off, and Smooth mode keeps olde
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-settings.png` (upload in this order) |
+| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-map.png` (upload in this order) |
 
 **Store settings:** Category **Action** (or Arcade) · Tags: action, survival, roguelike, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 
@@ -86,5 +90,5 @@ Music, sounds and vibration can each be switched off, and Smooth mode keeps olde
 - Honest listing: every feature described above exists in the game. No blood, no real-world weapons.
 
 ## 7. Notes
-- This game is run-based (12 nights + endless + daily), so it has no "500 levels" list. Endless mode gives unlimited play.
+- 600 nights in 50 worlds of 12 (`toughness()` in `src/engine/glow.ts`): nights 1–12 keep their tuning; after that each world climbs, starts a bit tougher than the last and ends on a Hard boss night. `tests/sim-nights.mjs` prints win rates; the tests check a full-upgrade hero can still win the late Hard nights.
 - **Adding ads** later is a planned switch: follow `games/README.md` → "Adding ads later". A good ad place is a "revive once" button on the result card.
