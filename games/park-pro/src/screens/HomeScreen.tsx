@@ -1,0 +1,129 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, FadeInDown, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { CarShape } from '../components/LotBoard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { groundHeight } from '../components/Backdrop';
+import { Btn, IconBtn, Screen, Split, T, TurnBtn } from '../components/ui';
+import { LEVELS } from '../engine/park';
+import { dailyDone, doneCount, totalStars, useSave } from '../store';
+import { C, FONT } from '../theme';
+
+type Props = { onPlay: (num: number) => void; onLevels: () => void; onDaily: () => void; onSettings: () => void; onLearn: () => void };
+
+/** The title scene: a little car park where your red car drives past, stops and reverses neatly into the glowing bay, again and again. */
+function MiniLot() {
+  const still = useReducedMotion();
+  const t = useSharedValue(0);
+  useEffect(() => {
+    if (!still) t.value = withRepeat(withTiming(1, { duration: 6500, easing: Easing.linear }), -1, false);
+  }, [t, still]);
+  // key poses of the car: [time, x, y, angle in degrees]
+  const K = [
+    [0, 150, 150, 0],
+    [0.28, 150, 78, 0],
+    [0.42, 132, 60, -40],
+    [0.5, 126, 58, -50],
+    [0.66, 101, 54, -18],
+    [0.78, 95, 46, 0],
+    [0.92, 95, 46, 0],
+    [1, 150, 150, 0],
+  ];
+  const car = useAnimatedStyle(() => {
+    const ts = K.map((k) => k[0]);
+    return {
+      opacity: t.value > 0.95 ? (1 - t.value) / 0.05 : t.value < 0.04 ? t.value / 0.04 : 1,
+      transform: [
+        { translateX: interpolate(t.value, ts, K.map((k) => k[1])) - 13 },
+        { translateY: interpolate(t.value, ts, K.map((k) => k[2])) - 24 },
+        { rotate: `${interpolate(t.value, ts, K.map((k) => k[3]))}deg` },
+      ],
+    };
+  });
+  const glow = useAnimatedStyle(() => ({ opacity: t.value > 0.78 && t.value < 0.93 ? 1 : 0.35 }));
+  return (
+    <View style={styles.mini}>
+      <View style={{ width: 196, height: 176, borderRadius: 12, overflow: 'hidden' }}>
+        <LinearGradient colors={['#6A717A', '#50575F']} style={StyleSheet.absoluteFill} />
+        {[34, 68, 102, 136].map((x) => (
+          <View key={x} style={{ position: 'absolute', left: x, top: 0, width: 3, height: 58, backgroundColor: C.paint, opacity: 0.9 }} />
+        ))}
+        <Animated.View style={[{ position: 'absolute', left: 71, top: 0, width: 31, height: 58, backgroundColor: 'rgba(61,139,232,0.5)', borderWidth: 2, borderColor: '#8FC2FF', boxShadow: '0 0 10px rgba(80,160,255,0.9)' }, glow]} />
+        <View style={{ position: 'absolute', left: 38, top: 6 }}>
+          <CarShape len={46} wid={26} color="#3B6FB6" body="suv" />
+        </View>
+        <View style={{ position: 'absolute', left: 106, top: 6 }}>
+          <CarShape len={46} wid={26} color="#F2C230" body="taxi" />
+        </View>
+        <View style={{ position: 'absolute', left: 4, top: 6 }}>
+          <CarShape len={46} wid={26} color="#F0F0EE" body="hatch" />
+        </View>
+        {/* painted arrow in the aisle */}
+        <View style={{ position: 'absolute', left: 40, top: 112, alignItems: 'center', opacity: 0.55, transform: [{ rotate: '90deg' }] }}>
+          <View style={{ width: 0, height: 0, borderLeftWidth: 8, borderRightWidth: 8, borderBottomWidth: 11, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: C.paint }} />
+          <View style={{ width: 4, height: 18, backgroundColor: C.paint }} />
+        </View>
+        <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, car]}>
+          <CarShape len={48} wid={26} color={C.car} body="sedan" stripes />
+        </Animated.View>
+      </View>
+    </View>
+  );
+}
+
+export function HomeScreen({ onPlay, onLevels, onDaily, onSettings, onLearn }: Props) {
+  const save = useSave();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const stars = totalStars(save);
+  const allDone = doneCount(save) >= LEVELS;
+  const next = save.unlocked;
+  const done = dailyDone(save);
+
+  return (
+    // the buttons stay above the city along the bottom
+    <Screen scene="home" style={{ paddingBottom: insets.bottom + 8 + groundHeight(width, height, true) }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+        <TurnBtn />
+        <IconBtn icon="⚙" label="Settings" onPress={onSettings} />
+      </View>
+      <Split
+        hero={
+          <View style={styles.hero}>
+            <Animated.View entering={FadeInDown.duration(400)} accessibilityElementsHidden importantForAccessibility="no">
+              <MiniLot />
+            </Animated.View>
+            <Animated.Text entering={FadeInDown.delay(80).duration(400)} style={T.title} accessibilityRole="header">
+              Park <Text style={{ color: C.car }}>Pro</Text>
+            </Animated.Text>
+            <Text style={[T.body, { textAlign: 'center', marginTop: 4 }]}>Steer. Reverse. Park it perfectly.</Text>
+            <Text style={styles.stars}>★ {stars} stars</Text>
+          </View>
+        }
+        actions={
+          <View style={{ gap: 12 }}>
+            <Btn title={allDone ? 'All 600 levels parked!' : `Level ${next}`} sub={allDone ? 'Replay any level' : `${doneCount(save)} of ${LEVELS} done`} onPress={() => (allDone ? onLevels() : onPlay(next))} />
+            <Btn
+              title="Daily lot"
+              sub={done ? `Done today · streak ${save.daily.streak}` : save.daily.streak ? `Keep your ${save.daily.streak}-day streak going` : 'A new car park every day'}
+              kind="light"
+              onPress={onDaily}
+            />
+            <Btn title="All levels" kind="light" onPress={onLevels} />
+            <Text style={styles.learn} onPress={onLearn} accessibilityRole="button">
+              How to play ›
+            </Text>
+          </View>
+        }
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12 },
+  mini: { padding: 7, borderRadius: 18, backgroundColor: '#D6D1C6', boxShadow: '0 6px 0 #9E998E, 0 10px 18px rgba(20,30,45,0.25)', marginBottom: 14, transform: [{ rotate: '-3deg' }] },
+  stars: { fontFamily: FONT.bold, fontSize: 18, color: C.gold, marginTop: 12 },
+  learn: { fontFamily: FONT.semi, fontSize: 16, color: C.accent, textAlign: 'center', textDecorationLine: 'underline', paddingVertical: 6 },
+});

@@ -91,6 +91,14 @@ export const GAMES = [
     ads: false,
     updated: '20 December 2026',
   },
+  {
+    slug: 'park-pro',
+    name: 'Park Pro',
+    packageName: 'com.ajay84sia.parkpro',
+    tagline: 'Steer, reverse and slide cars, vans and lorries into tight bays in 600 top-down parking levels, plus a daily lot.',
+    ads: false,
+    updated: '20 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);
