@@ -4,7 +4,7 @@ import Animated, { FadeIn, useSharedValue, ZoomIn } from 'react-native-reanimate
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { coachDone, TIPS, tipText } from '../coach';
 import { groundHeight } from '../components/Backdrop';
-import { FloatingStick, Pedals, Steering } from '../components/Controls';
+import { FloatingStick, Pedals, Steering, TouchHub } from '../components/Controls';
 import { Confetti } from '../components/Confetti';
 import { boardMetres, LotBoard, type CarValues } from '../components/LotBoard';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn } from '../components/ui';
@@ -366,7 +366,9 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   }
 
   return (
-    <Screen>
+    // every touch on the game screen goes through the TouchHub, so the wheel and pedals work together
+    <TouchHub style={{ flex: 1 }}>
+      <Screen>
       {wide ? (
         <View style={{ flex: 1, flexDirection: 'row', gap: 12 }}>
           {steering ? <View style={{ width: 160, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 8 }}>{steering}</View> : null}
@@ -396,7 +398,8 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
       )}
       {card ? <Overlay>{card}</Overlay> : null}
       {end === 'parked' ? <Confetti /> : null}
-    </Screen>
+      </Screen>
+    </TouchHub>
   );
 }
 

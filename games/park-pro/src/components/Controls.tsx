@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AppState, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Accelerometer } from 'expo-sensors';
 import { toScreen, useScreenTurn } from '../screen';
 import type { ControlMode } from '../store';
@@ -17,50 +17,127 @@ type Active = { active: boolean };
 type Finger = { x: number; y: number }; // position inside the touch area, in pixels
 
 /**
- * Many fingers at once. React Native's usual touch "responder" lets only ONE control hold a touch,
- * so holding the accelerator would block the steering. Instead every touch area here reads the raw
- * touches itself and keeps its own fingers (by touch id), so both thumbs work together.
- * `onFingers` gets all of this area's fingers whenever one starts, moves or lifts.
+ * Many fingers at once.
+ * React Native's usual touch "responder" lets only ONE control hold a touch, and on Android every
+ * extra finger's touch events are sent to the view the FIRST finger touched. So a control can't trust
+ * the touches it is sent. Instead one TouchHub around the whole game screen hears every touch,
+ * looks at where each finger is on the screen, and hands it to the control it landed on.
+ * A finger keeps belonging to that control until it lifts (so a thumb may slide off the wheel).
  */
-function useFingers(onFingers: (f: Finger[]) => void) {
-  const mine = useRef(new Map<string, Finger>());
-  const origin = useRef({ x: 0, y: 0 });
-  type T = { identifier: number | string; pageX: number; pageY: number; locationX: number; locationY: number };
-  const handlers = {
-    onTouchStart: (e: GestureResponderEvent) => {
-      // where this area sits on the screen. Phones give locationX (children never take touches, so it is
-      // measured from this area); the web gives only page positions, so there we measure the area itself.
-      const el = e.currentTarget as unknown as { getBoundingClientRect?: () => { left: number; top: number } };
-      const box = el?.getBoundingClientRect?.();
-      for (const t of e.nativeEvent.changedTouches as unknown as T[]) {
-        origin.current =
-          typeof t.locationX === 'number' && !Number.isNaN(t.locationX)
-            ? { x: t.pageX - t.locationX, y: t.pageY - t.locationY }
-            : { x: (box?.left ?? 0) + (globalThis.scrollX ?? 0), y: (box?.top ?? 0) + (globalThis.scrollY ?? 0) };
-        mine.current.set(String(t.identifier), { x: t.pageX - origin.current.x, y: t.pageY - origin.current.y });
-      }
-      onFingers([...mine.current.values()]);
-    },
-    onTouchMove: (e: GestureResponderEvent) => {
-      let changed = false;
-      for (const t of e.nativeEvent.changedTouches as unknown as T[]) {
-        const id = String(t.identifier);
-        if (!mine.current.has(id)) continue;
-        mine.current.set(id, { x: t.pageX - origin.current.x, y: t.pageY - origin.current.y });
-        changed = true;
-      }
-      if (changed) onFingers([...mine.current.values()]);
-    },
-    onTouchEnd: (e: GestureResponderEvent) => {
-      for (const t of e.nativeEvent.changedTouches as unknown as T[]) mine.current.delete(String(t.identifier));
-      onFingers([...mine.current.values()]);
-    },
-    onTouchCancel: () => {
-      mine.current.clear();
-      onFingers([]);
-    },
+type Rect = { x: number; y: number; w: number; h: number };
+type Control = {
+  rect: Rect | null;
+  measure: () => void;
+  onFingers: (f: Finger[]) => void;
+};
+type Hub = { add: (c: Control) => () => void; release: (c: Control) => void };
+const HubContext = createContext<Hub | null>(null);
+type RawTouch = { identifier: number | string; pageX: number; pageY: number };
+
+export function TouchHub({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const controls = useRef(new Set<Control>());
+  const fingers = useRef(new Map<string, { x: number; y: number; owner: Control | null }>());
+  const hub = useMemo<Hub>(
+    () => ({
+      add: (c) => {
+        controls.current.add(c);
+        return () => {
+          controls.current.delete(c);
+          for (const f of fingers.current.values()) if (f.owner === c) f.owner = null;
+        };
+      },
+      // a paused control lets go of its fingers; they stay let go until they lift
+      release: (c) => {
+        for (const f of fingers.current.values()) if (f.owner === c) f.owner = null;
+      },
+    }),
+    [],
+  );
+  const owns = (c: Control, x: number, y: number) => {
+    const r = c.rect;
+    const slop = 12; // a thumb just outside the edge still counts
+    return !!r && x >= r.x - slop && x <= r.x + r.w + slop && y >= r.y - slop && y <= r.y + r.h + slop;
   };
-  return { handlers, clear: () => mine.current.clear() };
+  const tell = () => {
+    for (const c of controls.current) {
+      const list: Finger[] = [];
+      for (const f of fingers.current.values()) if (f.owner === c && c.rect) list.push({ x: f.x - c.rect.x, y: f.y - c.rect.y });
+      c.onFingers(list);
+    }
+  };
+  const update = (e: GestureResponderEvent, ended: boolean) => {
+    const ne = e.nativeEvent as unknown as {
+      touches?: RawTouch[];
+      changedTouches?: RawTouch[];
+    };
+    const changed = ne.changedTouches ?? [];
+    if (ended) {
+      for (const t of changed) fingers.current.delete(String(t.identifier));
+    } else {
+      const all = [...(ne.touches ?? []), ...changed];
+      for (const t of all) {
+        const id = String(t.identifier);
+        const had = fingers.current.get(id);
+        if (had) {
+          had.x = t.pageX;
+          had.y = t.pageY;
+        } else {
+          let owner: Control | null = null;
+          for (const c of controls.current) if (owns(c, t.pageX, t.pageY)) owner = c;
+          fingers.current.set(id, { x: t.pageX, y: t.pageY, owner });
+        }
+      }
+      // a finger the phone no longer lists has lifted somewhere we did not hear about
+      if (ne.touches) {
+        const live = new Set(all.map((t) => String(t.identifier)));
+        for (const id of [...fingers.current.keys()]) if (!live.has(id)) fingers.current.delete(id);
+      }
+    }
+    tell();
+  };
+  return (
+    <HubContext.Provider value={hub}>
+      <View
+        style={style}
+        onTouchStart={(e) => {
+          for (const c of controls.current) c.measure(); // keep each control's place on screen fresh
+          update(e, false);
+        }}
+        onTouchMove={(e) => update(e, false)}
+        onTouchEnd={(e) => update(e, true)}
+        onTouchCancel={() => {
+          fingers.current.clear();
+          tell();
+        }}>
+        {children}
+      </View>
+    </HubContext.Provider>
+  );
+}
+
+/** Joins a control to the TouchHub. Spread `ref` and `onLayout` onto the control's touch area. */
+function useFingers(onFingers: (f: Finger[]) => void) {
+  const hub = useContext(HubContext);
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const latest = useRef(onFingers);
+  useEffect(() => {
+    latest.current = onFingers;
+  });
+  const control = useMemo<Control>(() => {
+    const c: Control = {
+      rect: null,
+      measure: () =>
+        ref.current?.measure((_x, _y, w, h, pageX, pageY) => {
+          if (w > 0 && h > 0) c.rect = { x: pageX, y: pageY, w, h };
+        }),
+      onFingers: (f) => latest.current(f),
+    };
+    return c;
+  }, []);
+  useEffect(() => hub?.add(control), [hub, control]);
+  const onLayout = useCallback(() => control.measure(), [control]);
+  const clear = useCallback(() => hub?.release(control), [hub, control]);
+  return { ref, onLayout, clear };
 }
 
 /* ---------- Pedals: the accelerator drives, the brake brakes and then reverses ---------- */
@@ -68,7 +145,7 @@ export function Pedals({ setThrottle, active, size = 74 }: Active & { setThrottl
   const [held, setDown] = useState({ gas: false, brake: false });
   const down = { gas: active && held.gas, brake: active && held.brake }; // a paused game shows the pedals up
   const W = size * 2 + 14;
-  const { handlers, clear } = useFingers((fingers) => {
+  const { ref, onLayout, clear } = useFingers((fingers) => {
     // left half = brake, right half = accelerator (a thumb may slide from one to the other)
     const gas = active && fingers.some((f) => f.x >= W / 2);
     const brake = active && fingers.some((f) => f.x < W / 2);
@@ -82,7 +159,7 @@ export function Pedals({ setThrottle, active, size = 74 }: Active & { setThrottl
     }
   }, [active, setThrottle, clear]);
   return (
-    <View style={[styles.pedals, { width: W, height: size * 1.45 }]} {...handlers}>
+    <View ref={ref} onLayout={onLayout} style={[styles.pedals, { width: W, height: size * 1.45 }]}>
       <View pointerEvents="none" accessible accessibilityRole="button" accessibilityLabel="Brake pedal: brake, then reverse" style={[styles.pedal, { width: size, height: size * 1.05 }, down.brake && styles.pedalDown]}>
         <LinearGradient colors={down.brake ? ['#9EA5AD', '#6A7179'] : ['#DDE1E5', '#8E959D']} style={StyleSheet.absoluteFill} />
         {[0.18, 0.34, 0.5, 0.66].map((t) => (
@@ -142,7 +219,7 @@ function Wheel({ setSteer, active }: Active & { setSteer: (s: number) => void })
   const [turn, setTurn] = useState(0);
   const g = useRef({ last: null as number | null, total: 0 });
   const angle = (f: Finger) => Math.atan2(f.x - WHEEL / 2, -(f.y - WHEEL / 2));
-  const { handlers, clear } = useFingers((fingers) => {
+  const { ref, onLayout, clear } = useFingers((fingers) => {
     if (!active || !fingers.length) {
       // let go: the wheel springs back to straight
       g.current = { last: null, total: 0 };
@@ -169,7 +246,7 @@ function Wheel({ setSteer, active }: Active & { setSteer: (s: number) => void })
     }
   }, [active, setSteer, clear]);
   return (
-    <View accessible accessibilityLabel="Steering wheel: touch and turn it" style={styles.wheelHit} {...handlers}>
+    <View ref={ref} onLayout={onLayout} accessible accessibilityLabel="Steering wheel: touch and turn it" style={styles.wheelHit}>
       <View pointerEvents="none" style={[styles.wheel, { transform: [{ rotate: `${turn}rad` }] }]}>
         {/* finger grips round the rim */}
         {Array.from({ length: 14 }, (_, i) => (
@@ -200,7 +277,7 @@ function SteerButtons({ setSteer, active }: Active & { setSteer: (s: number) => 
   const [held, setDown] = useState({ l: false, r: false });
   const down = { l: active && held.l, r: active && held.r };
   const W = 72 * 2 + 12;
-  const { handlers, clear } = useFingers((fingers) => {
+  const { ref, onLayout, clear } = useFingers((fingers) => {
     const l = active && fingers.some((f) => f.x < W / 2);
     const r = active && fingers.some((f) => f.x >= W / 2);
     setSteer((r ? 1 : 0) - (l ? 1 : 0));
@@ -218,7 +295,7 @@ function SteerButtons({ setSteer, active }: Active & { setSteer: (s: number) => 
     </View>
   );
   return (
-    <View style={[styles.arrows, { width: W }]} {...handlers}>
+    <View ref={ref} onLayout={onLayout} style={[styles.arrows, { width: W }]}>
       {key('l', 'Steer left')}
       {key('r', 'Steer right')}
     </View>
