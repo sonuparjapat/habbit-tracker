@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS } from './engine/maze';
 import type { ScreenMode } from './screen';
+import { BOARDS, MARBLES } from './theme';
 
 export type Toggle = 'music' | 'sound' | 'vibration';
 export type ControlMode = 'tilt' | 'joystick' | 'buttons';
@@ -18,6 +19,8 @@ export type Save = {
   times: Record<string, number>; // level number → best time in seconds
   daily: { last: string | null; streak: number; bestStreak: number; time: number; stars: number };
   seenIntro: boolean;
+  marble: number; // chosen MARBLES index
+  board: number; // chosen BOARDS index
   settings: Settings;
 };
 
@@ -28,6 +31,8 @@ const fresh = (): Save => ({
   times: {},
   daily: { last: null, streak: 0, bestStreak: 0, time: 0, stars: 0 },
   seenIntro: false,
+  marble: 0,
+  board: 0,
   settings: { music: true, sound: true, vibration: true, controls: 'tilt', screen: 'upright' },
 });
 
@@ -57,6 +62,8 @@ export async function loadSave() {
         times: saved.times && typeof saved.times === 'object' ? saved.times : {},
         settings: { ...fresh().settings, ...saved.settings, controls: controls === 'joystick' || controls === 'buttons' ? controls : 'tilt' },
         daily: { ...fresh().daily, ...saved.daily },
+        marble: Math.min(MARBLES.length - 1, Math.max(0, Number(saved.marble) || 0)),
+        board: Math.min(BOARDS.length - 1, Math.max(0, Number(saved.board) || 0)),
       };
     }
   } catch {
@@ -76,6 +83,13 @@ export function useSave(): Save {
     () => state,
   );
 }
+/** Only the chosen marble / board: the maze redraws when these change, not on every save. */
+const sub = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+export const useMarble = () => useSyncExternalStore(sub, () => state.marble);
+export const useBoard = () => useSyncExternalStore(sub, () => state.board);
 export const isLoaded = () => loaded;
 export const getSave = () => state;
 
@@ -111,6 +125,14 @@ export const dailyDone = (s: Save) => s.daily.last === todayKey();
 
 export function markIntroSeen() {
   if (!state.seenIntro) set({ ...state, seenIntro: true });
+}
+
+/** Choose a marble or a board (only if it's open: enough stars). */
+export function chooseMarble(i: number) {
+  if (MARBLES[i] && totalStars(state) >= MARBLES[i].stars) set({ ...state, marble: i });
+}
+export function chooseBoard(i: number) {
+  if (BOARDS[i] && totalStars(state) >= BOARDS[i].stars) set({ ...state, board: i });
 }
 
 export function updateSettings(patch: Partial<Settings>) {

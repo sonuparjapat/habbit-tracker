@@ -2,7 +2,8 @@ import { memo, useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { R, WALL, type Built } from '../engine/maze';
-import { C, KEY_COLORS } from '../theme';
+import { useBoard, useMarble } from '../store';
+import { BOARDS, C, KEY_COLORS, MARBLES } from '../theme';
 
 /** Width of the walnut frame around the maze, for a given cell size. */
 export const frameOf = (cell: number) => Math.max(8, Math.round(cell * 0.32));
@@ -26,13 +27,14 @@ type Props = {
  */
 export function MazeBoard({ level, cell, bx, by, scale, keysTaken, trail }: Props) {
   const frame = frameOf(cell);
+  const b = BOARDS[useBoard()] ?? BOARDS[0];
   return (
-    <View style={{ padding: frame, borderRadius: frame * 1.4, backgroundColor: C.frame, boxShadow: `0 5px 0 ${C.frameDark}, inset 0 0 0 3px rgba(255,255,255,0.15)`, alignSelf: 'center' }}>
-      <View style={{ width: level.w * cell, height: level.h * cell, backgroundColor: C.floor, borderRadius: 6, overflow: 'hidden' }} accessibilityLabel="Maze board">
-        <Floor level={level} cell={cell} />
+    <View style={{ padding: frame, borderRadius: frame * 1.4, backgroundColor: b.frame, boxShadow: `0 5px 0 ${b.frameDark}, 0 12px 22px rgba(50,30,10,0.25), inset 0 0 0 3px rgba(255,255,255,0.15)`, alignSelf: 'center' }}>
+      <View style={{ width: level.w * cell, height: level.h * cell, backgroundColor: b.floor, borderRadius: 6, overflow: 'hidden' }} accessibilityLabel="Maze board">
+        <Floor level={level} cell={cell} line={b.floorLine} />
         {trail ? <Trail level={level} cell={cell} trail={trail} /> : null}
         <Goal x={level.goal.x} y={level.goal.y} cell={cell} />
-        <Walls level={level} cell={cell} keysTaken={keysTaken} />
+        <Walls level={level} cell={cell} keysTaken={keysTaken} wall={b.wall} />
         {level.keys.map((k, i) => (keysTaken[i] ? null : <KeyIcon key={i} x={k.x} y={k.y} cell={cell} color={KEY_COLORS[k.color]} />))}
         <Marble bx={bx} by={by} scale={scale} cell={cell} />
       </View>
@@ -41,11 +43,11 @@ export function MazeBoard({ level, cell, bx, by, scale, keysTaken, trail }: Prop
 }
 
 /** Floor boards, mud and holes: drawn once per level. */
-const Floor = memo(function Floor({ level, cell }: { level: Built; cell: number }) {
+const Floor = memo(function Floor({ level, cell, line }: { level: Built; cell: number; line: string }) {
   return (
     <>
       {Array.from({ length: level.h }, (_, y) => (
-        <View key={`p${y}`} style={{ position: 'absolute', left: 0, top: (y + 1) * cell - 1, width: level.w * cell, height: 1, backgroundColor: C.floorLine }} />
+        <View key={`p${y}`} style={{ position: 'absolute', left: 0, top: (y + 1) * cell - 1, width: level.w * cell, height: 1, backgroundColor: line }} />
       ))}
       {level.mud.map((c) => (
         <View key={`m${c}`} style={{ position: 'absolute', left: (c % level.w) * cell, top: Math.floor(c / level.w) * cell, width: cell, height: cell, backgroundColor: C.mud, opacity: 0.55 }}>
@@ -66,7 +68,7 @@ const Floor = memo(function Floor({ level, cell }: { level: Built; cell: number 
   );
 });
 
-const Walls = memo(function Walls({ level, cell, keysTaken }: { level: Built; cell: number; keysTaken: readonly boolean[] }) {
+const Walls = memo(function Walls({ level, cell, keysTaken, wall }: { level: Built; cell: number; keysTaken: readonly boolean[]; wall: string }) {
   const t = Math.max(3, WALL * cell);
   return (
     <>
@@ -86,7 +88,7 @@ const Walls = memo(function Walls({ level, cell, keysTaken }: { level: Built; ce
               width,
               height,
               borderRadius: t / 2,
-              backgroundColor: w.door ? KEY_COLORS[w.door] : C.wall,
+              backgroundColor: w.door ? KEY_COLORS[w.door] : wall,
               opacity: open ? 0.18 : 1,
               boxShadow: open ? 'none' : '0 2px 0 rgba(0,0,0,0.25)',
             }}
@@ -141,10 +143,26 @@ function KeyIcon({ x, y, cell, color }: { x: number; y: number; cell: number; co
 /** The glass marble: a blue sphere with a highlight, moved by shared values (no re-render per frame). */
 function Marble({ bx, by, scale, cell }: { bx: SharedValue<number>; by: SharedValue<number>; scale: SharedValue<number>; cell: number }) {
   const d = R * 2 * cell;
+  const m = useMarble();
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: bx.value * cell - d / 2 }, { translateY: by.value * cell - d / 2 }, { scale: scale.value }] }));
   return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: d, height: d, borderRadius: d, backgroundColor: C.marble, boxShadow: '0 3px 4px rgba(0,0,0,0.35), inset -3px -4px 6px rgba(20,40,90,0.45)' }, style]}>
-      <View style={{ position: 'absolute', left: d * 0.2, top: d * 0.16, width: d * 0.32, height: d * 0.26, borderRadius: d, backgroundColor: 'rgba(255,255,255,0.75)' }} />
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0 }, style]}>
+      <MarbleBall size={d} marble={m} />
     </Animated.View>
+  );
+}
+
+/**
+ * A glass marble picture: a shaded sphere (light top, deep bottom), an optional swirl ribbon
+ * through the middle, and a bright highlight. Used on the board, the menu and in the marble bag.
+ */
+export function MarbleBall({ size: d, marble }: { size: number; marble: number }) {
+  const m = MARBLES[marble] ?? MARBLES[0];
+  return (
+    <View style={{ width: d, height: d, borderRadius: d, overflow: 'hidden', backgroundColor: m.color, boxShadow: '0 3px 4px rgba(0,0,0,0.35)' }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: d * 0.5, backgroundColor: m.deep, opacity: 0.55, borderTopLeftRadius: d, borderTopRightRadius: d }} />
+      {m.swirl ? <View style={{ position: 'absolute', left: -d * 0.1, top: d * 0.4, width: d * 1.2, height: d * 0.18, borderRadius: d, backgroundColor: m.swirl, opacity: 0.85, transform: [{ rotate: '-28deg' }] }} /> : null}
+      <View style={{ position: 'absolute', left: d * 0.2, top: d * 0.14, width: d * 0.32, height: d * 0.24, borderRadius: d, backgroundColor: 'rgba(255,255,255,0.8)' }} />
+    </View>
   );
 }

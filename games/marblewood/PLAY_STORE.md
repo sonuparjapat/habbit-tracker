@@ -12,6 +12,7 @@ Everything needed to publish **Marblewood** (`com.ajay84sia.marblewood`) by **Aj
   - **Settings → Controls**: try Joystick (drag anywhere on the board) and Buttons (the wooden arrows). All three move the marble well
   - levels 1–10, then a level with holes (11+), corner holes (31+), keys and doors (51), mud (71+) and loops (91+). Falling into a hole puts the marble back at the start and counts a fall
   - Restart works; the star times (★★★ 0:20) feel fair. Clear one level fast for three stars
+  - Marble bag: at 15 stars the win card says "New marble unlocked: Cat's eye"; pick it in the Marble bag and the marble changes on the board and the menu; tap a locked board to preview it
   - Daily maze: finish it, the streak shows, Share opens the phone's share sheet
   - tap the phone-icon button to turn the game sideways and back, on the menu, in a level and in the level list: nothing may overlap, the maze turns with the screen, and tilting still rolls the marble the way you tip it. With auto-rotate on, tilting the phone must NOT turn the screen
   - lock the phone in the middle of a level, unlock: the clock waited and the marble didn't fly off
@@ -49,6 +50,9 @@ Tilt the phone, drag anywhere like a joystick, or use arrow buttons. Pick in Set
 ⭐ BEAT THE CLOCK
 Each maze has a fair star time. Roll in quickly without falling for three stars.
 
+🔮 YOUR MARBLE BAG
+Stars unlock new glass marbles (Cat's eye, Ruby, Sunstone, Galaxy, Pearl, Lava, Rainbow) and wooden boards (Birch, Cherry, Mossy oak, Ebony).
+
 📅 DAILY MAZE
 The same maze for everyone, every day. Keep your streak and share your time.
 
@@ -64,7 +68,7 @@ No internet needed and no sign-up. Your progress stays on your phone. Gentle mus
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (9:16) | `screenshots/01-…png` onward (upload in this order) |
+| Phone screenshots (7, 9:16) | `screenshots/01-home.png` … `07-levels.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: maze, puzzle, casual, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

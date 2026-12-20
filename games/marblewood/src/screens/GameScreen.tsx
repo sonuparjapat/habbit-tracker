@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, useSharedValue } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeIn, useSharedValue, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { coachDone, TIPS, tipText } from '../coach';
 import { groundHeight } from '../components/Backdrop';
@@ -9,8 +10,8 @@ import { MazeBoard } from '../components/MazeBoard';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn } from '../components/ui';
 import { dailyLevel, LEVELS, levelFor, newPlay, routeIndex, STEP, starsFor, step, transpose, type Built, type Play, type Twist } from '../engine/maze';
 import { play, vibrate } from '../sound';
-import { finishDaily, finishLevel, getSave, markIntroSeen, todayKey, useSave } from '../store';
-import { C, FONT } from '../theme';
+import { finishDaily, finishLevel, getSave, markIntroSeen, todayKey, totalStars, useSave } from '../store';
+import { C, FONT, UNLOCKS } from '../theme';
 
 export type Mode = { kind: 'level'; num: number; coach?: boolean } | { kind: 'daily' };
 type Props = { mode: Mode; onBack: () => void; onLevel: (num: number) => void; onLevels: () => void };
@@ -51,6 +52,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   const scale = useSharedValue(1);
   const [time, setTime] = useState(0);
   const [falls, setFalls] = useState(0);
+  const [starsBefore] = useState(() => totalStars(getSave())); // to celebrate what this maze opens
   const [keys, setKeys] = useState<boolean[]>(() => base.keys.map(() => false));
   const [won, setWon] = useState(false);
   const [tip, setTip] = useState(0);
@@ -244,14 +246,39 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
       </Card>
     );
   } else if (won) {
+    const row = wide || height < 520; // sideways: buttons side by side so the card fits
+    const gifts = UNLOCKS.filter((u) => u.stars > starsBefore && u.stars <= totalStars(save));
     card = (
-      <Card
-        title={coachOn ? 'You did it! 🎉' : num >= LEVELS ? 'All 600 mazes rolled!' : 'Maze done!'}
-        text={`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}\n${fmt(time)} · ${falls} fall${falls === 1 ? '' : 's'}${stars < 3 ? `\nFor three stars: no falls, within ${fmt(base.par)}.` : ''}`}>
-        {num < LEVELS ? <Btn title={`Level ${num + 1}`} onPress={() => onLevel(num + 1)} /> : null}
-        <Btn title="Play again" kind="light" onPress={restart} />
-        <Btn title="All levels" kind="light" onPress={onLevels} />
-      </Card>
+      <Animated.View entering={ZoomIn.duration(260)} style={[styles.card, styles.winCard, wide && { maxWidth: 560, padding: 16 }]}>
+        <View style={styles.ribbon}>
+          <LinearGradient colors={['#4FA37D', C.accent, C.accentDark]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+          <Text style={styles.ribbonText}>{coachOn ? 'YOU DID IT!' : num >= LEVELS ? 'ALL 600 ROLLED!' : 'MAZE DONE!'}</Text>
+        </View>
+        <View style={styles.starRow} accessible accessibilityLabel={`${stars} of 3 stars`}>
+          {[0, 1, 2].map((i) => (
+            <Animated.Text key={i} entering={ZoomIn.delay(250 + i * 180).springify()} style={[styles.bigStar, i >= stars && styles.starOff, i === 1 && { marginTop: -8 }]}>
+              ★
+            </Animated.Text>
+          ))}
+        </View>
+        <View style={styles.statRow}>
+          <Stat label="Time" value={fmt(time)} good={time <= base.par} />
+          <Stat label="Par" value={fmt(base.par)} />
+          <Stat label="Falls" value={String(falls)} good={falls === 0} />
+        </View>
+        {stars < 3 ? <Text style={[T.body, { textAlign: 'center', fontSize: 13 }]}>For three stars: no falls, within {fmt(base.par)}.</Text> : null}
+        {gifts.map((u) => (
+          <Animated.View key={u.name} entering={ZoomIn.delay(700)} style={styles.gift}>
+            <Text style={styles.giftText}>🎁 New {u.kind.toLowerCase()} unlocked: {u.name}</Text>
+            <Text style={styles.giftSub}>Pick it in the Marble bag from the menu</Text>
+          </Animated.View>
+        ))}
+        <View style={{ gap: 10, alignSelf: 'stretch', flexDirection: row ? 'row-reverse' : 'column' }}>
+          {num < LEVELS ? <Btn title={`Level ${num + 1}  ▶`} onPress={() => onLevel(num + 1)} style={row ? { flex: 1.4 } : undefined} /> : null}
+          <Btn title="Again" kind="light" onPress={restart} style={row ? { flex: 1 } : undefined} />
+          <Btn title="Levels" kind="light" onPress={onLevels} style={row ? { flex: 1 } : undefined} />
+        </View>
+      </Animated.View>
     );
   }
 
@@ -281,6 +308,15 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   );
 }
 
+function Stat({ label, value, good }: { label: string; value: string; good?: boolean }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, good && { color: C.good }]}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
 function Card({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
     <Animated.View entering={FadeIn.duration(220)} style={styles.card}>
@@ -301,5 +337,18 @@ const styles = StyleSheet.create({
   coachText: { fontFamily: FONT.semi, fontSize: 15, color: C.ink, lineHeight: 20 },
   step: { fontFamily: FONT.body, fontSize: 12, color: C.soft, marginTop: 2, textAlign: 'right' },
   stickHint: { fontFamily: FONT.semi, fontSize: 13, color: C.soft, textAlign: 'center', height: 28 },
+  winCard: { marginTop: 24, paddingTop: 8 },
+  ribbon: { alignSelf: 'center', marginTop: -34, borderRadius: 14, overflow: 'hidden', paddingHorizontal: 22, paddingVertical: 8, boxShadow: '0 5px 0 #123A2B', transform: [{ rotate: '-2deg' }] },
+  ribbonText: { fontFamily: FONT.bold, fontSize: 20, color: '#FFFFFF', letterSpacing: 1.5 },
+  starRow: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  bigStar: { fontSize: 44, color: C.gold, textShadowColor: 'rgba(150,100,10,0.35)', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 },
+  starOff: { color: '#E6DACB', textShadowColor: 'transparent' },
+  statRow: { flexDirection: 'row', gap: 8, alignSelf: 'stretch' },
+  stat: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 14, paddingVertical: 7, alignItems: 'center' },
+  statValue: { fontFamily: FONT.bold, fontSize: 18, color: C.ink },
+  statLabel: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
+  gift: { alignSelf: 'stretch', borderWidth: 2, borderColor: C.glow, backgroundColor: '#FFF6E0', borderRadius: 14, padding: 8, alignItems: 'center' },
+  giftText: { fontFamily: FONT.bold, fontSize: 15, color: '#8A5A0B', textAlign: 'center' },
+  giftSub: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
   card: { backgroundColor: C.bgBottom, borderRadius: 26, padding: 22, gap: 10, width: '100%', maxWidth: 420, alignItems: 'center' },
 });

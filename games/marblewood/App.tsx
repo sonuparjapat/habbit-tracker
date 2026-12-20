@@ -6,6 +6,7 @@ import { AppState, BackHandler, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { GameScreen, type Mode } from './src/screens/GameScreen';
+import { BagScreen } from './src/screens/BagScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LevelsScreen } from './src/screens/LevelsScreen';
 import { SettingsSheet } from './src/screens/SettingsSheet';
@@ -14,7 +15,7 @@ import { lockScreen } from './src/screen';
 import { isLoaded, loadSave, useSave } from './src/store';
 import { C } from './src/theme';
 
-type Route = { name: 'home' } | { name: 'levels' } | { name: 'game'; mode: Mode; key: number };
+type Route = { name: 'home' } | { name: 'levels' } | { name: 'bag' } | { name: 'game'; mode: Mode; key: number };
 
 // Keep the splash screen up until fonts and the saved game are ready (no blank flash)
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -54,7 +55,7 @@ export default function App() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (settingsOpen) return setSettingsOpen(false), true;
       if (route.name === 'game') return back(), true;
-      if (route.name === 'levels') return setRoute({ name: 'home' }), true;
+      if (route.name === 'levels' || route.name === 'bag') return setRoute({ name: 'home' }), true;
       return false;
     });
     return () => sub.remove();
@@ -77,7 +78,10 @@ export default function App() {
               onDaily={() => go({ kind: 'daily' })}
               onSettings={() => setSettingsOpen(true)}
               onLearn={training}
+              onBag={() => setRoute({ name: 'bag' })}
             />
+          ) : route.name === 'bag' ? (
+            <BagScreen onBack={() => setRoute({ name: 'home' })} />
           ) : route.name === 'levels' ? (
             <LevelsScreen onBack={() => setRoute({ name: 'home' })} onPlay={(num) => go({ kind: 'level', num })} />
           ) : (
