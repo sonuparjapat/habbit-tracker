@@ -7,12 +7,13 @@ Everything needed to publish **Hill Rush** (`com.ajay84sia.hillrush`) by **Ajay8
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/hill-rush` → `npx eas-cli@latest init`
 - [ ] **Phone test is important for this game** (it was only tested in a desktop browser; it always runs sideways; check it flips the right way up when you turn the phone over with pedals, and that with tilt steering it stays put and tilting right means gas): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth driving (if it stutters, turn on Settings → Smooth mode), the three controls (pedals, slide, tilt; tilt only works on a real phone, so check that tilting right means gas), car feel on hills and in the air, flips, fuel cans, every place, the garage, the daily drive and settings
+- [ ] On the phone, also check the new look: the menu (car bouncing on the hill, missions, big Drive button, three tiles all visible sideways), the place postcards (locked ones show a progress bar), the garage showroom (turntable, power/speed/grip bars, drawn cars), the end card (count-up distance, NEW RECORD badge, next-place bar) and both pedals pressed together
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
 | Field | Value |
 |---|---|
-| App name | `Hill Rush: Hill Climb Racing` (28 / 30). Use `Hill Rush: Climb and Drive` if you prefer to avoid another game's name in the title |
+| App name | `Hill Rush: Climb and Drive` (26 / 30). Don't put another game's name (such as Hill Climb Racing) in the title or description: Play treats that as misleading metadata |
 | Default language | English (United States) |
 | App or game | **Game** |
 | Free or paid | **Free** |
@@ -30,7 +31,7 @@ Climb wild hills, grab coins and fuel, and fly off ramps in your upgraded car.
 How far can you drive? Climb bumpy hills, grab coins and fuel cans, and land your jumps without landing on your head.
 
 🚙 REAL PHYSICS, REAL FUN
-Bouncy suspension, steep hills and big ramps. Hold GAS to climb, BRAKE to slow down, and in the air use the pedals to tip your car so you land on your wheels.
+Bouncy suspension, steep hills and big ramps. Hold the accelerator pedal to climb, the brake pedal to slow down (both work with two thumbs), and in the air use the pedals to tip your car so you land on your wheels.
 
 ⛽ DON'T RUN DRY
 Your fuel keeps dropping, so pick up the red fuel cans along the way. Every metre counts. Beat your own distance record!

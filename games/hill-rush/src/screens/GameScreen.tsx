@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { createPicture, Skia, type SkPicture } from '@shopify/react-native-skia';
-import Animated, { FadeIn, FadeOut, ZoomIn, useSharedValue } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Arena, drawWorld } from '../components/Arena';
 import { Confetti } from '../components/Confetti';
-import { Controls } from '../components/Controls';
+import { Controls, TouchHub } from '../components/Controls';
 import { COACH, coachDone, coachTrack, fresh } from '../coach';
 import { Btn, T } from '../components/ui';
 import { describe, type Mission } from '../missions';
@@ -215,7 +216,8 @@ export function GameScreen({ drive, onBack, onGarage, coach = false }: { drive: 
   );
 
   return (
-    <View style={styles.root}>
+    // every touch goes through the TouchHub, so both pedals work at the same time
+    <TouchHub style={styles.root}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: stage.sky1 }]} />
       <Arena picture={picture} />
       <Controls mode={save.settings.controls} setPedal={setPedal} active={playing} glow={tipKey === 'gas' || tipKey === 'brake' ? tipKey : null} />
@@ -299,27 +301,97 @@ export function GameScreen({ drive, onBack, onGarage, coach = false }: { drive: 
         <Overlay>
           {final.record ? <Confetti /> : null}
           <Animated.View entering={ZoomIn.duration(300)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>{final.why ? WHY[final.why] : 'Drive over'}</Text>
-            <Text style={styles.big}>{final.metres} m</Text>
-            {final.record ? <Text style={styles.record}>New record!</Text> : <Text style={[T.body, { textAlign: 'center' }]}>Best: {final.best} m</Text>}
-            <Text style={[T.body, { textAlign: 'center', marginTop: 6 }]}>
-              {final.flips > 0 ? `${final.flips} flip${final.flips > 1 ? 's' : ''} · ` : ''}longest air {final.bestAir}s
-            </Text>
-            {final.missions.map((m, i) => (
-              <Animated.View key={i} entering={FadeIn.delay(400 + i * 250)} style={styles.missionDone}>
-                <Text style={styles.missionDoneTitle}>Mission complete! +{m.reward} coins</Text>
-                <Text style={styles.missionDoneText}>{describe(m)}</Text>
-              </Animated.View>
-            ))}
-            {final.opened ? <Text style={styles.record}>{final.opened} unlocked!</Text> : null}
-            <Text style={styles.coins}>+{final.coins} coins</Text>
-            {drive.kind === 'daily' ? <Text style={[T.body, { textAlign: 'center', marginBottom: 8 }]}>Today’s best: {Math.max(save.daily.score, final.metres)} m</Text> : null}
-            <Btn title="Drive again" onPress={restart} />
-            <Btn title="Garage" kind="light" onPress={onGarage} style={{ marginTop: 10 }} />
-            <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
+            <LinearGradient colors={['#24388A', '#121F52']} style={StyleSheet.absoluteFill} />
+            {/* results on the left, buttons on the right, so the card never needs scrolling sideways */}
+            <View style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+              <Text style={[T.h2, { textAlign: 'center' }]}>{final.why ? WHY[final.why] : 'Drive over'}</Text>
+              <CountUp to={final.metres} style={styles.big} suffix=" m" />
+              {final.record ? <RecordBadge /> : <Text style={[T.body, { textAlign: 'center' }]}>Best: {final.best} m</Text>}
+              <Text style={[T.body, { textAlign: 'center' }]}>
+                {final.flips > 0 ? `${final.flips} flip${final.flips > 1 ? 's' : ''} · ` : ''}longest air {final.bestAir}s
+              </Text>
+              <View style={styles.coinsRow}>
+                <View style={styles.coinDot} />
+                <CountUp to={final.coins} style={styles.coins} prefix="+" />
+              </View>
+              {final.missions.map((m, i) => (
+                <Animated.View key={i} entering={FadeIn.delay(400 + i * 250)} style={styles.missionDone}>
+                  <Text style={styles.missionDoneTitle}>✓ +{m.reward}</Text>
+                  <Text style={styles.missionDoneText} numberOfLines={1}>
+                    {describe(m)}
+                  </Text>
+                </Animated.View>
+              ))}
+              {final.opened ? (
+                <Animated.View entering={ZoomIn.delay(700).springify()} style={styles.opened}>
+                  <Text style={styles.openedText}>🔓 {final.opened} unlocked!</Text>
+                </Animated.View>
+              ) : (
+                <NextPlace stageKey={stageKey} best={save.best} daily={drive.kind === 'daily'} />
+              )}
+              {drive.kind === 'daily' ? <Text style={[T.body, { textAlign: 'center' }]}>Today’s best: {Math.max(save.daily.score, final.metres)} m</Text> : null}
+            </View>
+            <View style={{ width: 210, justifyContent: 'center' }}>
+              <Btn title="Drive again" onPress={restart} />
+              <Btn title="Garage" kind="light" onPress={onGarage} style={{ marginTop: 10 }} />
+              <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
+            </View>
           </Animated.View>
         </Overlay>
       ) : null}
+    </TouchHub>
+  );
+}
+
+/** A number that counts up like a scoreboard. */
+function CountUp({ to, style, prefix = '', suffix = '' }: { to: number; style: object; prefix?: string; suffix?: string }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const id = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / 900);
+      setShown(Math.round(to * (1 - (1 - k) * (1 - k))));
+      if (k >= 1) clearInterval(id);
+    }, 30);
+    return () => clearInterval(id);
+  }, [to]);
+  return (
+    <Text style={style}>
+      {prefix}
+      {shown}
+      {suffix}
+    </Text>
+  );
+}
+
+/** A glowing "NEW RECORD" badge that gently pulses. */
+function RecordBadge() {
+  const s = useSharedValue(1);
+  useEffect(() => {
+    s.set(withRepeat(withSequence(withTiming(1.08, { duration: 450 }), withTiming(1, { duration: 450 })), -1, false));
+  }, [s]);
+  const st = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  return (
+    <Animated.View entering={ZoomIn.delay(900).springify()} style={[styles.recordBadge, st]}>
+      <Text style={styles.recordText}>🏆 NEW RECORD</Text>
+    </Animated.View>
+  );
+}
+
+/** How far it is to opening the next place. */
+function NextPlace({ stageKey, best, daily }: { stageKey: StageKey; best: Partial<Record<StageKey, number>>; daily: boolean }) {
+  const next = STAGE_KEYS[STAGE_KEYS.indexOf(stageKey) + 1];
+  if (daily || !next || isStageOpen(next, best)) return null;
+  const need = STAGES[next].unlockAt;
+  const have = best[stageKey] ?? 0;
+  return (
+    <View style={styles.nextPlace}>
+      <Text style={styles.nextText}>
+        Next place: <Text style={{ color: '#FFFFFF' }}>{STAGES[next].name}</Text> · {have}/{need} m
+      </Text>
+      <View style={styles.nextTrack}>
+        <LinearGradient colors={['#FFC83D', '#FF8A3D']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 8, borderRadius: 4, width: `${Math.max(4, Math.min(100, (have / need) * 100))}%` }} />
+      </View>
     </View>
   );
 }
@@ -361,12 +433,20 @@ const styles = StyleSheet.create({
   toast: { fontFamily: FONT.bold, fontSize: 21, color: C.gold, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5,10,30,0.72)' },
   overlayIn: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  card: { backgroundColor: C.card, borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, borderWidth: 1, borderColor: C.cardLight },
+  card: { backgroundColor: C.card, borderRadius: 28, padding: 18, width: '100%', maxWidth: 720, borderWidth: 1, borderColor: C.cardLight, overflow: 'hidden', flexDirection: 'row', gap: 18, boxShadow: '0 14px 30px rgba(0,0,0,0.45)' },
+  coinsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,200,61,0.14)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4, marginTop: 2 },
+  recordBadge: { backgroundColor: C.gold, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 4, boxShadow: '0 0 16px rgba(255,200,61,0.8)' },
+  recordText: { fontFamily: FONT.bold, fontSize: 16, color: '#3A2400', letterSpacing: 1 },
+  opened: { backgroundColor: 'rgba(92,242,166,0.18)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: C.good },
+  openedText: { fontFamily: FONT.bold, fontSize: 16, color: C.good },
+  nextPlace: { alignSelf: 'stretch', gap: 4, marginTop: 4 },
+  nextText: { fontFamily: FONT.semi, fontSize: 13, color: C.soft, textAlign: 'center' },
+  nextTrack: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
   para: { textAlign: 'center', marginVertical: 14 },
-  big: { fontFamily: FONT.bold, fontSize: 56, color: '#FFFFFF', textAlign: 'center', marginTop: 4 },
+  big: { fontFamily: FONT.bold, fontSize: 48, color: '#FFFFFF', textAlign: 'center', lineHeight: 54 },
   record: { fontFamily: FONT.bold, fontSize: 20, color: C.good, textAlign: 'center' },
-  coins: { fontFamily: FONT.bold, fontSize: 22, color: C.gold, textAlign: 'center', marginVertical: 10 },
-  missionDone: { backgroundColor: 'rgba(92,242,166,0.14)', borderColor: C.good, borderWidth: 1.5, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, marginTop: 8 },
-  missionDoneTitle: { fontFamily: FONT.bold, fontSize: 15, color: C.good, textAlign: 'center' },
-  missionDoneText: { fontFamily: FONT.body, fontSize: 13, color: '#FFFFFF', textAlign: 'center' },
+  coins: { fontFamily: FONT.bold, fontSize: 22, color: C.gold, textAlign: 'center' },
+  missionDone: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch', backgroundColor: 'rgba(92,242,166,0.14)', borderColor: C.good, borderWidth: 1.5, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 10 },
+  missionDoneTitle: { fontFamily: FONT.bold, fontSize: 14, color: C.good },
+  missionDoneText: { flex: 1, fontFamily: FONT.body, fontSize: 13, color: '#FFFFFF' },
 });

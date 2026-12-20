@@ -49,6 +49,7 @@ const canvas = {
   save() {},
   restore() {},
   rotate(deg, x, y) { num('rotate', [deg, x, y]); },
+  translate(x, y) { num('translate', [x, y]); },
 };
 const Skia = {
   Paint: makePaint,

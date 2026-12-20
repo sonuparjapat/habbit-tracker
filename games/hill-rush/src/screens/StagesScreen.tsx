@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T } from '../components/ui';
 import { STAGES, STAGE_KEYS, isStageOpen, type StageKey } from '../engine/hill';
@@ -15,7 +16,7 @@ export function StagesScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (
         <Text style={T.h2}>Where to?</Text>
         <View style={{ width: 52 }} />
       </View>
-      <ScrollView contentContainerStyle={{ paddingVertical: 16, gap: 12 }}>
+      <ScrollView contentContainerStyle={styles.grid}>
         {STAGE_KEYS.map((k, i) => {
           const st = STAGES[k];
           const open = isStageOpen(k, save.best);
@@ -32,20 +33,39 @@ export function StagesScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (
                 vibrate.tap();
                 onPlay(k);
               }}
-              style={[styles.card, !open && styles.locked]}>
-              <View style={[styles.swatch, { backgroundColor: st.sky1 }]}>
-                <View style={[styles.hillBit, { backgroundColor: st.top }]} />
+              style={({ pressed }) => [styles.card, !open && styles.locked, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+              {/* a little postcard of the place: its sky, sun or moon, far hills and ground */}
+              <LinearGradient colors={[st.sky1, st.sky2]} style={StyleSheet.absoluteFill} />
+              <View style={[styles.sun, { backgroundColor: st.night ? '#F2F2FF' : '#FFF1A8' }]} />
+              <View style={[styles.far, { backgroundColor: st.hill }]} />
+              <View style={[styles.far2, { backgroundColor: st.hill }]} />
+              <View style={[styles.ground, { backgroundColor: st.ground }]}>
+                <View style={[styles.groundTop, { backgroundColor: st.top }]} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.name, !open && { color: '#7C8BB8' }]}>{st.name}</Text>
-                <Text style={[styles.meta, !open && { color: '#7C8BB8' }]}>{open ? st.blurb : `Reach ${st.unlockAt} m in ${prev} to open`}</Text>
+              <LinearGradient colors={['transparent', 'rgba(8,12,35,0.85)']} style={styles.scrim} />
+              <View style={styles.mul}>
+                <Text style={styles.mulText}>coins ×{st.mul}</Text>
+              </View>
+              <View style={styles.info}>
+                <Text style={styles.name}>{st.name}</Text>
                 {open ? (
-                  <Text style={styles.best}>
-                    Best {best} m · coins ×{st.mul}
-                  </Text>
-                ) : null}
+                  <Text style={styles.best}>{best > 0 ? `🏁 Best ${best} m` : st.blurb}</Text>
+                ) : (
+                  <View style={{ gap: 3 }}>
+                    <Text style={styles.meta}>
+                      Reach {st.unlockAt} m in {prev}
+                    </Text>
+                    <View style={styles.track}>
+                      <View style={[styles.fill, { width: `${Math.max(4, Math.min(100, ((save.best[STAGE_KEYS[i - 1]] ?? 0) / st.unlockAt) * 100))}%` }]} />
+                    </View>
+                  </View>
+                )}
               </View>
-              <Text style={styles.arrow}>{open ? '›' : '🔒'}</Text>
+              {!open ? (
+                <View style={styles.lock}>
+                  <Text style={{ fontSize: 20 }}>🔒</Text>
+                </View>
+              ) : null}
             </Pressable>
           );
         })}
@@ -56,12 +76,22 @@ export function StagesScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.card, borderRadius: 22, padding: 14, borderWidth: 1, borderColor: C.cardLight },
-  locked: { backgroundColor: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.08)' },
-  swatch: { width: 64, height: 64, borderRadius: 16, overflow: 'hidden', justifyContent: 'flex-end' },
-  hillBit: { height: 22, borderTopLeftRadius: 30, borderTopRightRadius: 12 },
-  name: { fontFamily: FONT.bold, fontSize: 19, color: '#FFFFFF' },
-  meta: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
-  best: { fontFamily: FONT.semi, fontSize: 13, color: C.gold, marginTop: 2 },
-  arrow: { fontFamily: FONT.bold, fontSize: 26, color: '#FFFFFF' },
+  grid: { paddingVertical: 12, gap: 12, flexDirection: 'row', flexWrap: 'wrap' },
+  card: { flexGrow: 1, flexBasis: 260, height: 132, borderRadius: 22, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.22)', boxShadow: '0 6px 14px rgba(0,0,0,0.35)' },
+  locked: { opacity: 0.75, borderColor: 'rgba(255,255,255,0.08)' },
+  sun: { position: 'absolute', right: 26, top: 14, width: 30, height: 30, borderRadius: 15 },
+  far: { position: 'absolute', left: -30, bottom: 40, width: 180, height: 80, borderRadius: 90, opacity: 0.85 },
+  far2: { position: 'absolute', right: -40, bottom: 34, width: 200, height: 70, borderRadius: 100, opacity: 0.7 },
+  ground: { position: 'absolute', left: -20, right: -20, bottom: -40, height: 86, borderTopLeftRadius: 200, borderTopRightRadius: 120 },
+  groundTop: { height: 10, borderTopLeftRadius: 200, borderTopRightRadius: 120 },
+  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },
+  info: { position: 'absolute', left: 14, right: 14, bottom: 10 },
+  name: { fontFamily: FONT.bold, fontSize: 20, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 3 },
+  meta: { fontFamily: FONT.semi, fontSize: 12, color: '#DDE4FF' },
+  best: { fontFamily: FONT.semi, fontSize: 13, color: C.gold },
+  mul: { position: 'absolute', left: 10, top: 10, backgroundColor: 'rgba(8,12,35,0.6)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  mulText: { fontFamily: FONT.bold, fontSize: 12, color: C.gold },
+  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3, backgroundColor: C.gold },
+  lock: { position: 'absolute', right: 10, top: 10, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(8,12,35,0.7)', alignItems: 'center', justifyContent: 'center' },
 });

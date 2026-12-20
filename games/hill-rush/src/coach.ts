@@ -11,12 +11,12 @@ export type Seen = { t: number; gas: number; brake: number; landed: boolean; fue
 export const fresh = (): Seen => ({ t: 0, gas: 0, brake: 0, landed: false, fuel: false });
 
 const GAS: Record<ControlMode, string> = {
-  pedals: 'Hold the glowing GAS pedal to drive.',
+  pedals: 'Hold the glowing accelerator pedal (right) to drive.',
   slide: 'Touch the lower screen and slide your thumb right to drive.',
   tilt: 'Tilt your phone to the right to drive.',
 };
 const BRAKE: Record<ControlMode, string> = {
-  pedals: 'Good! Now press BRAKE (it glows) to slow down.',
+  pedals: 'Good! Now press the glowing brake pedal (left) to slow down.',
   slide: 'Good! Now slide left to brake.',
   tilt: 'Good! Now tilt to the left to brake.',
 };
