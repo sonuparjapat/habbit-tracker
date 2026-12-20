@@ -11,6 +11,7 @@ Everything needed to publish **Quiltwork** (`com.ajay84sia.quiltwork`) by **Ajay
   - drag pieces smoothly: the piece floats above your finger, the drop spot shows, lines about to be stitched light up
   - levels 1–5, then a timed level (22) and a level with a spare piece (40+): Undo, Restart and Hint all work; let a timed level run out once (the retry has 25% more time)
   - leave a level half-done, close the app, reopen → the level continues where you left it
+  - Sewing basket: at 15 stars the win card says "New hoop unlocked: Birch"; pick it in the Basket and the hoop changes everywhere; tap a locked fabric set to preview it
   - Endless: play until stuck, use Rescue once, start a new quilt; the best score stays
   - Daily quilt: finish it, the streak shows, Share opens the phone's share sheet
   - tap the phone-icon button to turn the game sideways and back, on the menu, in a level and in the level list: nothing may overlap and the board stays. With auto-rotate on, tilting the phone must NOT turn the screen
@@ -45,6 +46,9 @@ Spare pieces you don't need, shaped hoops with gaps, timed levels with a fair cl
 ⭐ ENDLESS MODE
 Three pieces at a time, as long as you can last. Stitch several lines at once and keep clearing in a row for big combos. Once per game, a rescue saves a stuck board.
 
+🧺 YOUR SEWING BASKET
+Stars unlock new fabric sets (Pastel, Autumn, Ocean, Jewel, Candy) and wooden hoops (Birch, Cherry, Sage linen, Ebony, Rose gold).
+
 📅 DAILY QUILT
 The same board and pieces for everyone, every day. Keep your streak and share your score.
 
@@ -63,7 +67,7 @@ No internet needed and no sign-up. Your progress stays on your phone. Cosy music
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-levels.png` (upload in this order) |
+| Phone screenshots (7, 9:16) | `screenshots/01-home.png` … `07-levels.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: block puzzle, puzzle, casual, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

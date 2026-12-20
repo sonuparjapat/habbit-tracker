@@ -94,6 +94,12 @@ export function Btn({ title, sub, onPress, kind = 'primary', disabled, style }: 
         onPress();
       }}
       style={({ pressed }) => [styles.btn, primary ? styles.primary : styles.light, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
+      {primary ? (
+        <>
+          <LinearGradient colors={['#E06A80', C.accent, C.accentDark]} locations={[0, 0.55, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+          <View style={styles.shine} />
+        </>
+      ) : null}
       <Text style={[styles.btnText, { color: primary ? '#FFFFFF' : C.ink }]}>{title}</Text>
       {sub ? <Text style={[styles.btnSub, { color: primary ? '#F6D9DA' : C.soft }]}>{sub}</Text> : null}
     </Pressable>
@@ -131,8 +137,9 @@ export const T = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  btn: { borderRadius: 22, paddingVertical: 16, paddingHorizontal: 22, alignItems: 'center', minHeight: 56, justifyContent: 'center' },
-  primary: { backgroundColor: C.accent, boxShadow: `0 6px 0 ${C.accentDark}` },
+  btn: { borderRadius: 22, paddingVertical: 16, paddingHorizontal: 22, alignItems: 'center', minHeight: 56, justifyContent: 'center', overflow: 'hidden' },
+  primary: { backgroundColor: C.accent, boxShadow: '0 6px 0 #5E1A29, 0 10px 18px rgba(134,40,60,0.25)' },
+  shine: { position: 'absolute', left: 12, right: 12, top: 4, height: '40%', borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)' },
   light: { backgroundColor: C.card, boxShadow: '0 4px 0 rgba(60,50,40,0.18)' },
   btnText: { fontFamily: FONT.bold, fontSize: 20 },
   btnSub: { fontFamily: FONT.body, fontSize: 14, marginTop: 2 },

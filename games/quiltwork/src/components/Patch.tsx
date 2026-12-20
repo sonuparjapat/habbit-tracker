@@ -1,11 +1,14 @@
 import { memo } from 'react';
 import { View } from 'react-native';
 import { SHAPE } from '../engine/quilt';
-import { C, FABRIC } from '../theme';
+import { useFabricSet, useHoop } from '../store';
+import { FABRIC_SETS, HOOPS } from '../theme';
 
 /** One square of fabric: a coloured patch with a stitched (dashed) edge and a little print dot. */
-export const Patch = memo(function Patch({ size, fabric, button = false, faded = false }: { size: number; fabric: number; button?: boolean; faded?: boolean }) {
-  const f = FABRIC[fabric] ?? FABRIC[1];
+export const Patch = memo(function Patch({ size, fabric, button = false, faded = false, set }: { size: number; fabric: number; button?: boolean; faded?: boolean; set?: number }) {
+  const chosen = useFabricSet();
+  const fabrics = (FABRIC_SETS[set ?? chosen] ?? FABRIC_SETS[0]).fabrics;
+  const f = fabrics[fabric] ?? fabrics[1];
   const inset = Math.max(2, size * 0.1);
   return (
     <View style={{ width: size, height: size, padding: 1.5, opacity: faded ? 0.45 : 1 }}>
@@ -54,14 +57,14 @@ function Button({ size }: { size: number }) {
 }
 
 /** A whole piece drawn at a cell size (used in the tray and while dragging). */
-export function PieceView({ id, size, fabric, faded }: { id: string; size: number; fabric: number; faded?: boolean }) {
+export function PieceView({ id, size, fabric, faded, set }: { id: string; size: number; fabric: number; faded?: boolean; set?: number }) {
   const s = SHAPE[id];
   if (!s) return null;
   return (
     <View style={{ width: s.w * size, height: s.h * size }}>
       {s.cells.map(([r, c]) => (
         <View key={`${r}-${c}`} style={{ position: 'absolute', left: c * size, top: r * size }}>
-          <Patch size={size} fabric={fabric} faded={faded} />
+          <Patch size={size} fabric={fabric} faded={faded} set={set} />
         </View>
       ))}
     </View>
@@ -69,10 +72,12 @@ export function PieceView({ id, size, fabric, faded }: { id: string; size: numbe
 }
 
 /** An empty square of linen inside the hoop. */
-export const Cloth = memo(function Cloth({ size }: { size: number }) {
+export const Cloth = memo(function Cloth({ size, hoop }: { size: number; hoop?: number }) {
+  const chosen = useHoop();
+  const h = HOOPS[hoop ?? chosen] ?? HOOPS[0];
   return (
     <View style={{ width: size, height: size, padding: 1.5 }}>
-      <View style={{ flex: 1, borderRadius: size * 0.14, backgroundColor: C.cloth, borderWidth: 1, borderColor: C.clothLine }} />
+      <View style={{ flex: 1, borderRadius: size * 0.14, backgroundColor: h.cloth, borderWidth: 1, borderColor: h.clothLine }} />
     </View>
   );
 });

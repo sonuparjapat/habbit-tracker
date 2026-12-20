@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated as RNAnimated, AppState, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, Keyframe } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeIn, Keyframe, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shelfHeight } from '../components/Backdrop';
 import { Board, type Fx } from '../components/Board';
@@ -10,8 +11,8 @@ import { Btn, IconBtn, Overlay, Screen, T, TurnBtn } from '../components/ui';
 import { CELLS, canPlace, dailySeed, endlessPlace, fitsAnywhere, gemsLeft, isEmptyBoard, LEVELS, levelFor, N, newEndless, placePiece, rescue, SHAPE, solveFrom, starsFor, type Endless, type Level, type Move } from '../engine/quilt';
 import { TRAINING, trainingLevel } from '../engine/training';
 import { play, vibrate } from '../sound';
-import { finishDaily, finishLevel, getSave, markIntroSeen, saveDaily, saveEndless, saveLevel, todayKey, useSave } from '../store';
-import { C, FONT } from '../theme';
+import { finishDaily, finishLevel, getSave, markIntroSeen, saveDaily, saveEndless, saveLevel, todayKey, totalStars, useSave } from '../store';
+import { C, FONT, UNLOCKS } from '../theme';
 
 export type Mode = { kind: 'level'; num: number } | { kind: 'training' } | { kind: 'endless' } | { kind: 'daily' };
 
@@ -65,6 +66,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
   const [hints, setHints] = useState(resume?.hints ?? 0);
   const [tries, setTries] = useState(resume?.tries ?? 0);
   const [seconds, setSeconds] = useState(resume?.seconds ?? 0);
+  const [starsBefore] = useState(() => totalStars(getSave())); // to celebrate what this level opens
   const secRef = useRef(seconds);
   const board = useMemo(() => (level ? replay(level, moves) : null), [level, moves]);
 
@@ -476,11 +478,38 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
       </Card>
     );
   } else if (won) {
+    const short = height < 520;
+    const gifts = UNLOCKS.filter((u) => u.stars > starsBefore && u.stars <= totalStars(save));
     card = (
-      <Card title={num >= LEVELS ? 'All 600 quilts sewn!' : 'Quilt finished!'} text={`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}${stars < 3 ? '\nFor three stars: no hints and at most 2 undos.' : ''}`}>
-        {num < LEVELS ? <Btn title={`Level ${num + 1}`} onPress={() => onLevel(num + 1)} /> : null}
-        <Btn title="All levels" kind="light" onPress={onLevels} />
-      </Card>
+      <Animated.View entering={ZoomIn.duration(260)} style={[styles.card, styles.winCard, wide && { maxWidth: 560 }]}>
+        <View style={styles.ribbon}>
+          <LinearGradient colors={['#E06A80', C.accent, C.accentDark]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+          <Text style={styles.ribbonText}>{num >= LEVELS ? 'ALL 600 SEWN!' : 'QUILT FINISHED!'}</Text>
+        </View>
+        <View style={styles.starRow} accessible accessibilityLabel={`${stars} of 3 stars`}>
+          {[0, 1, 2].map((i) => (
+            <Animated.Text key={i} entering={ZoomIn.delay(250 + i * 180).springify()} style={[styles.bigStar, i >= stars && styles.starOff, i === 1 && { marginTop: -8 }]}>
+              ★
+            </Animated.Text>
+          ))}
+        </View>
+        <View style={styles.statRow}>
+          <Stat label="Level" value={String(num)} />
+          <Stat label="Undos" value={String(undos)} good={undos <= 2} />
+          <Stat label="Hints" value={String(hints)} good={hints === 0} />
+        </View>
+        {stars < 3 ? <Text style={[T.body, { textAlign: 'center', fontSize: 13 }]}>For three stars: no hints and at most 2 undos.</Text> : null}
+        {gifts.map((u) => (
+          <Animated.View key={u.name} entering={ZoomIn.delay(700)} style={styles.gift}>
+            <Text style={styles.giftText}>🎁 New {u.kind === 'Hoop' ? 'hoop' : 'fabrics'} unlocked: {u.name}</Text>
+            <Text style={styles.giftSub}>Pick it in the Sewing basket from the menu</Text>
+          </Animated.View>
+        ))}
+        <View style={{ gap: 10, alignSelf: 'stretch', flexDirection: short || wide ? 'row-reverse' : 'column' }}>
+          {num < LEVELS ? <Btn title={`Level ${num + 1}  ▶`} onPress={() => onLevel(num + 1)} style={short || wide ? { flex: 1 } : undefined} /> : null}
+          <Btn title="All levels" kind="light" onPress={onLevels} style={short || wide ? { flex: 1 } : undefined} />
+        </View>
+      </Animated.View>
     );
   } else if (timeUp) {
     card = (
@@ -548,6 +577,15 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
   );
 }
 
+function Stat({ label, value, good }: { label: string; value: string; good?: boolean }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, good && { color: C.good }]}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
 function Card({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
     <Animated.View entering={FadeIn.duration(220)} style={styles.card}>
@@ -574,5 +612,18 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8 },
   act: { flex: 1, minHeight: 48, paddingVertical: 8, paddingHorizontal: 6 },
   pop: { position: 'absolute', alignSelf: 'center', top: '40%', fontFamily: FONT.bold, fontSize: 26, color: C.accentDark, textShadowColor: '#FFFFFF', textShadowRadius: 6 },
+  winCard: { marginTop: 24, paddingTop: 8 },
+  ribbon: { alignSelf: 'center', marginTop: -34, borderRadius: 14, overflow: 'hidden', paddingHorizontal: 22, paddingVertical: 8, boxShadow: '0 5px 0 #5E1A29', transform: [{ rotate: '-2deg' }] },
+  ribbonText: { fontFamily: FONT.bold, fontSize: 20, color: '#FFFFFF', letterSpacing: 1.5 },
+  starRow: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  bigStar: { fontSize: 44, color: C.gold, textShadowColor: 'rgba(150,100,10,0.35)', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 },
+  starOff: { color: '#E6DACB', textShadowColor: 'transparent' },
+  statRow: { flexDirection: 'row', gap: 8, alignSelf: 'stretch' },
+  stat: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 14, paddingVertical: 7, alignItems: 'center' },
+  statValue: { fontFamily: FONT.bold, fontSize: 18, color: C.ink },
+  statLabel: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
+  gift: { alignSelf: 'stretch', borderWidth: 2, borderColor: C.glow, backgroundColor: '#FFF6E0', borderRadius: 14, padding: 8, alignItems: 'center' },
+  giftText: { fontFamily: FONT.bold, fontSize: 15, color: '#8A5A0B', textAlign: 'center' },
+  giftSub: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
   card: { backgroundColor: C.bgBottom, borderRadius: 26, padding: 22, gap: 10, width: '100%', maxWidth: 420, alignItems: 'center' },
 });

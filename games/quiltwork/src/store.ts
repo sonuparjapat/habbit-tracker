@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { LEVELS, validEndless, type Endless, type Move } from './engine/quilt';
 import type { ScreenMode } from './screen';
+import { FABRIC_SETS, HOOPS } from './theme';
 
 export type Toggle = 'music' | 'sound' | 'vibration';
 export type Settings = Record<Toggle, boolean> & { screen: ScreenMode };
@@ -23,6 +24,8 @@ export type Save = {
   best: number; // best endless score
   daily: { last: string | null; streak: number; bestStreak: number; score: number; game: Endless | null };
   seenIntro: boolean;
+  fabricSet: number; // chosen FABRIC_SETS index
+  hoop: number; // chosen HOOPS index
   settings: Settings;
 };
 
@@ -35,6 +38,8 @@ const fresh = (): Save => ({
   best: 0,
   daily: { last: null, streak: 0, bestStreak: 0, score: 0, game: null },
   seenIntro: false,
+  fabricSet: 0,
+  hoop: 0,
   settings: { music: true, sound: true, vibration: true, screen: 'upright' },
 });
 
@@ -75,6 +80,8 @@ export async function loadSave() {
         endless: validEndless(saved.endless) && !saved.endless.daily ? saved.endless : null,
         best: Number(saved.best) || 0,
         settings: { ...fresh().settings, ...saved.settings },
+        fabricSet: Math.min(FABRIC_SETS.length - 1, Math.max(0, Number(saved.fabricSet) || 0)),
+        hoop: Math.min(HOOPS.length - 1, Math.max(0, Number(saved.hoop) || 0)),
         daily: { ...daily, game: validEndless(daily.game) && daily.game.daily === todayKey() ? daily.game : null },
       };
     }
@@ -95,6 +102,13 @@ export function useSave(): Save {
     () => state,
   );
 }
+/** Only the chosen fabric set / hoop: patches redraw when these change, not on every save. */
+const sub = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+export const useFabricSet = () => useSyncExternalStore(sub, () => state.fabricSet);
+export const useHoop = () => useSyncExternalStore(sub, () => state.hoop);
 export const isLoaded = () => loaded;
 export const getSave = () => state;
 
@@ -144,6 +158,14 @@ export const dailyDone = (s: Save) => s.daily.last === todayKey();
 
 export function markIntroSeen() {
   if (!state.seenIntro) set({ ...state, seenIntro: true });
+}
+
+/** Choose a fabric set or a hoop (only if it's open: enough stars). */
+export function chooseFabricSet(i: number) {
+  if (FABRIC_SETS[i] && totalStars(state) >= FABRIC_SETS[i].stars) set({ ...state, fabricSet: i });
+}
+export function chooseHoop(i: number) {
+  if (HOOPS[i] && totalStars(state) >= HOOPS[i].stars) set({ ...state, hoop: i });
 }
 
 export function updateSettings(patch: Partial<Settings>) {

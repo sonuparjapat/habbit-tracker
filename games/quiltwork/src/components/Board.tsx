@@ -2,7 +2,8 @@ import { forwardRef, useEffect, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import Animated, { Keyframe, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { N } from '../engine/quilt';
-import { C } from '../theme';
+import { useHoop } from '../store';
+import { C, HOOPS } from '../theme';
 import { Cloth, Patch } from './Patch';
 
 export type Ghost = { cells: number[]; ok: boolean; fabric: number };
@@ -36,15 +37,16 @@ type Props = {
  */
 export const Board = forwardRef<ComponentRef<typeof View>, Props>(function Board({ cells, gems, cell, ghost, willClear, glow, fx }, ref) {
   const frame = frameOf(cell);
+  const h = HOOPS[useHoop()] ?? HOOPS[0];
   const ghostSet = new Set(ghost?.cells ?? []);
   return (
-    <View style={{ padding: frame, borderRadius: frame * 2.2, backgroundColor: C.hoop, boxShadow: `0 4px 0 ${C.hoopDark}, inset 0 0 0 3px rgba(255,255,255,0.18)`, alignSelf: 'center' }}>
+    <View style={{ padding: frame, borderRadius: frame * 2.2, backgroundColor: h.wood, boxShadow: `0 4px 0 ${h.woodDark}, 0 10px 20px rgba(70,40,20,0.22), inset 0 0 0 3px rgba(255,255,255,0.2)`, alignSelf: 'center' }}>
       <View ref={ref} collapsable={false} style={{ width: cell * N, height: cell * N }} accessibilityLabel="Quilting hoop">
         {cells.map((v, i) => {
           const r = Math.floor(i / N);
           const c = i % N;
           const pos = { position: 'absolute' as const, left: c * cell, top: r * cell };
-          if (v === -1) return <View key={i} style={[pos, { width: cell, height: cell, padding: 3 }]}><View style={{ flex: 1, borderRadius: cell * 0.3, backgroundColor: C.hoopDark, opacity: 0.55 }} /></View>;
+          if (v === -1) return <View key={i} style={[pos, { width: cell, height: cell, padding: 3 }]}><View style={{ flex: 1, borderRadius: cell * 0.3, backgroundColor: h.woodDark, opacity: 0.55 }} /></View>;
           const lit = willClear?.has(i);
           return (
             <View key={i} style={pos}>
