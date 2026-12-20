@@ -18,7 +18,7 @@ const ROWS: { key: Toggle; label: string; hint: string }[] = [
 ];
 
 /** Settings, how to play and privacy, sliding up over any screen. */
-export function SettingsSheet({ onClose }: { onClose: () => void }) {
+export function SettingsSheet({ onClose, onTraining }: { onClose: () => void; onTraining: () => void }) {
   const save = useSave();
   const insets = useSafeAreaInsets();
 
@@ -69,6 +69,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           </View>
 
           <Text style={[T.h2, { marginTop: 22, fontSize: 20 }]}>How to play</Text>
+          <Btn title="Play the training floor" sub="A coach walks you through it (1 minute)" onPress={onTraining} style={{ marginTop: 10 }} />
           <Text style={[T.body, styles.para]}>
             Tap tiles to spell a word of 3 or more letters, then press Play. Each letter has points; longer words multiply them (5 letters ×2, 7 letters ×3,
             10 letters ×6).{'\n\n'}Every floor has a target. Reach it within your plays (usually 4). Swap tiles you can’t use, and press ✦ to see a good

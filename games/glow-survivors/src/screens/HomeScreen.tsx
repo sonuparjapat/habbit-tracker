@@ -6,7 +6,7 @@ import { NIGHTS } from '../engine/glow';
 import { totalStars, todayKey, useSave } from '../store';
 import { C, FONT } from '../theme';
 
-type Props = { onPlay: (night: number) => void; onNights: () => void; onEndless: () => void; onDaily: () => void; onShop: () => void; onSettings: () => void };
+type Props = { onPlay: (night: number) => void; onNights: () => void; onEndless: () => void; onDaily: () => void; onShop: () => void; onSettings: () => void; onLearn: () => void };
 
 /** A glowing hero with three orbs circling it (pure Reanimated, so this screen needs no graphics engine). */
 function Hero() {
@@ -30,7 +30,7 @@ function Hero() {
   );
 }
 
-export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSettings }: Props) {
+export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSettings, onLearn }: Props) {
   const save = useSave();
   const night = Math.min(NIGHTS, save.unlocked);
   const doneToday = save.daily.last === todayKey();
@@ -73,6 +73,9 @@ export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSet
           <Btn title="All nights" kind="light" onPress={onNights} style={{ flex: 1 }} />
           <Btn title="Upgrades" kind="light" onPress={onShop} style={{ flex: 1 }} />
         </View>
+        <Text style={styles.learn} onPress={onLearn} accessibilityRole="button" accessibilityLabel="How to play: a coached night">
+          How to play ›
+        </Text>
       </View>
         }
       />
@@ -81,6 +84,7 @@ export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSet
 }
 
 const styles = StyleSheet.create({
+  learn: { alignSelf: 'center', fontFamily: FONT.semi, fontSize: 16, color: '#B9B4FF', textDecorationLine: 'underline', paddingVertical: 10, paddingHorizontal: 16 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   coins: { fontFamily: FONT.bold, fontSize: 20, color: C.gold },
   hero: { width: 180, height: 180, marginTop: 22, alignItems: 'center', justifyContent: 'center' },

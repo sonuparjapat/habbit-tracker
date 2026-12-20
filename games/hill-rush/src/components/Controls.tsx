@@ -12,17 +12,17 @@ export const CONTROL_MODES: { key: ControlMode; label: string; hint: string }[] 
   { key: 'tilt', label: 'Tilt', hint: 'Tilt the phone right for gas, left for brake; tap the dot to centre' },
 ];
 
-type Props = { mode: ControlMode; setPedal: (p: number) => void; active: boolean };
+type Props = { mode: ControlMode; setPedal: (p: number) => void; active: boolean; glow?: 'gas' | 'brake' | null };
 
 /** The controls give the game one number: -1 (full brake) to +1 (full gas). In the air the same number tips the car. */
-export function Controls({ mode, setPedal, active }: Props) {
+export function Controls({ mode, setPedal, active, glow = null }: Props) {
   if (mode === 'slide') return <SlideZone setPedal={setPedal} active={active} />;
   if (mode === 'tilt') return <TiltDot setPedal={setPedal} active={active} />;
-  return <Pedals setPedal={setPedal} active={active} />;
+  return <Pedals setPedal={setPedal} active={active} glow={glow} />;
 }
 
 /* ---------- Pedals: BRAKE (left) and GAS (right), each held with a thumb ---------- */
-function Pedals({ setPedal, active }: Omit<Props, 'mode'>) {
+function Pedals({ setPedal, active, glow }: Omit<Props, 'mode'>) {
   const insets = useSafeAreaInsets();
   const held = useRef({ gas: false, brake: false });
   const update = () => setPedal((held.current.gas ? 1 : 0) - (held.current.brake ? 1 : 0));
@@ -44,7 +44,7 @@ function Pedals({ setPedal, active }: Omit<Props, 'mode'>) {
         held.current[k] = false;
         update();
       }}
-      style={({ pressed }) => [styles.pedal, style, pressed && { transform: [{ scale: 0.95 }], opacity: 0.85 }]}>
+      style={({ pressed }) => [styles.pedal, style, glow === k && styles.glow, pressed && { transform: [{ scale: 0.95 }], opacity: 0.85 }]}>
       <Text style={styles.pedalText}>{label}</Text>
     </Pressable>
   );
@@ -193,6 +193,7 @@ function TiltDot({ setPedal, active }: Omit<Props, 'mode'>) {
 }
 
 const styles = StyleSheet.create({
+  glow: { borderColor: '#FFE45C', borderWidth: 6, boxShadow: '0 0 18px #FFE45C' },
   pedals: { position: 'absolute', left: 14, right: 14, bottom: 22, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   pedal: { width: 120, height: 96, borderRadius: 28, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   pedalText: { fontFamily: FONT.bold, fontSize: 22, color: '#10203F', letterSpacing: 1 },

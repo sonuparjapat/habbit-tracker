@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { createPicture, Skia, type SkPicture } from '@shopify/react-native-skia';
-import Animated, { FadeIn, ZoomIn, useSharedValue } from 'react-native-reanimated';
+import Animated, { FadeIn, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Arena, drawWorld } from '../components/Arena';
 import { Confetti } from '../components/Confetti';
 import { Controls, type MoveInput } from '../components/Controls';
+import { COACH, coachDone, coachTrack, fresh } from '../coach';
 import { Btn, T, Overlay, TurnBtn } from '../components/ui';
 import {
   setView, PASSIVES, PASSIVE_MAX, WEAPONS, WEAPON_MAX, chooseUpgrade, createRun, dailySeed, nightLength, resultOf, step,
@@ -48,7 +49,7 @@ export function configFor(puzzle: Puzzle, meta: ReturnType<typeof useSave>['meta
   return { mode: 'daily' as const, night: 4 + (seed % 6), seed, meta };
 }
 
-export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack: () => void; onNext: (night: number) => void }) {
+export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: Puzzle; onBack: () => void; onNext: (night: number) => void; coach?: boolean }) {
   const save = useSave();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -62,13 +63,14 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   const [hud, setHud] = useState<Hud>(emptyHud);
   const [result, setResult] = useState<Result | null>(null);
   const [paused, setPaused] = useState(false);
-  const [intro, setIntro] = useState(!save.seenIntro);
+  // the coached first night: tips appear one by one and move on when you have done them (-1 = no coach)
+  const [tip, setTip] = useState(save.seenIntro && !coach ? -1 : 0);
   const world = useRef<World | null>(null);
   // values the game loop reads (the loop outlives a single render, so it reads them from here)
-  const live = useRef({ paused: false, intro: !save.seenIntro, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: save.meta });
+  const live = useRef({ paused: false, tip: save.seenIntro && !coach ? -1 : 0, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: save.meta });
   useEffect(() => {
-    live.current = { paused, intro, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: live.current.meta };
-  }, [paused, intro, width, height, save.settings.controls, save.settings.lowFx]);
+    live.current = { paused, tip, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: live.current.meta };
+  }, [paused, tip, width, height, save.settings.controls, save.settings.lowFx]);
 
   // ---- the game loop ----
   useEffect(() => {
@@ -90,13 +92,15 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
     let msgUntil = 0;
     let msg = '';
     let lastState: World['state'] = w.state;
+    let seen = fresh(); // what the player did since the current coach tip appeared
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dtReal = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       const L = live.current;
       setView(w, L.width / viewScale(L.height) / 2, VIEW_H / 2); // the phone may have been turned
-      if (!L.paused && !L.intro && w.state === 'play') {
+      let stepped = 0;
+      if (!L.paused && w.state === 'play') {
         acc += dtReal;
         let n = 0;
         while (acc >= STEP && n < 4 && w.state === 'play') {
@@ -105,6 +109,19 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
           n++;
         }
         if (n === 4) acc = 0; // fell behind (slow phone): drop time instead of rushing
+        stepped = n * STEP;
+      }
+      // coach: move to the next tip once this one is done
+      if (L.tip >= 0 && (stepped > 0 || w.events.length > 0)) {
+        coachTrack(seen, input.current, stepped, w.events);
+        if (coachDone(COACH[L.tip].key, seen)) {
+          const nextTip = L.tip + 1 < COACH.length ? L.tip + 1 : -1;
+          L.tip = nextTip;
+          seen = fresh();
+          // the main lessons are learned: don't start the coach again next time
+          if (nextTip === -1 || nextTip >= 3) markIntroSeen();
+          setTip(nextTip);
+        }
       }
       // sounds and buzzes for what just happened
       for (const ev of w.events) {
@@ -180,7 +197,13 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
     play('tap');
   };
 
-  const playing = hud.state === 'play' && !paused && !intro;
+  const playing = hud.state === 'play' && !paused;
+  const skipCoach = () => {
+    markIntroSeen();
+    live.current.tip = -1;
+    setTip(-1);
+  };
+  const tipKey = tip >= 0 ? COACH[tip].key : null;
   const title = puzzle.kind === 'night' ? `Night ${puzzle.night}` : puzzle.kind === 'endless' ? 'Endless' : 'Daily run';
   const nightLen = puzzle.kind === 'night' ? nightLength(puzzle.night) : puzzle.kind === 'daily' ? nightLength(configFor(puzzle, save.meta).night) : 0;
   const untilBoss = Math.max(0, nightLen - hud.time);
@@ -232,6 +255,15 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
             <Text style={styles.bossText}>BOSS</Text>
           </View>
         ) : null}
+        {/* the coach sits in the top bar, away from the hero in the middle */}
+        {tipKey && hud.state === 'play' && !result ? (
+          <Animated.View key={tip} entering={ZoomIn.duration(200)} style={styles.coach}>
+            <Text style={styles.coachText}>💡 {COACH[tip].text(save.settings.controls)}</Text>
+            <Text style={styles.coachSkip} onPress={skipCoach} accessibilityRole="button" accessibilityLabel="Skip the tips">
+              Skip tips
+            </Text>
+          </Animated.View>
+        ) : null}
         {hud.msg ? (
           <Animated.Text entering={FadeIn} style={styles.msg} pointerEvents="none">
             {hud.msg}
@@ -239,28 +271,10 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
         ) : null}
       </View>
 
-      {/* first-time instructions */}
-      {intro ? (
-        <Overlay back="rgba(5,4,20,0.72)">
-          <Animated.View entering={ZoomIn.duration(250)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>How to survive</Text>
-            <Text style={[T.body, styles.para]}>
-              {save.settings.controls === 'joystick' ? 'Touch anywhere and drag to move your glowing hero.' : save.settings.controls === 'buttons' ? 'Use the arrow buttons to move your glowing hero.' : 'Tilt your phone to move your glowing hero.'}
-              {'\n\n'}Your weapons fire all by themselves. Stay moving, dodge the shapes and collect the green gems to level up.{'\n\n'}Each level, pick 1 of 3 upgrades. Survive until the boss arrives, then defeat it to clear the night!
-            </Text>
-            <Btn
-              title="Let's go"
-              onPress={() => {
-                markIntroSeen();
-                setIntro(false);
-              }}
-            />
-          </Animated.View>
-        </Overlay>
-      ) : null}
+      {/* joystick: a hand shows the drag on the first tip */}
+      {tipKey === 'move' && save.settings.controls === 'joystick' && playing ? <HandHint /> : null}
 
-      {/* paused */}
-      {paused && !intro && hud.state === 'play' ? (
+      {paused && hud.state === 'play' ? (
         <Overlay back="rgba(5,4,20,0.72)">
           <View style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center', marginBottom: 14 }]}>Paused</Text>
@@ -339,7 +353,26 @@ function UpgradeCard({ id, owned, onPress }: { id: UpgradeId; owned: number; onP
   );
 }
 
+/** A hand that slides back and forth below the hero, showing "touch and drag". */
+function HandHint() {
+  const x = useSharedValue(0);
+  useEffect(() => {
+    x.value = withRepeat(withTiming(1, { duration: 900 }), -1, true);
+  }, [x]);
+  const move = useAnimatedStyle(() => ({ transform: [{ translateX: -50 + x.value * 100 }, { translateY: -x.value * 18 }] }));
+  return (
+    <View pointerEvents="none" style={styles.handWrap}>
+      <Animated.Text style={[styles.hand, move]}>👆</Animated.Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  coach: { marginTop: 8, alignSelf: 'center', maxWidth: 560, backgroundColor: 'rgba(20,18,60,0.92)', borderColor: '#7CF5FF', borderWidth: 2, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  coachText: { flex: 1, fontFamily: FONT.semi, fontSize: 15, color: '#FFFFFF', lineHeight: 20 },
+  coachSkip: { fontFamily: FONT.semi, fontSize: 13, color: '#B9B4FF', textDecorationLine: 'underline', paddingVertical: 6 },
+  handWrap: { position: 'absolute', left: 0, right: 0, top: '62%', alignItems: 'center' },
+  hand: { fontSize: 46 },
   root: { flex: 1, backgroundColor: C.bgTop },
   top: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 14, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },

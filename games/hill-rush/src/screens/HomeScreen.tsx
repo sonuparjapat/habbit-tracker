@@ -7,7 +7,7 @@ import { describe } from '../missions';
 import { todayKey, useSave } from '../store';
 import { C, FONT } from '../theme';
 
-type Props = { onDrive: () => void; onDaily: () => void; onGarage: () => void; onSettings: () => void };
+type Props = { onDrive: () => void; onDaily: () => void; onGarage: () => void; onSettings: () => void; onLearn: () => void };
 
 /** A little jeep that bounces on its springs (pure Reanimated, so this screen needs no graphics engine). */
 function Jeep({ color, trim }: { color: string; trim: string }) {
@@ -38,7 +38,7 @@ function Jeep({ color, trim }: { color: string; trim: string }) {
   );
 }
 
-export function HomeScreen({ onDrive, onDaily, onGarage, onSettings }: Props) {
+export function HomeScreen({ onDrive, onDaily, onGarage, onSettings, onLearn }: Props) {
   const save = useSave();
   const doneToday = save.daily.last === todayKey();
   const def = VEHICLES[save.vehicle];
@@ -82,6 +82,7 @@ export function HomeScreen({ onDrive, onDaily, onGarage, onSettings }: Props) {
           style={{ flex: 1 }}
         />
         <Btn title="Garage" sub="Upgrades and cars" kind="light" onPress={onGarage} style={{ flex: 1 }} />
+        <Btn title="How to play" sub="A coached drive" kind="light" onPress={onLearn} style={{ flex: 1 }} />
       </View>
     </View>
   );

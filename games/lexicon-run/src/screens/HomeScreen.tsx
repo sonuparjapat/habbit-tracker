@@ -7,11 +7,11 @@ import { describe } from '../missions';
 import { dailyDoneToday, startRun, useSave } from '../store';
 import { C, FONT } from '../theme';
 
-type Props = { onRun: () => void; onRelics: () => void; onSettings: () => void };
+type Props = { onRun: () => void; onRelics: () => void; onSettings: () => void; onTraining: () => void };
 
 const TITLE = 'lexicon'.split('');
 
-export function HomeScreen({ onRun, onRelics, onSettings }: Props) {
+export function HomeScreen({ onRun, onRelics, onSettings, onTraining }: Props) {
   const save = useSave();
   const wide = useWide();
   const run = save.run;
@@ -55,6 +55,8 @@ export function HomeScreen({ onRun, onRelics, onSettings }: Props) {
 
   const actions = (
     <View style={{ gap: 12 }}>
+      {/* a new player learns by doing first: a coached training floor */}
+      {!save.seenIntro && !run ? <Btn title="Learn to play" sub="A coach shows you, step by step (1 minute)" onPress={onTraining} /> : null}
       {run ? (
         <Btn
           title={run.phase === 'shop' ? 'Continue (shop)' : 'Continue'}
@@ -62,7 +64,7 @@ export function HomeScreen({ onRun, onRelics, onSettings }: Props) {
           onPress={onRun}
         />
       ) : null}
-      <Btn title="New run" kind={run ? 'light' : 'primary'} sub={save.runs === 0 ? 'Start here' : `${save.wins} wins in ${save.runs} runs`} onPress={() => begin(false)} />
+      <Btn title="New run" kind={run || !save.seenIntro ? 'light' : 'primary'} sub={save.runs === 0 ? 'Start here' : `${save.wins} wins in ${save.runs} runs`} onPress={() => begin(false)} />
       <Btn
         title={dailyDone ? `Daily done · floor ${save.daily.todayFloor}` : run?.daily ? 'Daily run in progress' : 'Daily run'}
         sub={dailyDone ? `Streak ${save.daily.streak} · come back tomorrow` : `Same tiles for everyone today${save.daily.streak ? ` · streak ${save.daily.streak}` : ''}`}
@@ -71,6 +73,7 @@ export function HomeScreen({ onRun, onRelics, onSettings }: Props) {
         onPress={() => (run?.daily ? onRun() : begin(true))}
       />
       <Btn title="Relics & perks" sub={`${save.unlocked.length}/${RELIC_KEYS.length} relics unlocked`} kind="light" onPress={onRelics} />
+      {save.seenIntro ? <Btn title="How to play" sub="Replay the coached training floor" kind="light" onPress={onTraining} /> : null}
 
       <View style={styles.missions}>
         <Text style={styles.mTitle}>Missions</Text>

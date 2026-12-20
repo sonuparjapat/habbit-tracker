@@ -15,7 +15,7 @@ import { lockScreen } from './src/screen';
 import { isLoaded, loadSave, useSave } from './src/store';
 import { C } from './src/theme';
 
-type Route = { name: 'home' } | { name: 'nights' } | { name: 'shop' } | { name: 'game'; puzzle: Puzzle; key: number };
+type Route = { name: 'home' } | { name: 'nights' } | { name: 'shop' } | { name: 'game'; puzzle: Puzzle; key: number; coach?: boolean };
 
 // The game screen draws with Skia. On a phone it loads at once; in the browser preview Skia's engine must be fetched first.
 const GameScreen = lazy(async () => {
@@ -70,6 +70,11 @@ export default function App() {
 
   const play = (puzzle: Puzzle) => setRoute({ name: 'game', puzzle, key: Date.now() });
   const playNight = (night: number) => play({ kind: 'night', night });
+  // How to play: a coached night 1
+  const learn = () => {
+    setSettingsOpen(false);
+    setRoute({ name: 'game', puzzle: { kind: 'night', night: 1 }, key: Date.now(), coach: true });
+  };
 
   return (
     <SafeAreaProvider>
@@ -84,6 +89,7 @@ export default function App() {
             onDaily={() => play({ kind: 'daily' })}
             onShop={() => setRoute({ name: 'shop' })}
             onSettings={() => setSettingsOpen(true)}
+            onLearn={learn}
           />
         ) : route.name === 'nights' ? (
           <NightsScreen onBack={() => setRoute({ name: 'home' })} onPlay={playNight} />
@@ -92,10 +98,10 @@ export default function App() {
         ) : (
           // `key` gives every new run a fresh game screen
           <Suspense fallback={null}>
-            <GameScreen key={route.key} puzzle={route.puzzle} onBack={() => setRoute(route.puzzle.kind === 'night' ? { name: 'nights' } : { name: 'home' })} onNext={playNight} />
+            <GameScreen key={route.key} puzzle={route.puzzle} coach={route.coach} onBack={() => setRoute(route.puzzle.kind === 'night' ? { name: 'nights' } : { name: 'home' })} onNext={playNight} />
           </Suspense>
         )}
-        {settingsOpen && ready ? <SettingsSheet onClose={() => setSettingsOpen(false)} /> : null}
+        {settingsOpen && ready ? <SettingsSheet onClose={() => setSettingsOpen(false)} onLearn={learn} /> : null}
         </ErrorBoundary>
       </View>
     </SafeAreaProvider>

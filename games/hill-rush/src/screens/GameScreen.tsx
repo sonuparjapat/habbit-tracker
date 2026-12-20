@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Arena, drawWorld } from '../components/Arena';
 import { Confetti } from '../components/Confetti';
 import { Controls } from '../components/Controls';
+import { COACH, coachDone, coachTrack, fresh } from '../coach';
 import { Btn, T } from '../components/ui';
 import { describe, type Mission } from '../missions';
 import { STAGES, STAGE_KEYS, createRun, isStageOpen, dailySeed, resultOf, speedOf, step, type EndReason, type Run, type StageKey } from '../engine/hill';
@@ -26,7 +27,7 @@ type Final = ReturnType<typeof resultOf> & { record: boolean; best: number; open
 
 const WHY: Record<EndReason, string> = { fuel: 'Out of fuel', crash: 'Crashed!', stuck: 'Stuck on the hill' };
 
-export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: () => void; onGarage: () => void }) {
+export function GameScreen({ drive, onBack, onGarage, coach = false }: { drive: Drive; onBack: () => void; onGarage: () => void; coach?: boolean }) {
   const save = useSave();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -39,14 +40,15 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
   const [hud, setHud] = useState<Hud>(emptyHud);
   const [final, setFinal] = useState<Final | null>(null);
   const [paused, setPaused] = useState(false);
-  const [intro, setIntro] = useState(!save.seenIntro);
+  // the coached first drive: tips appear one by one and move on when you have done them (-1 = no coach)
+  const [tip, setTip] = useState(save.seenIntro && !coach ? -1 : 0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const run = useRef<Run | null>(null);
   const hudH = useRef(120); // height of the top bar + messages, so the camera keeps the car below it
-  const live = useRef({ paused: false, intro: !save.seenIntro, width, height, lowFx: save.settings.lowFx, levels: save.levels, vehicle: save.vehicle, bestBefore: 0 });
+  const live = useRef({ paused: false, tip: save.seenIntro && !coach ? -1 : 0, width, height, lowFx: save.settings.lowFx, levels: save.levels, vehicle: save.vehicle, bestBefore: 0 });
   useEffect(() => {
-    live.current = { ...live.current, paused, intro, width, height, lowFx: save.settings.lowFx };
-  }, [paused, intro, width, height, save.settings.lowFx]);
+    live.current = { ...live.current, paused, tip, width, height, lowFx: save.settings.lowFx };
+  }, [paused, tip, width, height, save.settings.lowFx]);
 
   const stageKey: StageKey = drive.kind === 'free' ? drive.stage : 'hills';
   const dailyKey = todayKey();
@@ -67,6 +69,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
     let camX = r.chassis.getPosition().x + 3;
     let camY = r.chassis.getPosition().y;
     let toastId = 0;
+    let seen = fresh(); // what the player did since the current coach tip appeared
     const addToast = (text: string) => {
       const id = ++toastId;
       setToasts((t) => [...t.slice(-2), { id, text }]);
@@ -77,7 +80,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
       const dtReal = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       const L = live.current;
-      const driving = !L.paused && !L.intro;
+      const driving = !L.paused;
       if (driving) {
         acc += dtReal;
         let n = 0;
@@ -105,6 +108,19 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
               play('hit');
               vibrate.hit();
             } else if (ev.type === 'over') vibrate.lose();
+          }
+          // coach: move to the next tip once this one is done
+          if (L.tip >= 0 && !r.over) {
+            coachTrack(seen, pedal.current, STEP, r.events);
+            if (coachDone(COACH[L.tip].key, seen)) {
+              const nextTip = L.tip + 1 < COACH.length ? L.tip + 1 : -1;
+              L.tip = nextTip;
+              seen = fresh();
+              // the main lessons (gas, brake, jumps) are learned: don't start the coach again next time
+              if (nextTip === -1 || nextTip >= 3) markIntroSeen();
+              if (nextTip !== -1) play('gem');
+              setTip(nextTip);
+            }
           }
           acc -= STEP;
           n++;
@@ -177,7 +193,13 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
     setRunId((n) => n + 1);
   };
 
-  const playing = !paused && !intro && !hud.over;
+  const playing = !paused && !hud.over;
+  const skipCoach = () => {
+    markIntroSeen();
+    live.current.tip = -1;
+    setTip(-1);
+  };
+  const tipKey = tip >= 0 ? COACH[tip].key : null;
   const stage = STAGES[stageKey];
   const title = drive.kind === 'daily' ? 'Daily drive' : stage.name;
   const best = drive.kind === 'daily' ? save.daily.score : save.best[stageKey] ?? 0;
@@ -196,7 +218,7 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
     <View style={styles.root}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: stage.sky1 }]} />
       <Arena picture={picture} />
-      <Controls mode={save.settings.controls} setPedal={setPedal} active={playing} />
+      <Controls mode={save.settings.controls} setPedal={setPedal} active={playing} glow={tipKey === 'gas' || tipKey === 'brake' ? tipKey : null} />
 
       {/* top bar */}
       <View
@@ -242,6 +264,17 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
             </Animated.Text>
           ))}
         </View>
+        {/* the coach sits in the top bar, so the camera keeps the car below it */}
+        {tipKey && !hud.over ? (
+          <Animated.View key={tip} entering={ZoomIn.duration(200)} style={styles.coach}>
+            <Text style={styles.coachText}>
+              🧭 {COACH[tip].text(save.settings.controls)}
+            </Text>
+            <Text style={styles.coachSkip} onPress={skipCoach} accessibilityRole="button" accessibilityLabel="Skip the tips">
+              Skip tips
+            </Text>
+          </Animated.View>
+        ) : null}
         {hud.over && !final ? (
           <Animated.Text entering={ZoomIn.duration(200)} style={[styles.toast, { color: C.bad, fontSize: 30 }]} pointerEvents="none">
             {WHY[hud.over]}
@@ -249,28 +282,8 @@ export function GameScreen({ drive, onBack, onGarage }: { drive: Drive; onBack: 
         ) : null}
       </View>
 
-      {/* first-time instructions */}
-      {intro ? (
-        <Overlay>
-          <Animated.View entering={ZoomIn.duration(250)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>How to drive</Text>
-            <Text style={[T.body, styles.para]}>
-              {save.settings.controls === 'pedals' ? 'Hold GAS (right) to go and BRAKE (left) to slow down.' : save.settings.controls === 'slide' ? 'Touch the lower screen and slide right for gas, left for brake.' : 'Tilt your phone right for gas and left for brake.'}
-              {'\n\n'}In the air, GAS tips the nose up and BRAKE tips it down, so you can land on your wheels.{'\n\n'}Pick up coins and fuel cans, and hit green pads for a speed boost. Slow down for rocks and logs, don’t land on your head, and don’t run out of fuel. Go as far as you can!
-            </Text>
-            <Btn
-              title="Let's go"
-              onPress={() => {
-                markIntroSeen();
-                setIntro(false);
-              }}
-            />
-          </Animated.View>
-        </Overlay>
-      ) : null}
-
       {/* paused */}
-      {paused && !intro && !hud.over ? (
+      {paused && !hud.over ? (
         <Overlay>
           <View style={styles.card}>
             <Text style={[T.h2, { textAlign: 'center', marginBottom: 14 }]}>Paused</Text>
@@ -337,6 +350,9 @@ const styles = StyleSheet.create({
   coinBox: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(14,27,64,0.85)', paddingHorizontal: 12, height: 42, borderRadius: 14, minWidth: 70, justifyContent: 'center' },
   coinDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#FFD23D', borderWidth: 3, borderColor: '#FF9F1C' },
   coinNum: { fontFamily: FONT.bold, fontSize: 18, color: '#FFFFFF' },
+  coach: { marginTop: 8, alignSelf: 'center', maxWidth: 560, backgroundColor: 'rgba(255,247,224,0.96)', borderColor: '#F2B53A', borderWidth: 2, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  coachText: { flex: 1, fontFamily: FONT.semi, fontSize: 15, color: '#2A2238', lineHeight: 20 },
+  coachSkip: { fontFamily: FONT.semi, fontSize: 13, color: '#6E6284', textDecorationLine: 'underline', paddingVertical: 6 },
   fuelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(14,27,64,0.75)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
   fuelIcon: { fontSize: 16 },
   fuelTrack: { flex: 1, height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },

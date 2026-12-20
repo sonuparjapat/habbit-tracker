@@ -66,9 +66,11 @@ type Ending = { run: Run; end: RunEnd; why: string };
 export function RunScreen({
   onHome,
   onNewRun,
+  onTraining,
 }: {
   onHome: () => void;
   onNewRun: (daily: boolean) => void;
+  onTraining: () => void;
 }) {
   const save = useSave();
   const run = save.run;
@@ -873,32 +875,24 @@ export function RunScreen({
       {intro ? (
         <Overlay back="rgba(30,20,60,0.5)">
           <Animated.View entering={ZoomIn.duration(250)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: "center" }]}>How to play</Text>
+            <Text style={[T.h2, { textAlign: "center" }]}>New to Lexicon Run?</Text>
             <Text style={styles.rule}>
-              🔤 Tap tiles to spell a word (3+ letters), then press Play.
-            </Text>
-            <Text style={styles.rule}>
-              🎯 Reach the target before your plays run out. Longer words
-              multiply the points.
-            </Text>
-            <Text style={styles.rule}>
-              🔄 Swap tiles you can’t use. ✦ shows a good word (a few per run).
-            </Text>
-            <Text style={styles.rule}>
-              🛒 Clear a floor to earn coins, then buy relics that bend the
-              rules.
-            </Text>
-            <Text style={styles.rule}>
-              🗝️ Every third floor has a guardian with a twist. Clear 12 floors
-              to win.
+              📖 A coach walks you through one small floor, one tap at a time.
+              It takes about a minute, and this run waits for you.
             </Text>
             <Btn
-              title="Let’s go"
+              title="Show me how (1 minute)"
+              onPress={onTraining}
+              style={{ marginTop: 14 }}
+            />
+            <Btn
+              title="I know how to play"
+              kind="light"
               onPress={() => {
                 markIntroSeen();
                 setIntro(false);
               }}
-              style={{ marginTop: 12 }}
+              style={{ marginTop: 10 }}
             />
           </Animated.View>
         </Overlay>

@@ -8,13 +8,14 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { RelicsScreen } from './src/screens/RelicsScreen';
 import { RunScreen } from './src/screens/RunScreen';
+import { TrainingScreen } from './src/screens/TrainingScreen';
 import { SettingsSheet } from './src/screens/SettingsSheet';
 import { initSound, syncMusic } from './src/sound';
 import { lockScreen } from './src/screen';
-import { isLoaded, loadSave, startRun, useSave } from './src/store';
+import { getSave, isLoaded, loadSave, startRun, useSave } from './src/store';
 import { C } from './src/theme';
 
-type Route = { name: 'home' } | { name: 'relics' } | { name: 'run'; key: number };
+type Route = { name: 'home' } | { name: 'relics' } | { name: 'run'; key: number } | { name: 'training'; key: number };
 
 // Keep the splash screen up until fonts and the saved game are ready (no blank flash)
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -57,6 +58,10 @@ export default function App() {
   }, [route, settingsOpen]);
 
   const openRun = () => setRoute({ name: 'run', key: Date.now() });
+  const openTraining = () => {
+    setSettingsOpen(false);
+    setRoute({ name: 'training', key: Date.now() });
+  };
 
   return (
     <SafeAreaProvider>
@@ -64,21 +69,32 @@ export default function App() {
       <View style={{ flex: 1, backgroundColor: C.bgBottom }}>
         <ErrorBoundary onReset={() => setRoute({ name: 'home' })}>
         {!ready ? null : route.name === 'home' ? (
-          <HomeScreen onRun={openRun} onRelics={() => setRoute({ name: 'relics' })} onSettings={() => setSettingsOpen(true)} />
+          <HomeScreen onRun={openRun} onRelics={() => setRoute({ name: 'relics' })} onSettings={() => setSettingsOpen(true)} onTraining={openTraining} />
         ) : route.name === 'relics' ? (
           <RelicsScreen onBack={() => setRoute({ name: 'home' })} />
+        ) : route.name === 'training' ? (
+          <TrainingScreen
+            key={route.key}
+            onHome={() => setRoute({ name: 'home' })}
+            onStart={() => {
+              // continue a run in progress, or start a fresh one
+              if (!getSave().run) startRun(false);
+              openRun();
+            }}
+          />
         ) : (
           // `key` gives every run a fresh screen (no leftover picks or cards)
           <RunScreen
             key={route.key}
             onHome={() => setRoute({ name: 'home' })}
+            onTraining={openTraining}
             onNewRun={(daily) => {
               startRun(daily);
               openRun();
             }}
           />
         )}
-        {settingsOpen && ready ? <SettingsSheet onClose={() => setSettingsOpen(false)} /> : null}
+        {settingsOpen && ready ? <SettingsSheet onClose={() => setSettingsOpen(false)} onTraining={openTraining} /> : null}
         </ErrorBoundary>
       </View>
     </SafeAreaProvider>

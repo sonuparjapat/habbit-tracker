@@ -19,7 +19,7 @@ const ROWS: { key: Toggle; label: string; hint: string }[] = [
 ];
 
 /** Settings, how to play and privacy, sliding up over any screen. */
-export function SettingsSheet({ onClose }: { onClose: () => void }) {
+export function SettingsSheet({ onClose, onLearn }: { onClose: () => void; onLearn: () => void }) {
   const save = useSave();
   const insets = useSafeAreaInsets();
 
@@ -76,6 +76,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           ))}
 
           <Text style={[T.h2, { marginTop: 22, fontSize: 20 }]}>How to play</Text>
+          <Btn title="Take a coached drive" sub="Tips appear as you drive (1 minute)" onPress={onLearn} style={{ marginTop: 10 }} />
           <Text style={[T.body, styles.para]}>
             Hold GAS to climb hills and BRAKE to slow down. Rocks and logs are in the way: slow down or get a run-up. In the air, GAS tips the nose up and BRAKE tips it down, so you can land on your wheels.{'\n\n'}Don’t land on your head, and watch your fuel: pick up the red fuel cans. Coins buy upgrades and new cars in the Garage.{'\n\n'}Flips and big jumps earn bonus coins. Each new place opens when you reach a distance in the one before. The daily drive is the same hill for everyone today.
           </Text>

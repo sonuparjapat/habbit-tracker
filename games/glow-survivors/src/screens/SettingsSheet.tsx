@@ -19,7 +19,7 @@ const ROWS: { key: Toggle; label: string; hint: string }[] = [
 ];
 
 /** Settings, how to play and privacy, sliding up over any screen. */
-export function SettingsSheet({ onClose }: { onClose: () => void }) {
+export function SettingsSheet({ onClose, onLearn }: { onClose: () => void; onLearn: () => void }) {
   const save = useSave();
   const insets = useSafeAreaInsets();
 
@@ -89,6 +89,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           </View>
 
           <Text style={[T.h2, { marginTop: 22, fontSize: 20 }]}>How to play</Text>
+          <Btn title="Play a coached night" sub="Tips appear as you play (1 minute)" onPress={onLearn} style={{ marginTop: 10 }} />
           <Text style={[T.body, styles.para]}>
             You are the glowing hero. Move to dodge: your weapons fire by themselves.{'\n\n'}Defeated enemies drop green gems. Collect them to level up, then pick 1 of 3 upgrades: new weapons (Spark, Orbit, Pulse, Chain) or boosts.{'\n\n'}Survive until the boss arrives and defeat it to clear the night. Finish with more health for more stars.{'\n\n'}Coins earned in every run buy permanent upgrades. Endless mode (after night 3) never stops: how long can you last? The daily run is the same for everyone today.
           </Text>

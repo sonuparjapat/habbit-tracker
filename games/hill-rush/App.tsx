@@ -15,7 +15,7 @@ import { lockScreen } from './src/screen';
 import { isLoaded, loadSave, useSave } from './src/store';
 import { C } from './src/theme';
 
-type Route = { name: 'home' } | { name: 'stages' } | { name: 'garage' } | { name: 'game'; drive: Drive; key: number };
+type Route = { name: 'home' } | { name: 'stages' } | { name: 'garage' } | { name: 'game'; drive: Drive; key: number; coach?: boolean };
 
 // The game screen draws with Skia. On a phone it loads at once; in the browser preview Skia's engine must be fetched first.
 const GameScreen = lazy(async () => {
@@ -68,6 +68,11 @@ export default function App() {
   }, [route, settingsOpen]);
 
   const play = (drive: Drive) => setRoute({ name: 'game', drive, key: Date.now() });
+  // How to play: a coached drive on the first hill
+  const learn = () => {
+    setSettingsOpen(false);
+    setRoute({ name: 'game', drive: { kind: 'free', stage: 'hills' }, key: Date.now(), coach: true });
+  };
 
   return (
     <SafeAreaProvider>
@@ -75,7 +80,7 @@ export default function App() {
       <View style={{ flex: 1, backgroundColor: C.bgBottom }}>
         <ErrorBoundary onReset={() => setRoute({ name: 'home' })}>
         {!ready ? null : route.name === 'home' ? (
-          <HomeScreen onDrive={() => setRoute({ name: 'stages' })} onDaily={() => play({ kind: 'daily' })} onGarage={() => setRoute({ name: 'garage' })} onSettings={() => setSettingsOpen(true)} />
+          <HomeScreen onDrive={() => setRoute({ name: 'stages' })} onDaily={() => play({ kind: 'daily' })} onGarage={() => setRoute({ name: 'garage' })} onSettings={() => setSettingsOpen(true)} onLearn={learn} />
         ) : route.name === 'stages' ? (
           <StagesScreen onBack={() => setRoute({ name: 'home' })} onPlay={(stage) => play({ kind: 'free', stage })} />
         ) : route.name === 'garage' ? (
@@ -83,10 +88,10 @@ export default function App() {
         ) : (
           // `key` gives every new run a fresh game screen
           <Suspense fallback={null}>
-            <GameScreen key={route.key} drive={route.drive} onBack={() => setRoute(route.drive.kind === 'free' ? { name: 'stages' } : { name: 'home' })} onGarage={() => setRoute({ name: 'garage' })} />
+            <GameScreen key={route.key} drive={route.drive} coach={route.coach} onBack={() => setRoute(route.drive.kind === 'free' ? { name: 'stages' } : { name: 'home' })} onGarage={() => setRoute({ name: 'garage' })} />
           </Suspense>
         )}
-        {settingsOpen && ready ? <SettingsSheet onClose={() => setSettingsOpen(false)} /> : null}
+        {settingsOpen && ready ? <SettingsSheet onClose={() => setSettingsOpen(false)} onLearn={learn} /> : null}
         </ErrorBoundary>
       </View>
     </SafeAreaProvider>

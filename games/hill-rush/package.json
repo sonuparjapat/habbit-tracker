@@ -37,7 +37,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --no-warnings --test --experimental-test-module-mocks tests/hill.test.mjs tests/world.test.mjs",
+    "test": "node --no-warnings --test --experimental-test-module-mocks tests/hill.test.mjs tests/world.test.mjs tests/coach.test.mjs",
     "lint": "expo lint",
     "sounds": "node scripts/make-sounds.mjs"
   },
