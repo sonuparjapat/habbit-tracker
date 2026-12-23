@@ -99,6 +99,14 @@ export const GAMES = [
     ads: false,
     updated: '20 December 2026',
   },
+  {
+    slug: 'leapline',
+    name: 'Leapline',
+    packageName: 'com.ajay84sia.leapline',
+    tagline: 'Run, jump and slide over hurdles, gaps, barrels and birds in 600 side-view tracks, plus a daily track and an endless run.',
+    ads: false,
+    updated: '23 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);
