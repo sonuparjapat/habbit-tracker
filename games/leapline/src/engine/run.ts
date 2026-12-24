@@ -41,13 +41,13 @@ export const RELEASE = 2;
 export const SLIDE = 3;
 
 // ---------- the track ----------
-export type Kind = 'hurdle' | 'tall' | 'wall' | 'bar' | 'gap' | 'barrel' | 'bird' | 'high' | 'spring';
+export type Kind = 'hurdle' | 'tall' | 'wall' | 'bar' | 'gap' | 'barrel' | 'bird' | 'high' | 'spring' | 'swing' | 'cart';
 export type Ob = { k: Kind; x: number; w: number; u: number };
 export type Pick = { x: number; y: number; heart?: boolean };
-export type Act = 'tap' | 'hold' | 'slide' | 'double' | 'dhold' | 'tapdive' | 'none';
+export type Act = 'tap' | 'hold' | 'slide' | 'double' | 'dhold' | 'tapdive' | 'tap2' | 'tap3' | 'tapslide' | 'slidetap' | 'none';
 /** Where a press is planned (for the coach and the robot): x of the press, the action, the obstacle kind. */
 export type Mark = { x: number; act: Act; k: Kind };
-export type Twist = 'gaps' | 'bars' | 'tall' | 'barrels' | 'birds' | 'wide' | 'springs' | 'high' | 'walls' | 'dive';
+export type Twist = 'gaps' | 'bars' | 'tall' | 'hop2' | 'barrels' | 'birds' | 'combo' | 'wide' | 'swing' | 'springs' | 'cart' | 'high' | 'walls' | 'dive' | 'flock' | 'triple';
 export type Level = {
   id: string;
   n: number; // level number (0 = daily, -1 = endless)
@@ -88,11 +88,23 @@ export function obBox(k: Kind, cx: number, w: number): [number, number, number, 
       return [cx - 0.32, cx + 0.32, 2.15, 2.55];
     case 'spring':
       return [cx, cx + 0.9, 0, 0.18];
+    case 'swing':
+      return [cx - 0.3, cx + 0.3, 0, 0.7]; // its height changes as it swings: see swingY
+    case 'cart':
+      return [cx - 0.8, cx + 0.8, 0, 0.72];
     case 'gap':
       return [cx, cx + w, -9, 0];
   }
 }
-const moving = (k: Kind) => k === 'barrel' || k === 'bird' || k === 'high';
+const moving = (k: Kind) => k === 'barrel' || k === 'bird' || k === 'high' || k === 'cart';
+
+/**
+ * A swinging sandbag hangs from a beam. Its bottom goes from 0.1 m (jump over it) up to 1.9 m
+ * (run under it), starting to swing when the runner is TRIG metres away. `u` is how fast it swings, `w` where it starts.
+ */
+export const SWING_LOW = 0.1;
+export const SWING_HIGH = 1.9;
+export const swingY = (o: Ob, tOn: number) => (SWING_LOW + SWING_HIGH) / 2 - ((SWING_HIGH - SWING_LOW) / 2) * Math.cos(o.u * tOn + o.w);
 
 // ---------- the runner ----------
 export type Mode = 'run' | 'air' | 'slide';
@@ -137,6 +149,7 @@ export type Run = {
   hit: boolean[];
   passed: boolean[];
   gapMin: number[];
+  tOn: number[]; // how long each swinging sandbag has been swinging
   got: boolean[]; // per pick
   firstOb: number;
   firstPick: number;
@@ -184,6 +197,7 @@ export function newRun(lv: Level, hearts = 3): Run {
     hit: lv.obs.map(() => false),
     passed: lv.obs.map(() => false),
     gapMin: lv.obs.map(() => 9),
+    tOn: lv.obs.map(() => 0),
     got: lv.picks.map(() => false),
     firstOb: 0,
     firstPick: 0,
@@ -326,7 +340,7 @@ export function step(r: Run) {
 
   // ---- forget obstacles and coins left far behind ----
   const obs = r.lv.obs;
-  while (r.firstOb < obs.length && r.cx[r.firstOb] + Math.max(obs[r.firstOb].w, 1) < r.x - 6) r.firstOb++;
+  while (r.firstOb < obs.length && r.cx[r.firstOb] + (obs[r.firstOb].k === 'gap' || obs[r.firstOb].k === 'bar' ? Math.max(obs[r.firstOb].w, 1) : 1) < r.x - 6) r.firstOb++;
   const picks = r.lv.picks;
   while (r.firstPick < picks.length && picks[r.firstPick].x < r.x - 3) r.firstPick++;
 
@@ -334,6 +348,11 @@ export function step(r: Run) {
   for (let i = r.firstOb; i < obs.length; i++) {
     const o = obs[i];
     if (o.x > r.x + TRIG + 1) break;
+    if (o.k === 'swing') {
+      if (!r.on[i] && o.x - r.x <= TRIG) r.on[i] = true;
+      if (r.on[i]) r.tOn[i] += DT;
+      continue;
+    }
     if (!moving(o.k)) continue;
     if (!r.on[i] && o.x - r.x <= TRIG) r.on[i] = true;
     if (r.on[i]) r.cx[i] -= o.u * DT;
@@ -429,7 +448,11 @@ export function step(r: Run) {
       }
       continue;
     }
-    const [x0, x1, y0, y1] = obBox(o.k, r.cx[i], o.w);
+    let [x0, x1, y0, y1] = obBox(o.k, r.cx[i], o.w);
+    if (o.k === 'swing') {
+      y0 = swingY(o, r.tOn[i]);
+      y1 = y0 + 0.7;
+    }
     if (o.k === 'spring') {
       if (!r.hit[i] && rx1 > x0 + 0.2 && rx0 < x1 - 0.1 && r.y <= 0.2 && r.vy <= 0.01) {
         r.hit[i] = true;
@@ -523,6 +546,11 @@ export const ACTS: Record<Act, number[]> = {
   double: [0, PRESS, 3, RELEASE, 15, PRESS, 30, RELEASE],
   dhold: [0, PRESS, 16, RELEASE, 22, PRESS, 38, RELEASE],
   tapdive: [0, PRESS, 3, RELEASE, 17, SLIDE],
+  // two or three moves one after the other
+  tap2: [0, PRESS, 3, RELEASE, 38, PRESS, 41, RELEASE],
+  tap3: [0, PRESS, 3, RELEASE, 38, PRESS, 41, RELEASE, 76, PRESS, 79, RELEASE],
+  tapslide: [0, PRESS, 3, RELEASE, 44, SLIDE],
+  slidetap: [0, SLIDE, 44, PRESS, 47, RELEASE],
   none: [],
 };
 
@@ -602,29 +630,35 @@ function windowFor(p: Pattern, v: number): Window {
 }
 
 // ---------- difficulty ----------
-/** Running speed for a level: 7 m/s at the start, rising smoothly to about 10.3. */
-export const speedFor = (n: number) => Math.round((7 + 3.5 * (1 - Math.exp(-n / 220))) * 10) / 10;
-/** Seconds between one obstacle and the next: lots of room early, about half a second late on. */
-export const reactionFor = (n: number, hard: boolean) => (0.55 + 0.85 * Math.exp(-n / 90)) * (hard ? 0.82 : 1);
+/** Running speed for a level: 7.2 m/s at the start, a little faster every level, about 10.8 at the end. */
+export const speedFor = (n: number) => Math.round((7.2 + 3.6 * (1 - Math.exp(-n / 170))) * 100) / 100;
+/** Seconds between one obstacle and the next: about 0.95 s on level 2, closer every level, half a second late on. */
+export const reactionFor = (n: number, hard: boolean) => (0.48 + 0.5 * Math.exp(-n / 30)) * (hard ? 0.82 : 1);
 export const isHard = (n: number) => n > 5 && n % 10 === 0;
 /** A number that grows with how hard a level is (speed over reaction time). Tests check it always rises. */
 export const difficulty = (n: number) => speedFor(n) / reactionFor(n, isHard(n));
 /** The narrowest press window allowed (ticks of 1/60 s): about 0.22 s at first, 0.1 s late on. */
-const minTicks = (n: number, hard: boolean) => Math.max(6, Math.round(13 - n / 40)) - (hard ? 1 : 0);
+const minTicks = (n: number, hard: boolean) => Math.max(6, Math.round(12 - n / 35)) - (hard ? 1 : 0);
 
 /** When each new idea first appears. */
 export const TWISTS: { n: number; t: Twist }[] = [
   { n: 2, t: 'gaps' },
-  { n: 8, t: 'bars' },
-  { n: 16, t: 'tall' },
-  { n: 25, t: 'barrels' },
-  { n: 41, t: 'birds' },
-  { n: 55, t: 'wide' },
-  { n: 71, t: 'springs' },
-  { n: 91, t: 'high' },
-  { n: 111, t: 'walls' },
-  { n: 131, t: 'dive' },
-// (a new obstacle never arrives on a Hard level: those are every tenth)
+  { n: 3, t: 'bars' },
+  { n: 4, t: 'tall' },
+  { n: 5, t: 'hop2' },
+  { n: 6, t: 'barrels' },
+  { n: 7, t: 'birds' },
+  { n: 8, t: 'combo' },
+  { n: 9, t: 'wide' },
+  { n: 11, t: 'swing' },
+  { n: 12, t: 'springs' },
+  { n: 13, t: 'cart' },
+  { n: 14, t: 'high' },
+  { n: 15, t: 'walls' },
+  { n: 16, t: 'dive' },
+  { n: 21, t: 'flock' },
+  { n: 24, t: 'triple' },
+  // (a new obstacle never arrives on a Hard level: those are every tenth)
 ];
 const opens = (n: number, t: Twist) => n >= TWISTS.find((x) => x.t === t)!.n;
 
@@ -667,6 +701,60 @@ function choose(n: number, rnd: Rand, featured: Twist | null, only: Twist | null
   add('wide', 1, () => {
     const s = q2(1.0 + rnd() * 0.8);
     return [P('p' + s, 'hold', s + 0.16, ['hurdle', 0], ['hurdle', s]), P('p1', 'hold', 1.16, ['hurdle', 0], ['hurdle', 1]), hurdle];
+  });
+  // ---- moves one after the other (combos) ----
+  // Each part is placed where its own press would be, `d` steps after the press before it.
+  const v = speedFor(n);
+  const chain = (act: Act, d: number[], parts: Pattern[]) => {
+    const offA = windowFor(parts[0], v).off;
+    const obs: [Kind, number, number, number][] = [];
+    let len = 0;
+    parts.forEach((pt, j) => {
+      const at = j === 0 ? 0 : q2(d[j - 1] * v * DT + offA - windowFor(pt, v).off);
+      for (const o of pt.obs) obs.push([o.k, o.x + at, o.w, o.u]);
+      len = Math.max(len, at + pt.len);
+    });
+    return P('c' + obs.map((o) => o.join(':')).join('|'), act, len, ...obs);
+  };
+  const small = P('g' + gMin, 'tap', gMin, ['gap', 0, gMin]);
+  const bar = P('b0.8', 'slide', 0.8, ['bar', 0, 0.8]);
+  const pickOne = <T,>(list: T[]) => list[Math.floor(rnd() * list.length)];
+  add('hop2', 1.6, () => {
+    const parts = opens(n, 'gaps') ? pickOne([[hurdle, hurdle], [hurdle, small], [small, hurdle], [small, small]]) : [hurdle, hurdle];
+    return [chain('tap2', [38], parts), chain('tap2', [38], [hurdle, hurdle]), hurdle];
+  });
+  add('triple', 1, () => {
+    const a = pickOne([hurdle, small]), b = pickOne([hurdle, small]);
+    return [chain('tap3', [38, 76], [hurdle, a, b]), chain('tap3', [38, 76], [hurdle, hurdle, hurdle]), chain('tap2', [38], [hurdle, hurdle]), hurdle];
+  });
+  add('combo', 1.6, () => {
+    const bird = P('d2.6', 'slide', 0.3, ['bird', 0, 0, 2.6]);
+    const barrel = P('r2', 'tap', 0.3, ['barrel', 0, 0, 2]);
+    const options: [Act, Pattern[]][] = [
+      ['tapslide', [hurdle, bar]],
+      ['tapslide', [small, bar]],
+      ['slidetap', [bar, hurdle]],
+      ['slidetap', [bar, small]],
+    ];
+    if (opens(n, 'birds')) options.push(['tapslide', [hurdle, bird]], ['slidetap', [bird, hurdle]]);
+    if (opens(n, 'barrels')) options.push(['tapslide', [barrel, bar]], ['slidetap', [bar, barrel]]);
+    const [act, parts] = pickOne(options);
+    return [chain(act, [44], parts), chain('tapslide', [44], [hurdle, bar]), hurdle];
+  });
+  add('flock', 1, () => {
+    const u = q2(2.6 + rnd() * (0.4 + 0.8 * f));
+    const gapB = q2(1.2 + rnd() * 1.4);
+    return [P('k' + u + '/' + gapB, 'slide', gapB + 0.3, ['bird', 0, 0, u], ['bird', gapB, 0, u]), P('d' + u, 'slide', 0.3, ['bird', 0, 0, u])];
+  });
+  add('swing', 1.3, () => {
+    // where the sandbag is in its swing when it starts, and how fast it swings
+    const ph = q2(rnd() * 6.2), u = q2(3.2 + rnd() * (0.6 + 1.2 * f));
+    const other = q2((ph + 3.1) % 6.2);
+    return [P('s' + ph + '/' + u, 'slide', 0.3, ['swing', 0, ph, u]), P('s' + ph + '/' + u, 'tap', 0.3, ['swing', 0, ph, u]), P('s' + other + '/' + u, 'slide', 0.3, ['swing', 0, other, u]), P('s' + other + '/' + u, 'tap', 0.3, ['swing', 0, other, u]), hurdle];
+  });
+  add('cart', 1.2, () => {
+    const u = q2(1.4 + rnd() * (0.6 + 1.2 * f));
+    return [P('a' + u, 'hold', 0.8, ['cart', 0, 0, u]), P('a' + u, 'tap', 0.8, ['cart', 0, 0, u]), P('a1.4', 'hold', 0.8, ['cart', 0, 0, 1.4]), hurdle];
   });
   add('springs', 0.6, () => {
     // a spring throws the runner for about 0.9 s: the hurdles go under the middle of the flight
@@ -722,19 +810,30 @@ function lay(lv: Level, from: number, to: number, n: number, rnd: Rand, opts: { 
     }
     if (!p || !w) continue;
     last = p.sig;
-    // where the press goes, and so where the pattern starts
+    // Where the press goes, and so where the pattern starts.
+    // A pattern with no press (springs, high birds) is placed so the runner meets it just after the cursor;
+    // a flying bird meets the runner before its starting x, because it flies towards him.
+    const meet = Math.min(...p.obs.map((o) => (moving(o.k) ? o.x - (TRIG * o.u) / (v + o.u) : o.x)));
     let pressX = cursor;
-    let x0: number;
-    if (p.act === 'none') x0 = cursor + w.off;
-    else {
+    let x0 = p.act === 'none' ? cursor - meet + 0.5 : pressX - w.off;
+    // moving and swinging things start when the runner is TRIG metres away, as in the trial run,
+    // so they must not sit closer than that to the start line
+    if (p.obs.some((o) => moving(o.k) || o.k === 'swing')) {
+      const shift = TRIG + 1.5 - (x0 + Math.min(...p.obs.map((o) => o.x)));
+      if (shift > 0) {
+        x0 += shift;
+        pressX += shift;
+      }
+    }
+    if (p.act !== 'none') {
       if (opts.align) {
-        const k = Math.round(cursor / dx) + 1;
+        const k = Math.round(pressX / dx) + 1;
+        x0 += (k - 1) * dx - pressX;
         pressX = (k - 1) * dx;
         const s = ACTS[p.act];
         for (let j = 0; j < s.length; j += 2) lv.script.push(k + s[j], s[j + 1]);
       }
-      x0 = pressX - w.off;
-    }
+    } else pressX = x0 + meet;
     for (const o of p.obs) lv.obs.push({ ...o, x: o.x + x0 });
     lv.marks.push({ x: pressX, act: p.act, k: p.obs[0].k });
     // coins on the planned path, about one per metre
@@ -861,6 +960,7 @@ export function extendEndless(r: Run) {
     r.hit.push(false);
     r.passed.push(false);
     r.gapMin.push(9);
+    r.tOn.push(0);
   }
   for (let i = nPicks; i < lv.picks.length; i++) r.got.push(false);
 }

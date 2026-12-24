@@ -4,7 +4,7 @@
  * draw every place with a strict fake Skia that fails on any bad value, like native Skia does.
  */
 import { createPicture, PaintStyle, Skia, TileMode, type SkCanvas, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
-import { placeOf, timeOf, type Ev, type Run } from '../engine/run.ts';
+import { placeOf, swingY, timeOf, type Ev, type Run } from '../engine/run.ts';
 import { HAIR, OUTFITS, SKINS, TRAILS, type Outfit } from '../theme.ts';
 
 /** What the camera sees: screen size, pixels per metre, the world x at the left edge, the screen y of the ground. */
@@ -768,6 +768,40 @@ function paint(c: SkCanvas, r: Run, v: View2, look: Look) {
         wing.moveTo(sx - 0.1 * k, by - 0.05 * k).lineTo(sx + 0.15 * k, by - (0.05 + flap * 1.4) * k - 0.35 * k).lineTo(sx + 0.3 * k, by - 0.02 * k).close();
         c.drawPath(wing.build(), fill(mix(bc, '#000000', 0.2)));
         c.drawLine(sx + 0.28 * k, by, sx + 0.45 * k, by - 0.06 * k, stroke(bc, 0.1 * k));
+        break;
+      }
+      case 'swing': {
+        // a frame over the track, a rope, and a striped sandbag that swings up and down
+        const bot = swingY(o, r.tOn[i]);
+        const sway = Math.sin(o.u * r.tOn[i] + o.w) * 0.25;
+        const top = 3.0;
+        c.drawLine(sx - 0.55 * k, gy, sx - 0.55 * k, Y(top), stroke('#4A5060', 0.09 * k, 0.8));
+        c.drawLine(sx + 0.55 * k, gy, sx + 0.55 * k, Y(top), stroke('#4A5060', 0.09 * k, 0.8));
+        c.drawLine(sx - 0.65 * k, Y(top), sx + 0.65 * k, Y(top), stroke('#5A6272', 0.12 * k));
+        const bx = sx + sway * k;
+        c.drawLine(sx, Y(top), bx, Y(bot + 0.7), stroke('#C9B48A', 0.04 * k));
+        c.drawRRect(rrect(bx - 0.3 * k, Y(bot + 0.7), 0.6 * k, 0.7 * k, 0.18 * k), fill(knocked ? '#8A6A4A' : '#C0532E'));
+        c.drawRect(rect(bx - 0.3 * k, Y(bot + 0.45), 0.6 * k, 0.12 * k), fill('#FFC83D'));
+        c.drawRect(rect(bx - 0.3 * k, Y(bot + 0.25), 0.6 * k, 0.08 * k), fill('#FFC83D', 0.8));
+        c.drawRRect(rrect(bx - 0.3 * k, Y(bot + 0.7), 0.6 * k, 0.7 * k, 0.18 * k), stroke('#5A2A12', 0.05 * k));
+        // its shadow on the track shows how low it is
+        if (!v.lowFx) c.drawOval(rect(bx - 0.35 * k, gy - 0.05 * k, 0.7 * k, 0.1 * k), fill('#000000', 0.12 + 0.18 * (1 - (bot - 0.1) / 1.8)));
+        break;
+      }
+      case 'cart': {
+        if (cx < r.x - 3) break; // rolled away behind the runner
+        const cw = 1.6 * k, ch = 0.5 * k, cy = gy - 0.22 * k;
+        c.drawRRect(rrect(sx - cw / 2, cy - ch, cw, ch, 0.08 * k), fill('#3D7BD8'));
+        c.drawRect(rect(sx - cw / 2, cy - ch * 0.62, cw, ch * 0.18), fill('#FFFFFF', 0.85));
+        c.drawRRect(rrect(sx - cw / 2, cy - ch, cw, ch, 0.08 * k), stroke('#1E3D70', 0.05 * k));
+        const ang = -(o.x - cx) / 0.16;
+        for (const wx of [-0.55, 0.55]) {
+          const wcx = sx + wx * k, wcy = gy - 0.16 * k;
+          c.drawCircle(wcx, wcy, 0.16 * k, fill('#2A2A34'));
+          c.drawCircle(wcx, wcy, 0.07 * k, fill('#B8BCC8'));
+          c.drawLine(wcx, wcy, wcx + Math.cos(ang) * 0.14 * k, wcy + Math.sin(ang) * 0.14 * k, stroke('#B8BCC8', 0.03 * k));
+        }
+        if (r.on[i] && !v.lowFx) c.drawCircle(sx + cw / 2 + 0.1 * k, gy - 0.06 * k, 0.1 * k + Math.abs(Math.sin(r.t * 12)) * 0.06 * k, fill('#FFFFFF', 0.35));
         break;
       }
       case 'spring': {

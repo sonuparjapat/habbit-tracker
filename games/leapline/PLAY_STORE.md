@@ -11,7 +11,7 @@ Everything needed to publish **Leapline** (`com.ajay84sia.leapline`) by **Ajay84
   - first open: tap FIRST RUN. The coach stops the runner before each new thing and the right control glows: jump a hurdle, jump one on your own, slide under a bar, HOLD for tall crates, jump a gap, then a double jump over a wide gap. It ends with "YOU DID IT!"
   - **Jump feel**: a tap gives a short hop, holding gives a higher jump, a second tap in the air gives a double jump. Pressing a moment early or late must still work (the game remembers a press just before landing, and lets you jump just after running off an edge)
   - **Settings → Controls**: try Two thumbs (left half slides, right half jumps), Buttons (corner buttons) and Swipe (tap or swipe up to jump, swipe down to slide). All three must feel quick, with no missed taps when both thumbs press together
-  - levels 1–10, then a level with each new thing, which shows a card first: gaps (2), low bars (8), tall crates (16), rolling barrels (25), birds (41), wide gaps (55), springs (71), high birds (91), walls (111), the dive (131). Level 10 is HARD
+  - levels 2–16: each one brings something new and shows a card first: gaps (2), low bars (3), tall crates (4), hop-hop (5), rolling barrels (6), birds (7), jump-then-slide combos (8), wide gaps (9), swinging sandbags (11), springs (12), rolling carts (13), high birds (14), walls (15), the dive (16), then flocks (21) and triple hops (24). Level 10 and 20 are HARD. Every level should feel a little harder than the one before
   - get hit: the runner stumbles, the screen shakes, a heart goes. Lose all hearts: the fail card shows how far you got. Fail twice in a row: the next try gives an extra heart
   - Locker: at 15 stars the win card says "New outfit: Park jogger"; pick it in the Locker and the runner changes in the game and on the menu. Tap a locked outfit or trail to try it on
   - Daily track: finish it, the streak shows on the menu, Share opens the phone's share sheet
@@ -41,10 +41,10 @@ Jump hurdles, slide under bars, leap gaps! 600 runner tracks and a daily race.
 Leapline is a fast side-view running game. Your runner never stops: tap to jump the hurdles, slide under the bars and leap the gaps. Time it right and keep your streak going!
 
 🏃 600 TRACKS
-Rooftops, park, stadium, forest, beach, canyon, snow and neon city, by day, at dusk and at night. Every track is run by our test robot before it ships, with three stars and every coin, so each one is fair. The tracks get faster and busier as you go, with a Hard track every tenth level.
+Rooftops, park, stadium, forest, beach, canyon, snow and neon city, by day, at dusk and at night. Every track is run by our test robot before it ships, with three stars and every coin, so each one is fair. Every track is a little faster and busier than the one before, with a Hard track every tenth level.
 
 🦘 EASY TO LEARN, HARD TO MASTER
-Tap for a hop, hold for a higher jump, tap again in the air for a double jump, and slide under anything low. Later come rolling barrels, birds, springs that throw you high, walls to clear and a dive to drop fast.
+Tap for a hop, hold for a higher jump, tap again in the air for a double jump, and slide under anything low. Something new arrives almost every level: rolling barrels and carts, birds and whole flocks, swinging sandbags to time, springs that throw you high, walls, a dive, and combos like hop-hop, jump-then-slide and the triple hop.
 
 ⭐ THREE STARS
 Finish with no hits and nearly every coin for three stars. Near misses and long clean streaks are cheered on.

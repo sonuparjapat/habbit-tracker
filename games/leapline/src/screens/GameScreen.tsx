@@ -28,6 +28,12 @@ const NEWS: Record<Twist, { icon: string; title: string; text: string }> = {
   springs: { icon: '🟢', title: 'Springs', text: 'Run onto a spring and you fly high over everything. Catch the coins up there!' },
   high: { icon: '🦅', title: 'High birds', text: 'These birds fly above your head. Keep running: if you jump, you hit them!' },
   walls: { icon: '🧱', title: 'Walls', text: 'Too high for one jump. Jump, then tap again near the top for a double jump.' },
+  hop2: { icon: '⚡', title: 'Hop, hop!', text: 'Two hurdles (or a hurdle and a gap) close together. Land, and jump again straight away.' },
+  combo: { icon: '🔀', title: 'Jump, then slide', text: 'Moves come in pairs now: jump a hurdle and slide under the bar right after it, or the other way round.' },
+  swing: { icon: '🎯', title: 'Swinging sandbags', text: 'They swing up and down. Slide under one when it is high, jump it when it is low. Watch it, then pick!' },
+  cart: { icon: '🛒', title: 'Rolling carts', text: 'Long carts roll towards you. Jump early, and hold jump to clear the whole cart.' },
+  flock: { icon: '🐦', title: 'Flocks', text: 'Two birds, one after the other. Slide early and stay low under both.' },
+  triple: { icon: '🔥', title: 'Triple hop', text: 'Three in a row! Jump, jump, jump, each one just after you land.' },
   dive: { icon: '⤵️', title: 'Dive', text: 'A low bar right after a hurdle: jump the hurdle, then slide in the air to dive down under the bar.' },
 };
 
