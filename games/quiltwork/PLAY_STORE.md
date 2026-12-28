@@ -9,7 +9,10 @@ Everything needed to publish **Quiltwork** (`com.ajay84sia.quiltwork`) by **Ajay
 - [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check:
   - first open: level 1 offers "Show me how": the training quilt glows the piece and the spot, a wrong drop gets a gentle note, and it ends with "Training complete!"
   - drag pieces smoothly: the piece floats above your finger, the drop spot shows, lines about to be stitched light up
-  - levels 1–5, then a timed level (22) and a level with a spare piece (40+): Undo, Restart and Hint all work; let a timed level run out once (the retry has 25% more time)
+  - something new on every early level, each with its own card the first time: clear the hoop (3), a spare piece (4), ✂️ scissors (5: drop on any square, the row and column light up and get snipped, "Snip!"), shaped hoop (6), 📌 pins (7: the first stitch pops the pin, the patch stays), timed (8), ➡️ in order (9: only the first piece lifts, others say "use the first piece"), 👑 grand quilt (10, ribbon says GRAND QUILT DONE!), chunky pieces (16). Double and triple stitches cheer
+  - Undo, Restart and Hint all work, also on scissors, pin and in-order levels; let a timed level run out once (the retry has 25% more time)
+  - the level list shows 👑 ✂️ 📌 ➡️ icons, also on locked levels
+  - a Hard level after 20 (25, 35, 45…): scissors and pins together, up to 8 pieces in the tray
   - leave a level half-done, close the app, reopen → the level continues where you left it
   - Sewing basket: at 15 stars the win card says "New hoop unlocked: Birch"; pick it in the Basket and the hoop changes everywhere; tap a locked fabric set to preview it
   - Endless: play until stuck, use Rescue once, start a new quilt; the best score stays
@@ -40,8 +43,11 @@ Quiltwork is a cosy block puzzle. Drag fabric pieces into a wooden quilting hoop
 🧵 600 HAND-CHECKED LEVELS
 Each level gives you a half-sewn quilt and a set of pieces. Collect every button, or clear the whole hoop. Every level is proven solvable by our solver, and the challenge rises steadily: more pieces, trickier boards, a Hard level every fifth.
 
-🪡 NEW IDEAS AS YOU GO
-Spare pieces you don't need, shaped hoops with gaps, timed levels with a fair clock (run out and you get more time on the next try), and hoops you must clear completely.
+🪡 SOMETHING NEW ON EVERY LEVEL
+Golden scissors that snip a whole row and column at once. Pinned patches that survive the first stitch. Conveyor trays where pieces must go in order. Chunky pieces, shaped hoops, decoy pieces, timed levels with a fair clock, and hoops you must clear completely.
+
+👑 GRAND QUILTS
+Every 10th level is a grand quilt: more pieces, more lines, scissors and pins all at once.
 
 ⭐ ENDLESS MODE
 Three pieces at a time, as long as you can last. Stitch several lines at once and keep clearing in a row for big combos. Once per game, a rescue saves a stuck board.

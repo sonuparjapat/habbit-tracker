@@ -38,7 +38,7 @@ export function trainingLevel(): Level {
     { piece: 1, r: 4, c: 2 },
     { piece: 2, r: 5, c: 2 },
   ];
-  return { id: 'training', num: 0, cells, gems, goal: 'gems', pieces: ['i2', 'j4', 'i2'], fabrics: [5, 1, 3], answer, par: 3, hard: false, seconds: 0, bits: 0, news: null };
+  return { id: 'training', num: 0, cells, gems, goal: 'gems', pieces: ['i2', 'j4', 'i2'], fabrics: [5, 1, 3], answer, par: 3, hard: false, seconds: 0, bits: 0, news: null, pins: Array(CELLS).fill(false), ordered: false, boss: false };
 }
 
 export const TRAINING: CoachStep[] = [
@@ -47,7 +47,7 @@ export const TRAINING: CoachStep[] = [
   { say: 'Stitched! The button on that row was collected. Columns work too: drag the tall piece into the glowing column.', do: { piece: 1, r: 4, c: 2 } },
   { say: 'Collect every button to finish a level. One left: fill its row with the last piece.', do: { piece: 2, r: 5, c: 2 } },
   {
-    say: 'Quilt done! Pieces can’t be turned, so plan where each one goes. Later levels add a spare piece you don’t need, hoops to clear completely, and timed levels. Endless deals three pieces at a time.',
+    say: 'Quilt done! Pieces can’t be turned, so plan where each one goes. Every new level adds a surprise: scissors, pinned patches, pieces in a fixed order, odd-shaped hoops and a grand quilt every 10th level. Endless deals three pieces at a time.',
     do: 'finish',
   },
 ];

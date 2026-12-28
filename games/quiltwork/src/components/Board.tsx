@@ -4,9 +4,10 @@ import Animated, { Keyframe, useAnimatedStyle, useReducedMotion, useSharedValue,
 import { N } from '../engine/quilt';
 import { useHoop } from '../store';
 import { C, HOOPS } from '../theme';
-import { Cloth, Patch } from './Patch';
+import { Cloth, Patch, Pin, Scissors } from './Patch';
 
-export type Ghost = { cells: number[]; ok: boolean; fabric: number };
+/** snip = the scissors are being dragged (draw scissors on the target square). */
+export type Ghost = { cells: number[]; ok: boolean; fabric: number; snip?: boolean };
 export type Fx = { key: number; cells: { i: number; fabric: number; gem: boolean }[] };
 
 /** Width of the wooden hoop around the cloth, for a given cell size. */
@@ -21,6 +22,8 @@ const vanish = new Keyframe({
 type Props = {
   cells: readonly number[];
   gems: readonly boolean[];
+  /** Pinned patches (they survive one stitch). */
+  pins?: readonly boolean[];
   cell: number;
   ghost: Ghost | null;
   /** Cells that would be stitched away if the piece is dropped here. */
@@ -35,7 +38,7 @@ type Props = {
  * preview (ghost), lines about to be stitched, a glowing target and the clearing animation.
  * The ref is on the cloth itself, so the game can measure where cells are on screen.
  */
-export const Board = forwardRef<ComponentRef<typeof View>, Props>(function Board({ cells, gems, cell, ghost, willClear, glow, fx }, ref) {
+export const Board = forwardRef<ComponentRef<typeof View>, Props>(function Board({ cells, gems, pins, cell, ghost, willClear, glow, fx }, ref) {
   const frame = frameOf(cell);
   const h = HOOPS[useHoop()] ?? HOOPS[0];
   const ghostSet = new Set(ghost?.cells ?? []);
@@ -50,7 +53,8 @@ export const Board = forwardRef<ComponentRef<typeof View>, Props>(function Board
           const lit = willClear?.has(i);
           return (
             <View key={i} style={pos}>
-              {v > 0 ? <Patch size={cell} fabric={v} button={gems[i]} /> : ghostSet.has(i) && ghost ? <Patch size={cell} fabric={ghost.ok ? ghost.fabric : 1} faded /> : <Cloth size={cell} />}
+              {v > 0 ? <Patch size={cell} fabric={v} button={gems[i]} /> : ghostSet.has(i) && ghost && !ghost.snip ? <Patch size={cell} fabric={ghost.ok ? ghost.fabric : 1} faded /> : <Cloth size={cell} />}
+              {v > 0 && pins?.[i] ? <Pin size={cell} /> : null}
               {lit ? <View pointerEvents="none" style={{ position: 'absolute', left: 1, top: 1, right: 1, bottom: 1, borderRadius: cell * 0.16, backgroundColor: 'rgba(255,250,220,0.55)', borderWidth: 2, borderColor: C.glow }} /> : null}
             </View>
           );
@@ -58,6 +62,13 @@ export const Board = forwardRef<ComponentRef<typeof View>, Props>(function Board
         {ghost && !ghost.ok
           ? ghost.cells.map((i) => (
               <View key={`x${i}`} pointerEvents="none" style={{ position: 'absolute', left: (i % N) * cell + 2, top: Math.floor(i / N) * cell + 2, width: cell - 4, height: cell - 4, borderRadius: cell * 0.16, borderWidth: 2, borderColor: C.bad, opacity: 0.6 }} />
+            ))
+          : null}
+        {ghost?.snip && ghost.ok
+          ? ghost.cells.map((i) => (
+              <View key={`s${i}`} pointerEvents="none" style={{ position: 'absolute', left: (i % N) * cell, top: Math.floor(i / N) * cell, opacity: 0.9 }}>
+                <Scissors size={cell} />
+              </View>
             ))
           : null}
         {glow?.map((i) => <GlowCell key={`g${i}`} i={i} cell={cell} />)}

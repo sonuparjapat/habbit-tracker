@@ -2,10 +2,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { shelfHeight } from '../components/Backdrop';
 import { IconBtn, Screen, T, TurnBtn, useWide } from '../components/ui';
-import { isHard, isTimed, LEVELS, PER_PAGE } from '../engine/quilt';
+import { isHard, isTimed, LEVELS, levelFor, PER_PAGE, SCISSORS } from '../engine/quilt';
 import { play, vibrate } from '../sound';
 import { doneCount, useSave } from '../store';
 import { C, FONT } from '../theme';
+
+/** The level's twist as one small icon on its tile (shown on locked tiles too, as a teaser). */
+function iconOf(n: number) {
+  const l = levelFor(n);
+  if (l.boss) return '👑';
+  if (l.pieces.includes(SCISSORS)) return '✂️';
+  if (l.pins.some(Boolean)) return '📌';
+  if (l.ordered) return '➡️';
+  return '';
+}
 
 type Props = { onBack: () => void; onPlay: (num: number) => void };
 
@@ -68,6 +78,7 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                     const stars = save.stars[String(n)] ?? 0;
                     const hard = isHard(n);
                     const timed = isTimed(n);
+                    const icon = iconOf(n);
                     return (
                       <Pressable
                         key={n}
@@ -85,6 +96,11 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                           <View style={[styles.tagPill, now && { backgroundColor: '#FFFFFF' }]}>
                             <Text style={styles.tag}>{hard ? 'HARD' : '⏱'}</Text>
                           </View>
+                        ) : null}
+                        {icon ? (
+                          <Text style={styles.icon} allowFontScaling={false}>
+                            {icon}
+                          </Text>
                         ) : null}
                         <Text style={[styles.num, { color: locked ? '#B2A796' : now ? '#FFFFFF' : C.ink }]}>{locked ? '🔒' : n}</Text>
                         <Text style={[styles.cellStars, { color: now ? '#FFFFFF' : C.gold }]}>{locked ? ' ' : now ? 'PLAY' : stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : ' '}</Text>
@@ -116,4 +132,5 @@ const styles = StyleSheet.create({
   num: { fontFamily: FONT.bold, fontSize: 19 },
   cellStars: { fontSize: 11, letterSpacing: 1, fontFamily: FONT.bold },
   tag: { fontSize: 8, fontFamily: FONT.bold, color: C.accent },
+  icon: { position: 'absolute', top: 2, left: 4, fontSize: 11 },
 });

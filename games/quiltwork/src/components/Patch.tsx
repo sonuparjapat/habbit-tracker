@@ -1,6 +1,6 @@
 import { memo } from 'react';
-import { View } from 'react-native';
-import { SHAPE } from '../engine/quilt';
+import { Text, View } from 'react-native';
+import { SCISSORS, SHAPE } from '../engine/quilt';
 import { useFabricSet, useHoop } from '../store';
 import { FABRIC_SETS, HOOPS } from '../theme';
 
@@ -60,6 +60,7 @@ function Button({ size }: { size: number }) {
 export function PieceView({ id, size, fabric, faded, set }: { id: string; size: number; fabric: number; faded?: boolean; set?: number }) {
   const s = SHAPE[id];
   if (!s) return null;
+  if (id === SCISSORS) return <Scissors size={size} faded={faded} />;
   return (
     <View style={{ width: s.w * size, height: s.h * size }}>
       {s.cells.map(([r, c]) => (
@@ -67,6 +68,29 @@ export function PieceView({ id, size, fabric, faded, set }: { id: string; size: 
           <Patch size={size} fabric={fabric} faded={faded} set={set} />
         </View>
       ))}
+    </View>
+  );
+}
+
+/** The scissors piece: a gold badge. Drop it on any square and it snips that row and column. */
+export function Scissors({ size, faded }: { size: number; faded?: boolean }) {
+  const d = size * 1.25;
+  return (
+    <View style={{ width: d, height: d, margin: -size * 0.125, borderRadius: d / 2, backgroundColor: '#F2B52E', alignItems: 'center', justifyContent: 'center', opacity: faded ? 0.45 : 1, boxShadow: `0 ${Math.max(2, size * 0.08)}px 0 #A8740F`, borderWidth: 2, borderColor: '#FFF2C8' }}>
+      <Text style={{ fontSize: size * 0.72, lineHeight: size * 0.95 }} allowFontScaling={false}>
+        ✂️
+      </Text>
+    </View>
+  );
+}
+
+/** A pin through a patch: it survives one stitch, then the pin pops out. */
+export function Pin({ size }: { size: number }) {
+  const head = Math.max(6, size * 0.3);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', right: size * 0.08, top: size * 0.06, width: head, height: head * 1.9, alignItems: 'center' }}>
+      <View style={{ position: 'absolute', top: head * 0.6, width: Math.max(1.5, size * 0.05), height: head * 1.3, backgroundColor: '#C9CED6', transform: [{ rotate: '25deg' }] }} />
+      <View style={{ width: head, height: head, borderRadius: head / 2, backgroundColor: '#D62F4B', borderWidth: 1.5, borderColor: '#FFFFFF', boxShadow: '0 1px 2px rgba(0,0,0,0.35)' }} />
     </View>
   );
 }

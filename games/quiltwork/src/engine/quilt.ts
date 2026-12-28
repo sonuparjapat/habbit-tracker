@@ -14,6 +14,10 @@
  *    the whole hoop. Every level is built from a known answer and then proven solvable
  *    by the solver below.
  *  - Endless and Daily: three pieces at a time, score as much as you can.
+ *
+ * Level twists: SCISSORS (piece 'x1'): drop on any square of the hoop and it snips that whole row and column.
+ * PINS: a pinned (double-stitched) patch survives its first clear; the pin comes out and the patch stays.
+ * A button on a pinned patch is only collected when the patch itself goes.
  */
 
 export const N = 8;
@@ -103,9 +107,13 @@ export const SHAPES: Shape[] = [
   shape('c2', ['###', '#..', '#..']),
   shape('c3', ['###', '..#', '..#']),
   shape('c4', ['..#', '..#', '###']),
+  shape('x1', ['#']), // the scissors: snips a whole row and column (see placePiece)
 ];
 export const SHAPE: Record<string, Shape> = Object.fromEntries(SHAPES.map((s) => [s.id, s]));
 const SHAPE_INDEX: Record<string, number> = Object.fromEntries(SHAPES.map((s, i) => [s.id, i]));
+const SCISSORS_INDEX = SHAPES.findIndex((s) => s.id === 'x1');
+
+export const SCISSORS = 'x1';
 
 /** How many fabrics there are (cells use 1..FABRICS). */
 export const FABRICS = 8;
@@ -161,6 +169,7 @@ function lineMasks(cells: readonly number[]): Bits[] {
 export function canPlace(cells: readonly number[], shapeId: string, r: number, c: number) {
   const s = SHAPE[shapeId];
   if (!s || r < 0 || c < 0 || r + s.h > N || c + s.w > N) return false;
+  if (shapeId === SCISSORS) return cells[r * N + c] !== -1; // scissors go on any square of the hoop
   return s.cells.every(([dr, dc]) => cells[(r + dr) * N + c + dc] === 0);
 }
 
@@ -177,28 +186,38 @@ export type PlaceResult = {
   /** Cells that were cleared, with the fabric they had (for the animation). */
   cleared: { i: number; fabric: number; gem: boolean }[];
   placed: number[];
+  pins: boolean[];
+  /** Pinned patches whose pin came out this move (they stay). */
+  unpinned: number[];
 };
 
 /** Put a piece down and clear full lines. The caller must check canPlace first. */
-export function placePiece(cells: readonly number[], gems: readonly boolean[], shapeId: string, r: number, c: number, fabric: number): PlaceResult {
+export function placePiece(cells: readonly number[], gems: readonly boolean[], shapeId: string, r: number, c: number, fabric: number, pins: readonly boolean[] = []): PlaceResult {
   const s = SHAPE[shapeId];
   const next = cells.slice();
-  const placed = s.cells.map(([dr, dc]) => (r + dr) * N + c + dc);
+  const scissors = shapeId === SCISSORS;
+  const placed = scissors ? [] : s.cells.map(([dr, dc]) => (r + dr) * N + c + dc);
   for (const i of placed) next[i] = fabric;
   const lines: number[] = [];
-  LINES.forEach((line, li) => {
-    const real = line.filter((i) => next[i] !== -1);
-    if (real.length > 0 && real.every((i) => next[i] > 0)) lines.push(li);
-  });
-  const gone = new Set<number>();
-  for (const li of lines) for (const i of LINES[li]) if (next[i] > 0) gone.add(i);
+  if (scissors) lines.push(r, N + c); // snip the row and the column
+  else
+    LINES.forEach((line, li) => {
+      const real = line.filter((i) => next[i] !== -1);
+      if (real.length > 0 && real.every((i) => next[i] > 0)) lines.push(li);
+    });
+  const hit = new Set<number>();
+  for (const li of lines) for (const i of LINES[li]) if (next[i] > 0) hit.add(i);
   const nextGems = gems.slice();
-  const cleared = [...gone].map((i) => ({ i, fabric: next[i], gem: gems[i] }));
+  const nextPins = Array.from({ length: CELLS }, (_, i) => !!pins[i]);
+  const unpinned = [...hit].filter((i) => nextPins[i]);
+  const gone = [...hit].filter((i) => !nextPins[i]);
+  const cleared = gone.map((i) => ({ i, fabric: next[i], gem: gems[i] }));
   for (const i of gone) {
     next[i] = 0;
     nextGems[i] = false;
   }
-  return { cells: next, gems: nextGems, lines, cleared, placed };
+  for (const i of unpinned) nextPins[i] = false; // the pin comes out, the patch stays
+  return { cells: next, gems: nextGems, lines, cleared, placed, pins: nextPins, unpinned };
 }
 
 export const isEmptyBoard = (cells: readonly number[]) => cells.every((v) => v <= 0);
@@ -208,7 +227,7 @@ export const gemsLeft = (gems: readonly boolean[]) => gems.filter(Boolean).lengt
 export type Goal = 'gems' | 'clear';
 export type Move = { piece: number; r: number; c: number };
 
-type SolveState = { flo: number; fhi: number; glo: number; ghi: number };
+type SolveState = { flo: number; fhi: number; glo: number; ghi: number; plo: number; phi: number };
 
 /**
  * Searches for a way to reach the goal with the remaining pieces (any order).
@@ -223,7 +242,11 @@ class Solver {
   private vhi: number;
   private shapes: number[];
   private goal: Goal;
-  private budget: number;
+  budget: number;
+  /** Row + column masks for each square (what the scissors snip there), holes left out. */
+  private snips: Bits[];
+  /** Ordered tray: only the first unused piece may be placed. */
+  ordered = false;
   constructor(cells: readonly number[], shapes: number[], goal: Goal, budget = 400000) {
     this.shapes = shapes;
     this.goal = goal;
@@ -232,6 +255,14 @@ class Solver {
     const v = maskOf((i) => cells[i] === -1);
     this.vlo = v.lo;
     this.vhi = v.hi;
+    this.snips = Array.from({ length: CELLS }, (_, i) => maskOf((j) => cells[j] !== -1 && (Math.floor(j / N) === Math.floor(i / N) || j % N === i % N)));
+  }
+
+  /** Clear the squares in a mask: pinned patches lose their pin and stay, the rest go (with their buttons). */
+  private cut(s: SolveState, flo: number, fhi: number, clo: number, chi: number): SolveState {
+    const glo = clo & ~s.plo;
+    const ghi = chi & ~s.phi;
+    return { flo: flo & ~glo, fhi: fhi & ~ghi, glo: s.glo & ~glo, ghi: s.ghi & ~ghi, plo: s.plo & ~clo, phi: s.phi & ~chi };
   }
 
   done(s: SolveState) {
@@ -243,9 +274,23 @@ class Solver {
     const seen = new Set<number>();
     for (let k = 0; k < this.shapes.length; k++) {
       if (!(rem & (1 << k))) continue;
+      if (this.ordered && rem & ((1 << k) - 1)) break; // an earlier piece is still waiting
       const sh = this.shapes[k];
       if (seen.has(sh)) continue; // two equal pieces: trying one is enough
       seen.add(sh);
+      if (sh === SCISSORS_INDEX) {
+        // scissors: one try per row and column pair that still has a patch to snip
+        for (let i = 0; i < CELLS; i++) {
+          const m = this.snips[i];
+          const hole = i < 32 ? (this.vlo >>> i) & 1 : (this.vhi >>> (i - 32)) & 1;
+          if (hole) continue;
+          if (!(m.lo & s.flo) && !(m.hi & s.fhi)) continue;
+          // for buttons, a snip only helps if it takes a button or pulls a pin
+          if (this.goal === 'gems' && !(m.lo & (s.glo | s.plo)) && !(m.hi & (s.ghi | s.phi))) continue;
+          yield [{ piece: k, r: Math.floor(i / N), c: i % N }, this.cut(s, s.flo, s.fhi, m.lo, m.hi), rem & ~(1 << k)];
+        }
+        continue;
+      }
       for (const p of PLACES[sh]) {
         if (p.lo & (s.flo | this.vlo) || p.hi & (s.fhi | this.vhi)) continue;
         let flo = s.flo | p.lo;
@@ -258,9 +303,7 @@ class Solver {
             chi |= m.hi;
           }
         }
-        flo &= ~clo;
-        fhi &= ~chi;
-        yield [{ piece: k, r: p.r, c: p.c }, { flo, fhi, glo: s.glo & ~clo, ghi: s.ghi & ~chi }, rem & ~(1 << k)];
+        yield [{ piece: k, r: p.r, c: p.c }, this.cut(s, flo, fhi, clo, chi), rem & ~(1 << k)];
       }
     }
   }
@@ -268,7 +311,7 @@ class Solver {
   solve(s: SolveState, rem: number): Move[] | null {
     if (this.done(s)) return [];
     if (rem === 0) return null;
-    const key = this.goal === 'gems' ? `${s.flo},${s.fhi},${s.glo},${s.ghi},${rem}` : `${s.flo},${s.fhi},${rem}`;
+    const key = this.goal === 'gems' ? `${s.flo},${s.fhi},${s.glo},${s.ghi},${s.plo},${s.phi},${rem}` : `${s.flo},${s.fhi},${s.plo},${s.phi},${rem}`;
     if (this.dead.has(key)) return null;
     if (++this.nodes > this.budget) throw new Error('budget');
     for (const [m, next, nrem] of this.moves(s, rem)) {
@@ -280,21 +323,23 @@ class Solver {
   }
 }
 
-function stateOf(cells: readonly number[], gems: readonly boolean[]): SolveState {
+function stateOf(cells: readonly number[], gems: readonly boolean[], pins: readonly boolean[] = []): SolveState {
   const f = maskOf((i) => cells[i] > 0);
   const g = maskOf((i) => !!gems[i]);
-  return { flo: f.lo, fhi: f.hi, glo: g.lo, ghi: g.hi };
+  const p = maskOf((i) => !!pins[i] && cells[i] > 0);
+  return { flo: f.lo, fhi: f.hi, glo: g.lo, ghi: g.hi, plo: p.lo, phi: p.hi };
 }
 
 /**
  * Finds a way to finish from the current board. `pieces` = shape ids still in the tray
  * (null = already used). Returns moves that use tray indexes, or null if it can't be done.
  */
-export function solveFrom(cells: readonly number[], gems: readonly boolean[], pieces: (string | null)[], goal: Goal, budget = 400000): Move[] | null {
+export function solveFrom(cells: readonly number[], gems: readonly boolean[], pieces: (string | null)[], goal: Goal, budget = 400000, pins: readonly boolean[] = [], ordered = false): Move[] | null {
   const live = pieces.map((p, i) => ({ p, i })).filter((x) => x.p !== null) as { p: string; i: number }[];
   const solver = new Solver(cells, live.map((x) => SHAPE_INDEX[x.p]), goal, budget);
+  solver.ordered = ordered;
   try {
-    const path = solver.solve(stateOf(cells, gems), (1 << live.length) - 1);
+    const path = solver.solve(stateOf(cells, gems, pins), (1 << live.length) - 1);
     return path ? path.map((m) => ({ ...m, piece: live[m.piece].i })) : null;
   } catch {
     return null;
@@ -305,21 +350,33 @@ export function solveFrom(cells: readonly number[], gems: readonly boolean[], pi
  * How tricky a level is: of all first moves, how many still lead to a win.
  * `bits` = log2(all / good): 0 means any move works, 3 means only 1 in 8 first moves is right.
  */
-function measure(cells: readonly number[], gems: readonly boolean[], shapes: number[], goal: Goal) {
+function measure(cells: readonly number[], gems: readonly boolean[], shapes: number[], goal: Goal, pins: readonly boolean[] = [], ordered = false, perMove = 0) {
   const solver = new Solver(cells, shapes, goal, 150000);
-  const start = stateOf(cells, gems);
+  solver.ordered = ordered;
+  const start = stateOf(cells, gems, pins);
   const all = (1 << shapes.length) - 1;
   let total = 0;
   let good = 0;
   for (const [, next, rem] of solver.moves(start, all)) {
     total++;
-    if (solver.solve(next, rem)) good++;
+    if (!perMove) {
+      if (solver.solve(next, rem)) good++;
+      continue;
+    }
+    // twist levels: each first move gets its own small search; one that runs out counts as "might work"
+    solver.nodes = 0;
+    solver.budget = perMove;
+    try {
+      if (solver.solve(next, rem)) good++;
+    } catch {
+      good++;
+    }
   }
   return { total, good, bits: good > 0 ? Math.log2(total / good) : 99, nodes: solver.nodes };
 }
 
 // ---------- levels ----------
-export type Twist = 'buttons' | 'clear' | 'holes' | 'spare' | 'timed';
+export type Twist = 'buttons' | 'clear' | 'holes' | 'spare' | 'timed' | 'scissors' | 'pins' | 'ordered' | 'boss' | 'big';
 
 export type Level = {
   id: string;
@@ -340,9 +397,34 @@ export type Level = {
   bits: number;
   /** A new idea introduced on this level, shown once. */
   news: Twist | null;
+  /** Pinned patches: they survive their first clear. */
+  pins: boolean[];
+  /** Pieces must be used left to right. */
+  ordered: boolean;
+  /** Every 10th level: a grand quilt with everything at once. */
+  boss: boolean;
 };
 
-export type Spec = { k: number; lines: number; spare: number; goal: Goal; noise: number; holes: number; hard: boolean; tries: number; minBits: number };
+export type Spec = {
+  k: number;
+  lines: number;
+  spare: number;
+  goal: Goal;
+  noise: number;
+  holes: number;
+  hard: boolean;
+  tries: number;
+  minBits: number;
+  /** Add a pair of scissors (and extra patches only they can reach). */
+  scissors?: boolean;
+  /** How many pinned patches to try for. */
+  pins?: number;
+  /** Pieces come in a fixed order. */
+  ordered?: boolean;
+  /** Use the big, chunky pieces. */
+  big?: boolean;
+  boss?: boolean;
+};
 
 const SMALL = ['o1', 'i2', 'j2', 'v1', 'v2', 'v3', 'v4', 'i3', 'j3'];
 const MID = ['i3', 'j3', 'o4', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 't1', 't2', 't3', 't4', 's1', 's2', 's3', 's4', 'i4', 'j4'];
@@ -359,7 +441,42 @@ const HOLE_PATTERNS: number[][] = [
 ];
 
 export const isHard = (num: number) => num > 5 && num % 5 === 0;
-export const isTimed = (num: number) => num >= 15 && num % 7 === 1 && !isHard(num);
+export const isBoss = (num: number) => num % 10 === 0;
+export const isTimed = (num: number) => num === 8 || num === 17 || (num >= 21 && num % 7 === 1 && !isHard(num));
+
+/** Mixes the level number into a stable pseudo-random value 0..4095 (same on every phone). */
+const mixOf = (n: number) => (Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d) >>> 0) % 4096;
+
+type Extra = Partial<Pick<Spec, 'goal' | 'spare' | 'holes' | 'scissors' | 'pins' | 'ordered' | 'big'>>;
+/** Levels 3-19: something new on every level, then the new ideas start mixing. */
+const EARLY: Record<number, Extra> = {
+  3: { goal: 'clear' },
+  4: { spare: 1 },
+  5: { scissors: true },
+  6: { holes: 0 },
+  7: { pins: 1 },
+  9: { ordered: true },
+  11: { pins: 2 },
+  12: { goal: 'clear', holes: 3 },
+  13: { ordered: true, spare: 1 },
+  14: { scissors: true, pins: 1 },
+  16: { big: true },
+  17: { pins: 1 },
+  18: { holes: 4, ordered: true },
+  19: { goal: 'clear', ordered: true, big: true },
+};
+
+/** After level 20, every normal level picks one or two of the newer twists. */
+function laterExtras(num: number): Extra {
+  if (num <= 20 || isBoss(num)) return {}; // bosses get their own recipe below
+  const m = mixOf(num);
+  // Hard levels: scissors and pins together, on top of the extra piece
+  if (isHard(num)) return { scissors: true, pins: 1 + (m % 2) };
+  const pool: Extra[] = [{ scissors: true }, { pins: 1 }, { ordered: true }, { big: true }, { pins: 2 }, { scissors: true, pins: 1 }];
+  const a = pool[m % pool.length];
+  if (num < 60 || m % 3 !== 0) return a;
+  return { ...pool[(m >> 4) % pool.length], ...a };
+}
 
 /** Every level's recipe. Difficulty rises with the number. */
 export function specOf(num: number): Spec {
@@ -377,11 +494,28 @@ export function specOf(num: number): Spec {
   const holes = num >= 80 && Math.floor((num - 1) / 20) % 2 === 1 ? Math.floor((num - 1) / 40) % HOLE_PATTERNS.length : -1;
   const noise = Math.min(0.45, 0.2 + num / 1200);
   const minBits = num <= 5 ? 0 : num <= 20 ? 0.5 : num <= 60 ? 1 : num <= 150 ? 1.5 : num <= 300 ? 2 : 2.5;
-  return { k, lines, spare, goal, noise, holes, hard, tries: hard ? 14 : 7, minBits: hard ? minBits + 1 : minBits };
+  const spec: Spec = { k, lines, spare, goal, noise, holes, hard, tries: hard ? 14 : 7, minBits: hard ? minBits + 1 : minBits };
+  Object.assign(spec, EARLY[num] ?? laterExtras(num));
+  if (isBoss(num)) {
+    // the grand quilt: more pieces, more lines, scissors and pins together
+    Object.assign(spec, { k: Math.min(6, k + 1), lines: Math.min(4, lines + 1), scissors: true, pins: num >= 30 ? 2 : 1, boss: true, tries: 3 });
+    if (num >= 40 && Math.floor(num / 10) % 2 === 0) spec.holes = Math.floor(num / 20) % HOLE_PATTERNS.length;
+  }
+  // clear-the-hoop levels with scissors or pins take far too long to check (and to hint), so they get a fixed order instead
+  // (Hard levels keep their scissors and pins and collect buttons instead)
+  if (spec.goal === 'clear' && (spec.scissors || spec.pins)) {
+    if (hard && num > 20) spec.goal = 'gems';
+    else Object.assign(spec, { scissors: false, pins: 0, ordered: true });
+  }
+  // a fixed-order tray can't skip a decoy, so ordered levels get no spare
+  if (spec.ordered) spec.spare = 0;
+  // scissors count as a piece: keep the tray at 7 or fewer
+  if (spec.scissors && spec.k + spec.spare >= 7) spec.spare = Math.max(0, 6 - spec.k);
+  return spec;
 }
 
 /** One try at building a level from a known answer. Returns null if the try didn't work out. */
-function attempt(spec: Spec, rnd: Rng): Omit<Level, 'id' | 'num' | 'hard' | 'seconds' | 'news'> | null {
+function attempt(spec: Spec, rnd: Rng): Omit<Level, 'id' | 'num' | 'hard' | 'seconds' | 'news' | 'boss'> | null {
   const cells: number[] = Array(CELLS).fill(0);
   if (spec.holes >= 0) for (const i of HOLE_PATTERNS[spec.holes]) cells[i] = -1;
   // 1. pick the lines the answer will stitch away
@@ -392,7 +526,7 @@ function attempt(spec: Spec, rnd: Rng): Omit<Level, 'id' | 'num' | 'hard' | 'sec
   const target = new Set<number>();
   for (const li of lineIds) for (const i of LINES[li]) if (cells[i] !== -1) target.add(i);
   // 2. cut piece-shaped gaps out of those lines
-  const pool = spec.k <= 2 ? [...SMALL, 'i3', 'i4', 'j4'] : spec.k <= 4 ? [...SMALL, ...MID, ...MID] : [...MID, ...BIG];
+  const pool = spec.big ? [...BIG, ...BIG, 'o4', 'i4', 'j4'] : spec.k <= 2 ? [...SMALL, 'i3', 'i4', 'j4'] : spec.k <= 4 ? [...SMALL, ...MID, ...MID] : [...MID, ...BIG];
   const taken = new Set<number>();
   const pieces: string[] = [];
   for (let n = 0; n < spec.k; n++) {
@@ -442,6 +576,30 @@ function attempt(spec: Spec, rnd: Rng): Omit<Level, 'id' | 'num' | 'hard' | 'sec
       gems[pickOne(from, rnd)] = true;
     }
   }
+  // 4b. scissors: a cross of extra patches that only a snip can reach
+  if (spec.scissors) {
+    const onLine = new Set<number>();
+    for (const li of lineIds) for (const i of LINES[li]) onLine.add(i);
+    let ok = false;
+    for (let t = 0; t < 20 && !ok; t++) {
+      const x = Math.floor(rnd() * CELLS);
+      const r = Math.floor(x / N);
+      const c = x % N;
+      if (cells[x] === -1 || lineIds.includes(r) || lineIds.includes(N + c)) continue;
+      const cross = [...LINES[r], ...LINES[N + c]].filter((i) => cells[i] === 0 && !taken.has(i) && !onLine.has(i));
+      if (cross.length < 3) continue;
+      const add = shuffle(cross, rnd).slice(0, 2 + Math.floor(rnd() * Math.min(3, cross.length - 1)));
+      for (const i of add) cells[i] = 1 + Math.floor(rnd() * FABRICS);
+      if (LINES.some((line) => line.filter((i) => cells[i] !== -1).every((i) => cells[i] > 0))) {
+        for (const i of add) cells[i] = 0;
+        continue;
+      }
+      if (spec.goal === 'gems') gems[pickOne(add, rnd)] = true;
+      ok = true;
+    }
+    if (!ok) return null;
+    pieces.push(SCISSORS);
+  }
   // 5. a spare piece that isn't needed (it may tempt you)
   for (let n = 0; n < spec.spare; n++) pieces.push(pickOne(spec.k <= 3 ? [...SMALL, ...MID] : MID, rnd));
   const order = shuffle(
@@ -449,22 +607,48 @@ function attempt(spec: Spec, rnd: Rng): Omit<Level, 'id' | 'num' | 'hard' | 'sec
     rnd,
   );
   const tray = order.map((i) => pieces[i]);
+  const ordered = !!spec.ordered;
   // 6. prove it: the solver must find a way, and it must not be over before it starts
   if (spec.goal === 'gems' ? !gems.some(Boolean) : isEmptyBoard(cells)) return null;
-  const answer = solveFrom(cells, gems, tray, spec.goal, 150000);
+  let answer = solveFrom(cells, gems, tray, spec.goal, spec.scissors || spec.pins ? 40000 : 150000, [], ordered);
   if (!answer) return null;
+  // 6b. pins: try patches on the stitched lines (buttons and crossings first) and keep the ones that still solve
+  const pins: boolean[] = Array(CELLS).fill(false);
+  if (spec.pins) {
+    const lineCount = (i: number) => lineIds.filter((li) => LINES[li].includes(i)).length;
+    const cand = shuffle(
+      cells.flatMap((v, i) => (v > 0 && lineCount(i) > 0 ? [i] : [])),
+      rnd,
+    ).sort((a, b) => Number(gems[b]) * 2 + lineCount(b) - (Number(gems[a]) * 2 + lineCount(a)));
+    let placed = 0;
+    for (const i of cand.slice(0, spec.hard ? 8 : 5)) {
+      if (placed >= spec.pins) break;
+      pins[i] = true;
+      const a = solveFrom(cells, gems, tray, spec.goal, spec.hard ? 60000 : 20000, pins, ordered);
+      if (a) {
+        answer = a;
+        placed++;
+      } else pins[i] = false;
+    }
+    if (!placed) return null;
+  }
   let m: ReturnType<typeof measure>;
   try {
-    m = measure(cells, gems, tray.map((p) => SHAPE_INDEX[p]), spec.goal);
+    m = measure(cells, gems, tray.map((p) => SHAPE_INDEX[p]), spec.goal, pins, ordered, spec.scissors || spec.pins ? 2500 : 0);
   } catch {
     return null; // too slow to check fully: build another one
   }
   const fabrics = tray.map(() => 1 + Math.floor(rnd() * FABRICS));
-  return { cells, gems, goal: spec.goal, pieces: tray, fabrics, answer, par: answer.length, bits: m.bits };
+  return { cells, gems, goal: spec.goal, pieces: tray, fabrics, answer, par: answer.length, bits: m.bits, pins, ordered };
 }
 
 function newsOf(num: number): Twist | null {
   if (num === 1) return 'buttons';
+  if (num === firstOf((n) => !!specOf(n).scissors)) return 'scissors';
+  if (num === firstOf((n) => !!specOf(n).pins)) return 'pins';
+  if (num === firstOf((n) => !!specOf(n).ordered)) return 'ordered';
+  if (num === firstOf(isBoss)) return 'boss';
+  if (num === firstOf((n) => !!specOf(n).big)) return 'big';
   if (num === firstOf(isTimed)) return 'timed';
   if (num === firstOf((n) => specOf(n).goal === 'clear')) return 'clear';
   if (num === firstOf((n) => specOf(n).spare > 0)) return 'spare';
@@ -495,7 +679,9 @@ type Built = NonNullable<ReturnType<typeof attempt>>;
 function tryBuild(spec: Spec, rnd: Rng): Built | null {
   let best: Built | null = null;
   let found = 0;
-  for (let t = 0; t < 300 && found < spec.tries; t++) {
+  // twist levels search much harder per try, so they get fewer tries before the recipe is relaxed
+  const maxTries = spec.scissors || spec.pins ? 80 : 300;
+  for (let t = 0; t < maxTries && found < spec.tries; t++) {
     const a = attempt(spec, rnd);
     if (!a) continue;
     found++;
@@ -513,7 +699,15 @@ function tryBuild(spec: Spec, rnd: Rng): Built | null {
 export function generateLevel(num: number): Level {
   const base = specOf(num);
   const rnd = makeRng(1000003 * num + 17);
-  const relaxed: Spec[] = [base, { ...base, holes: -1 }, { ...base, holes: -1, lines: Math.max(1, base.lines - 1) }, { ...base, holes: -1, goal: 'gems' }, { ...specOf(3), holes: -1 }];
+  // relax step by step, keeping the level's twist (scissors, pins, order) as long as possible
+  const relaxed: Spec[] = [
+    base,
+    { ...base, pins: base.pins ? 1 : 0, spare: 0 },
+    { ...base, holes: -1, pins: base.pins ? 1 : 0, goal: base.pins ? 'gems' : base.goal },
+    { ...base, holes: -1, lines: Math.max(1, base.lines - 1), goal: 'gems', pins: base.pins ? 1 : 0 },
+    { ...base, holes: -1, goal: 'gems', pins: 0 },
+    { ...specOf(4), holes: -1 },
+  ];
   for (const spec of relaxed) {
     const best = tryBuild(spec, rnd);
     if (best) return finish(best, num);
@@ -522,13 +716,13 @@ export function generateLevel(num: number): Level {
 }
 
 function finish(b: Built, num: number): Level {
-  return { ...b, id: `L${num}`, num, hard: isHard(num), seconds: isTimed(num) ? timeFor(b.par) : 0, news: newsOf(num) };
+  return { ...b, id: `L${num}`, num, hard: isHard(num), boss: isBoss(num), seconds: isTimed(num) ? timeFor(b.par) : 0, news: newsOf(num) };
 }
 
 // ---------- packed levels (one short string per level, made by scripts/make-levels.mjs) ----------
 const CELL_CH = '#012345678'; // '#' = hole, '0' = empty, '1'..'8' = fabric
 
-/** cells | buttons | goal | pieces | fabrics | answer | bits */
+/** cells | buttons | goal | pieces | fabrics | answer | bits | pins | o (ordered) */
 export function packLevel(l: Level): string {
   return [
     l.cells.map((v) => CELL_CH[v + 1]).join(''),
@@ -538,19 +732,23 @@ export function packLevel(l: Level): string {
     l.fabrics.join(''),
     l.answer.map((m) => `${m.piece}.${m.r}.${m.c}`).join(','),
     l.bits >= 99 ? '99' : l.bits.toFixed(2),
+    l.pins.flatMap((g, i) => (g ? [i] : [])).join(','),
+    l.ordered ? 'o' : '',
   ].join('|');
 }
 
 export function unpackLevel(s: string, num: number): Level {
-  const [c, g, goal, p, f, a, bits] = s.split('|');
+  const [c, g, goal, p, f, a, bits, pn = '', o = ''] = s.split('|');
   const gems: boolean[] = Array(CELLS).fill(false);
   for (const i of g ? g.split(',') : []) gems[Number(i)] = true;
+  const pins: boolean[] = Array(CELLS).fill(false);
+  for (const i of pn ? pn.split(',') : []) pins[Number(i)] = true;
   const answer = a.split(',').map((m) => {
     const [piece, r, col] = m.split('.').map(Number);
     return { piece, r, c: col };
   });
   return finish(
-    { cells: [...c].map((ch) => CELL_CH.indexOf(ch) - 1), gems, goal: goal === 'g' ? 'gems' : 'clear', pieces: p.split(','), fabrics: [...f].map(Number), answer, par: answer.length, bits: Number(bits) },
+    { cells: [...c].map((ch) => CELL_CH.indexOf(ch) - 1), gems, goal: goal === 'g' ? 'gems' : 'clear', pieces: p.split(','), fabrics: [...f].map(Number), answer, par: answer.length, bits: Number(bits), pins, ordered: o === 'o' },
     num,
   );
 }

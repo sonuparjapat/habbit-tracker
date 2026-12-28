@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Animated as RNAnimated, AppState, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated as RNAnimated, AppState, Platform, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn, Keyframe, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { Board, type Fx } from '../components/Board';
 import { PieceView } from '../components/Patch';
 import { Tray, type DragHandlers } from '../components/Tray';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn } from '../components/ui';
-import { CELLS, canPlace, dailySeed, endlessPlace, fitsAnywhere, gemsLeft, isEmptyBoard, LEVELS, levelFor, N, newEndless, placePiece, rescue, SHAPE, solveFrom, starsFor, type Endless, type Level, type Move } from '../engine/quilt';
+import { CELLS, canPlace, dailySeed, SCISSORS, endlessPlace, fitsAnywhere, gemsLeft, isEmptyBoard, LEVELS, levelFor, N, newEndless, placePiece, rescue, SHAPE, solveFrom, starsFor, type Endless, type Level, type Move } from '../engine/quilt';
 import { TRAINING, trainingLevel } from '../engine/training';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishLevel, getSave, markIntroSeen, saveDaily, saveEndless, saveLevel, todayKey, totalStars, useSave } from '../store';
@@ -22,23 +22,30 @@ type Props = { mode: Mode; onBack: () => void; onLevel: (num: number) => void; o
 function replay(level: Level, moves: readonly Move[]) {
   let cells = level.cells.slice();
   let gems = level.gems.slice();
+  let pins = level.pins.slice();
   const used = level.pieces.map(() => false);
   for (const m of moves) {
     const id = level.pieces[m.piece];
     if (used[m.piece] || !canPlace(cells, id, m.r, m.c)) break; // a damaged save stops here instead of crashing
-    const res = placePiece(cells, gems, id, m.r, m.c, level.fabrics[m.piece]);
+    const res = placePiece(cells, gems, id, m.r, m.c, level.fabrics[m.piece], pins);
     cells = res.cells;
     gems = res.gems;
+    pins = res.pins;
     used[m.piece] = true;
   }
-  return { cells, gems, used };
+  return { cells, gems, pins, used };
 }
 
 const NEWS: Record<string, { title: string; text: string }> = {
   timed: { title: '⏱ Timed level', text: 'Finish before the clock runs out. The clock starts when you place your first piece. If time runs out, you get 25% more time on the next try.' },
   clear: { title: '🧵 Clear the hoop', text: 'No buttons this time: stitch away every single patch to finish.' },
   spare: { title: '🎁 A spare piece', text: 'From now on you won’t need every piece. One is a decoy, so think before you place.' },
-  holes: { title: '✂️ Shaped hoops', text: 'Dark squares are not part of the hoop. A row or column only needs its cloth squares filled.' },
+  holes: { title: '⭕ Shaped hoops', text: 'Dark squares are not part of the hoop. A row or column only needs its cloth squares filled.' },
+  scissors: { title: '✂️ Scissors!', text: 'The gold scissors are a piece too. Drop them on ANY square and they snip that whole row and column at once, buttons and all. Some buttons can only be reached this way.' },
+  pins: { title: '📌 Pinned patches', text: 'A patch with a red pin is double-stitched. The first time its line is stitched the pin pops out and the patch stays. Stitch it again to clear it.' },
+  ordered: { title: '➡️ In order', text: 'This tray is a conveyor: pieces must be used from left to right. Only the first piece can be picked up, so plan where each one will go.' },
+  boss: { title: '👑 Grand quilt', text: 'Every 10th level is a grand quilt: more pieces, more lines, scissors and pins together. Take your time, there is no clock.' },
+  big: { title: '🧱 Chunky pieces', text: 'Big, awkward pieces this time. Leave room for them: one bad spot and nothing fits.' },
 };
 
 const floatUp = new Keyframe({
@@ -82,10 +89,15 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
   const gems = board ? board.gems : (Array(CELLS).fill(false) as boolean[]);
   const pieces: (string | null)[] = level && board ? level.pieces.map((p, i) => (board.used[i] ? null : p)) : game!.tray;
   const fabrics = level ? level.fabrics : game!.fabrics;
+  const pins = board ? board.pins : null;
+  // an ordered tray: only the first unused piece can be picked up
+  const nextK = level?.ordered ? pieces.findIndex((p) => p !== null) : -1;
 
   const won = !!level && !!board && (level.goal === 'gems' ? gemsLeft(board.gems) === 0 : isEmptyBoard(board.cells));
   const stuckSet = useMemo(() => new Set(pieces.flatMap((p, k) => (p && !fitsAnywhere(cells, p) ? [k] : []))), [pieces, cells]);
-  const stuck = isLevel && !won && pieces.every((p, k) => !p || stuckSet.has(k));
+  const stuck = isLevel && !won && (nextK >= 0 ? stuckSet.has(nextK) : pieces.every((p, k) => !p || stuckSet.has(k)));
+  // pieces waiting their turn are shown faded like stuck ones
+  const fadedSet = useMemo(() => (nextK >= 0 ? new Set([...stuckSet, ...pieces.flatMap((p, k) => (p && k !== nextK ? [k] : []))]) : stuckSet), [stuckSet, pieces, nextK]);
   const limit = level && level.seconds ? Math.round(level.seconds * (1 + 0.25 * tries)) : 0;
   const timeUp = !!limit && seconds >= limit && !won;
 
@@ -227,6 +239,12 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
         play('bad');
         return false;
       }
+      if (nextK >= 0 && k !== nextK) {
+        setNote('This tray goes in order: use the first piece ➡️');
+        play('bad');
+        vibrate.bad();
+        return false;
+      }
       measure();
       drag.current = { k, id, fabric: fabrics[k] };
       setDragK(k);
@@ -265,6 +283,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
     },
   };
 
+  const cheer = (text: string) => setPop({ key: Date.now(), text });
   const celebrate = (cleared: Fx['cells'], lines: number) => {
     if (lines > 0) {
       play('clear');
@@ -281,8 +300,15 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
     setHint(null);
     if (level && board) {
       const id = level.pieces[k];
-      const res = placePiece(board.cells, board.gems, id, r, c, level.fabrics[k]);
+      const res = placePiece(board.cells, board.gems, id, r, c, level.fabrics[k], board.pins);
       celebrate(res.cleared, res.lines.length);
+      // level cheers: the moments worth shouting about
+      const got = res.cleared.filter((x) => x.gem).length;
+      if (id === SCISSORS) cheer(got ? `Snip! ✂️ ${got > 1 ? `×${got} buttons` : ''}` : 'Snip! ✂️');
+      else if (res.lines.length >= 3) cheer('Triple stitch! 🔥');
+      else if (res.lines.length === 2) cheer('Double stitch! ✨');
+      else if (res.unpinned.length) cheer('Pin popped! 📌');
+      else if (got >= 2) cheer(`${got} buttons! 🔘`);
       const next = [...moves, { piece: k, r, c }];
       setMoves(next);
       if (mode.kind === 'level') saveLevel({ num, moves: next, undos, hints, seconds: secRef.current, tries });
@@ -301,6 +327,20 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
     if (mode.kind === 'endless') saveEndless(st.game);
     else saveDaily(st.game.over ? null : st.game);
   }
+
+  // Dev builds on the web only: lets the browser play-test place pieces through the real rules.
+  const placeRef = useRef(place);
+  useEffect(() => {
+    placeRef.current = place;
+  });
+  useEffect(() => {
+    if (!__DEV__ || Platform.OS !== 'web') return;
+    const g = globalThis as unknown as { __qw?: object };
+    g.__qw = { level: () => level, place: (k: number, r: number, c: number) => placeRef.current(k, r, c) };
+    return () => {
+      delete g.__qw;
+    };
+  }, [level]);
 
   // ---------- level buttons ----------
   const undo = () => {
@@ -328,11 +368,11 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
     const onPath = moves.length < answer.length && moves.every((m, i) => m.piece === answer[i].piece && m.r === answer[i].r && m.c === answer[i].c);
     let m: Move | null = onPath ? answer[moves.length] : null;
     if (!m) {
-      const way = solveFrom(board.cells, board.gems, pieces, level.goal, 80000);
+      const way = solveFrom(board.cells, board.gems, pieces, level.goal, 80000, board.pins, level.ordered);
       m = way?.[0] ?? null;
     }
     if (!m) {
-      setNote('No way to finish from here. Undo a move or restart.');
+      setNote('No hint from here: undo a move, or restart for a hint from the start.');
       play('bad');
       return;
     }
@@ -366,9 +406,9 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
 
   // ---------- glow targets ----------
   const glowMove = target ?? hint;
-  const glowCells = glowMove ? SHAPE[level!.pieces[glowMove.piece]].cells.map(([dr, dc]) => (glowMove.r + dr) * N + glowMove.c + dc) : null;
+  const glowCells = glowMove && level!.pieces[glowMove.piece] === SCISSORS ? [glowMove.r * N + glowMove.c] : glowMove ? SHAPE[level!.pieces[glowMove.piece]].cells.map(([dr, dc]) => (glowMove.r + dr) * N + glowMove.c + dc) : null;
 
-  const ghostView = ghost && dragK !== null ? { cells: SHAPE[pieces[dragK] ?? 'o1']?.cells.map(([dr, dc]) => (ghost.r + dr) * N + ghost.c + dc) ?? [], ok: ghost.ok, fabric: fabrics[dragK] } : null;
+  const ghostView = ghost && dragK !== null ? { cells: SHAPE[pieces[dragK] ?? 'o1']?.cells.map(([dr, dc]) => (ghost.r + dr) * N + ghost.c + dc) ?? [], ok: ghost.ok, fabric: fabrics[dragK], snip: pieces[dragK] === SCISSORS } : null;
   const willClear = useMemo(() => {
     if (!ghost?.ok || dragK === null || !pieces[dragK]) return null;
     const res = placePiece(cells, gems, pieces[dragK]!, ghost.r, ghost.c, 1);
@@ -391,7 +431,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
       <View style={{ flex: 1, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={T.h2}>{title}</Text>
-          {level?.hard ? <Text style={styles.hard}>HARD</Text> : null}
+          {level?.boss ? <Text style={[styles.hard, styles.boss]}>👑 GRAND</Text> : level?.hard ? <Text style={styles.hard}>HARD</Text> : null}
         </View>
       </View>
       <TurnBtn />
@@ -404,6 +444,8 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
         {level ? (level.goal === 'gems' ? '🔘 ' : '🧵 ') : '⭐ '}
         {goalText}
       </Text>
+      {level?.ordered ? <Text style={styles.chip}>➡️ In order</Text> : null}
+      {pins && pins.some(Boolean) ? <Text style={styles.chip}>📌 {pins.filter(Boolean).length}</Text> : null}
       {limit ? <Text style={[styles.clock, limit - seconds <= 10 && styles.clockLow]}>⏱ {fmt(limit - seconds)}</Text> : null}
       {game && game.combo > 1 ? <Text style={styles.combo}>Combo ×{game.combo}</Text> : null}
     </View>
@@ -436,10 +478,10 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
     </View>
   ) : null;
 
-  const tray = <Tray pieces={pieces} fabrics={fabrics} cell={trayCell} perRow={perRow} width={trayW} dragging={dragK} stuck={stuckSet} glow={target ? target.piece : hint ? hint.piece : null} handlers={handlers} />;
+  const tray = <Tray pieces={pieces} fabrics={fabrics} cell={trayCell} perRow={perRow} width={trayW} dragging={dragK} stuck={fadedSet} glow={target ? target.piece : hint ? hint.piece : null} handlers={handlers} />;
   const boardEl = (
     <View onLayout={measure} style={{ alignItems: 'center', justifyContent: 'center' }}>
-      <Board ref={boardRef} cells={cells} gems={gems} cell={cell} ghost={ghostView} willClear={willClear} glow={glowCells} fx={fx} />
+      <Board ref={boardRef} cells={cells} gems={gems} pins={pins ?? undefined} cell={cell} ghost={ghostView} willClear={willClear} glow={glowCells} fx={fx} />
       {pop ? (
         <Animated.Text key={pop.key} entering={floatUp} style={styles.pop} pointerEvents="none">
           {pop.text}
@@ -484,7 +526,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
       <Animated.View entering={ZoomIn.duration(260)} style={[styles.card, styles.winCard, wide && { maxWidth: 560 }]}>
         <View style={styles.ribbon}>
           <LinearGradient colors={['#E06A80', C.accent, C.accentDark]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-          <Text style={styles.ribbonText}>{num >= LEVELS ? 'ALL 600 SEWN!' : 'QUILT FINISHED!'}</Text>
+          <Text style={styles.ribbonText}>{num >= LEVELS ? 'ALL 600 SEWN!' : level?.boss ? 'GRAND QUILT DONE!' : 'QUILT FINISHED!'}</Text>
         </View>
         <View style={styles.starRow} accessible accessibilityLabel={`${stars} of 3 stars`}>
           {[0, 1, 2].map((i) => (
@@ -601,6 +643,8 @@ const styles = StyleSheet.create({
   hard: { fontFamily: FONT.bold, fontSize: 12, color: '#FFFFFF', backgroundColor: C.accent, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
   goal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, flexWrap: 'wrap', minHeight: 36, backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
   goalText: { fontFamily: FONT.semi, fontSize: 16, color: C.ink },
+  boss: { backgroundColor: C.gold, color: '#3B2A05' },
+  chip: { fontFamily: FONT.bold, fontSize: 13, color: C.ink, backgroundColor: '#FFF2C8', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
   clock: { fontFamily: FONT.bold, fontSize: 16, color: C.ink },
   clockLow: { color: C.bad },
   combo: { fontFamily: FONT.bold, fontSize: 14, color: '#FFFFFF', backgroundColor: C.gold, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
