@@ -54,12 +54,56 @@ test('difficulty rises: longer, trickier mazes later on, and Hard levels are har
   assert.equal(levels[0].holes.length, 0, 'level 1 has no holes');
 });
 
-test('each new hazard is introduced once, on the level where it first appears', () => {
+test('each new twist is introduced once, on its own level, and the early levels all differ', () => {
   const news = levels.filter((l) => l.news).map((l) => [l.num, l.news]);
-  assert.deepEqual(news, [[11, 'holes'], [31, 'corners'], [51, 'keys'], [71, 'mud'], [91, 'loops']]);
-  assert.ok(levels[10].holes.length > 0);
-  assert.ok(levels.slice(50, 70).some((l) => l.keys.length > 0));
-  assert.ok(levels[70].mud.length > 0);
+  assert.deepEqual(news, [[3, 'gems'], [4, 'ice'], [5, 'boost'], [6, 'holes'], [7, 'flip'], [8, 'big'], [9, 'mud'], [10, 'boss'], [11, 'dark'], [12, 'keys'], [13, 'corners'], [18, 'loops']]);
+  // the twist is really there on its level
+  const at = (n) => levels[n - 1];
+  assert.equal(at(3).gems.length, 1);
+  assert.ok(at(4).ice.length > 0);
+  assert.equal(at(5).boosts.length, 2);
+  assert.ok(at(6).holes.length > 0);
+  assert.ok(at(7).flip);
+  assert.ok(at(8).r > 0.3);
+  assert.ok(at(9).mud.length > 0);
+  assert.ok(at(11).dark);
+  assert.equal(at(12).keys.length, 1);
+  assert.ok(at(13).holes.length > 0);
+  // no twist on a Hard level, every early level plays differently from the one before
+  for (const l of levels) if (l.hard && !l.boss) assert.equal(l.news, null, `level ${l.num}: no new twist on a Hard level`);
+  const look = (l) => JSON.stringify([l.gems.length, l.ice.length > 0, l.boosts.length, l.holes.length > 0, l.flip, l.r, l.mud.length > 0, l.boss, l.dark, l.keys.length, l.hard]);
+  for (let n = 3; n <= 20; n++) assert.notEqual(look(at(n)), look(at(n - 1)), `level ${n} plays differently from level ${n - 1}`);
+  // every 10th level is a Grand Maze; after 20 every level has a twist
+  for (let n = 10; n <= 600; n += 10) assert.ok(at(n).boss && at(n).gems.length >= 2 && at(n).boosts.length >= 2, `level ${n} is a grand maze`);
+  for (let n = 21; n <= 600; n++) {
+    const l = at(n);
+    assert.ok(l.gems.length || l.ice.length || l.boosts.length || l.flip || l.dark || l.r > 0.3, `level ${n} has a twist`);
+  }
+});
+
+test('physics: gems shut the cup, ice slides, boost pads push', () => {
+  const base = { ...levels[2] };
+  // with a gem left, rolling over the goal does not win
+  let p = m.newPlay(base);
+  p = { ...p, ball: { x: base.goal.x, y: base.goal.y, vx: 0, vy: 0 } };
+  assert.notEqual(m.step(base, p, 0, 0).state, 'won', 'cup is shut while a gem is out');
+  p = { ...p, gems: base.gems.map(() => true) };
+  assert.equal(m.step(base, p, 0, 0).state, 'won', 'and opens once every gem is taken');
+  // ice: a rolling marble keeps far more speed than on wood
+  const flat = { ...levels[0], walls: [], holes: [], mud: [], ice: [], boosts: [], gems: [], keys: [] };
+  const icy = { ...flat, ice: [...Array(flat.w * flat.h).keys()] };
+  const roll = (l) => {
+    let q = { ...m.newPlay(l), ball: { x: 1.5, y: 1.5, vx: 3, vy: 0 } };
+    for (let i = 0; i < 60; i++) q = m.step(l, q, 0, 0);
+    return q.ball.vx;
+  };
+  assert.ok(roll(icy) > roll(flat) * 1.3, 'ice keeps the speed');
+  // a boost pad pushes a resting marble
+  const cell = 1 * flat.w + 1;
+  const pad = { ...flat, boosts: [{ cell, dx: 1, dy: 0 }] };
+  let q = { ...m.newPlay(pad), ball: { x: 1.5, y: 1.5, vx: 0, vy: 0 } };
+  for (let i = 0; i < 10; i++) q = m.step(pad, q, 0, 0);
+  assert.ok(q.ball.vx > 0.5, 'the pad pushes the marble along');
 });
 
 test('physics: with no tilt the marble slows to a stop and never leaves the board', () => {

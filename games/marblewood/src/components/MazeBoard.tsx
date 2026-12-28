@@ -1,7 +1,7 @@
 import { memo, useEffect } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
-import { R, WALL, type Built } from '../engine/maze';
+import { WALL, type Built } from '../engine/maze';
 import { useBoard, useMarble } from '../store';
 import { BOARDS, C, KEY_COLORS, MARBLES } from '../theme';
 
@@ -19,13 +19,17 @@ type Props = {
   keysTaken: readonly boolean[];
   /** Route cells to light up (coached first maze). */
   trail: readonly number[] | null;
+  gemsTaken?: readonly boolean[];
+  /** Lights out: the cell the marble is in (only cells near it can be seen). */
+  light?: number | null;
 };
 
 /**
  * The wooden maze: a walnut frame, a maple floor, dark wooden walls, holes, mud, keys and doors,
  * the goal cup and the glass marble. The board itself only redraws when a key opens a door.
  */
-export function MazeBoard({ level, cell, bx, by, scale, keysTaken, trail }: Props) {
+export function MazeBoard({ level, cell, bx, by, scale, keysTaken, trail, gemsTaken = [], light = null }: Props) {
+  const shut = level.gems.some((_, i) => !gemsTaken[i]);
   const frame = frameOf(cell);
   const b = BOARDS[useBoard()] ?? BOARDS[0];
   return (
@@ -33,10 +37,12 @@ export function MazeBoard({ level, cell, bx, by, scale, keysTaken, trail }: Prop
       <View style={{ width: level.w * cell, height: level.h * cell, backgroundColor: b.floor, borderRadius: 6, overflow: 'hidden' }} accessibilityLabel="Maze board">
         <Floor level={level} cell={cell} line={b.floorLine} />
         {trail ? <Trail level={level} cell={cell} trail={trail} /> : null}
-        <Goal x={level.goal.x} y={level.goal.y} cell={cell} />
+        <Goal x={level.goal.x} y={level.goal.y} cell={cell} shut={shut} />
         <Walls level={level} cell={cell} keysTaken={keysTaken} wall={b.wall} />
         {level.keys.map((k, i) => (keysTaken[i] ? null : <KeyIcon key={i} x={k.x} y={k.y} cell={cell} color={KEY_COLORS[k.color]} />))}
-        <Marble bx={bx} by={by} scale={scale} cell={cell} />
+        {level.gems.map((g, i) => (gemsTaken[i] ? null : <Gem key={`g${i}`} x={g.x} y={g.y} cell={cell} />))}
+        {light !== null ? <Dark level={level} cell={cell} light={light} /> : null}
+        <Marble bx={bx} by={by} scale={scale} cell={cell} r={level.r} />
       </View>
     </View>
   );
@@ -53,6 +59,17 @@ const Floor = memo(function Floor({ level, cell, line }: { level: Built; cell: n
         <View key={`m${c}`} style={{ position: 'absolute', left: (c % level.w) * cell, top: Math.floor(c / level.w) * cell, width: cell, height: cell, backgroundColor: C.mud, opacity: 0.55 }}>
           <View style={{ position: 'absolute', left: cell * 0.2, top: cell * 0.25, width: cell * 0.16, height: cell * 0.16, borderRadius: cell, backgroundColor: '#6E5230' }} />
           <View style={{ position: 'absolute', left: cell * 0.6, top: cell * 0.55, width: cell * 0.12, height: cell * 0.12, borderRadius: cell, backgroundColor: '#6E5230' }} />
+        </View>
+      ))}
+      {level.ice.map((c) => (
+        <View key={`i${c}`} style={{ position: 'absolute', left: (c % level.w) * cell, top: Math.floor(c / level.w) * cell, width: cell, height: cell, backgroundColor: '#BFE6FA', opacity: 0.85 }}>
+          <View style={{ position: 'absolute', left: cell * 0.15, top: cell * 0.2, width: cell * 0.45, height: Math.max(1.5, cell * 0.05), backgroundColor: '#FFFFFF', transform: [{ rotate: '-30deg' }] }} />
+          <View style={{ position: 'absolute', left: cell * 0.45, top: cell * 0.6, width: cell * 0.35, height: Math.max(1.5, cell * 0.05), backgroundColor: '#FFFFFF', transform: [{ rotate: '-30deg' }] }} />
+        </View>
+      ))}
+      {level.boosts.map((bb) => (
+        <View key={`b${bb.cell}`} style={{ position: 'absolute', left: (bb.cell % level.w) * cell + cell * 0.08, top: Math.floor(bb.cell / level.w) * cell + cell * 0.08, width: cell * 0.84, height: cell * 0.84, borderRadius: cell * 0.18, backgroundColor: '#FFB020', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${Math.atan2(bb.dy, bb.dx) * (180 / Math.PI)}deg` }] }} accessibilityLabel="Boost pad">
+          <Text style={{ fontSize: cell * 0.5, fontWeight: '900', color: '#7A3E00', marginTop: -cell * 0.06 }}>»</Text>
         </View>
       ))}
       {level.holes.map((h, i) => {
@@ -113,7 +130,7 @@ function Trail({ level, cell, trail }: { level: Built; cell: number; trail: read
 }
 
 /** The goal cup: a soft green dip with a slowly pulsing ring. */
-function Goal({ x, y, cell }: { x: number; y: number; cell: number }) {
+function Goal({ x, y, cell, shut }: { x: number; y: number; cell: number; shut: boolean }) {
   const still = useReducedMotion();
   const p = useSharedValue(0);
   useEffect(() => {
@@ -125,6 +142,41 @@ function Goal({ x, y, cell }: { x: number; y: number; cell: number }) {
     <>
       <Animated.View style={[{ position: 'absolute', left: x * cell - d * 0.7, top: y * cell - d * 0.7, width: d * 1.4, height: d * 1.4, borderRadius: d, borderWidth: 3, borderColor: C.glow }, ring]} />
       <View style={{ position: 'absolute', left: x * cell - d / 2, top: y * cell - d / 2, width: d, height: d, borderRadius: d, backgroundColor: C.accentDark, borderWidth: 3, borderColor: C.accent, boxShadow: 'inset 0 3px 6px rgba(0,0,0,0.6)' }} />
+      {/* shut: a wooden lid with a gem slot, until every gem is taken */}
+      {shut ? (
+        <View style={{ position: 'absolute', left: x * cell - d / 2, top: y * cell - d / 2, width: d, height: d, borderRadius: d, backgroundColor: '#A8774A', borderWidth: 3, borderColor: '#6E4A26', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Goal shut: collect the gems">
+          <View style={{ width: d * 0.32, height: d * 0.32, backgroundColor: '#3FD6F5', borderWidth: 1.5, borderColor: '#0E7C96', transform: [{ rotate: '45deg' }] }} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** A gem to collect: a cyan diamond with a shine. */
+function Gem({ x, y, cell }: { x: number; y: number; cell: number }) {
+  const s = cell * 0.36;
+  return (
+    <View style={{ position: 'absolute', left: x * cell - s / 2, top: y * cell - s / 2, width: s, height: s, transform: [{ rotate: '45deg' }], borderRadius: s * 0.15, backgroundColor: '#2FD4F2', borderWidth: Math.max(1.5, s * 0.1), borderColor: '#0E7C96', boxShadow: '0 0 8px rgba(47,212,242,0.8)' }} accessibilityLabel="Gem">
+      <View style={{ position: 'absolute', left: s * 0.12, top: s * 0.12, width: s * 0.3, height: s * 0.3, backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: s * 0.06 }} />
+    </View>
+  );
+}
+
+/** Lights out: darkness over every cell more than two steps from the marble (the goal still glows through). */
+function Dark({ level, cell, light }: { level: Built; cell: number; light: number }) {
+  const lx = light % level.w;
+  const ly = Math.floor(light / level.w);
+  const gx = Math.floor(level.goal.x);
+  const gy = Math.floor(level.goal.y);
+  return (
+    <>
+      {Array.from({ length: level.w * level.h }, (_, i) => {
+        const x = i % level.w;
+        const y = Math.floor(i / level.w);
+        const far = Math.abs(x - lx) + Math.abs(y - ly);
+        if (far <= 2 || (x === gx && y === gy)) return null;
+        return <View key={`d${i}`} pointerEvents="none" style={{ position: 'absolute', left: x * cell - 0.5, top: y * cell - 0.5, width: cell + 1, height: cell + 1, backgroundColor: far === 3 ? 'rgba(14,18,30,0.8)' : 'rgba(14,18,30,0.96)' }} />;
+      })}
     </>
   );
 }
@@ -141,8 +193,8 @@ function KeyIcon({ x, y, cell, color }: { x: number; y: number; cell: number; co
 }
 
 /** The glass marble: a blue sphere with a highlight, moved by shared values (no re-render per frame). */
-function Marble({ bx, by, scale, cell }: { bx: SharedValue<number>; by: SharedValue<number>; scale: SharedValue<number>; cell: number }) {
-  const d = R * 2 * cell;
+function Marble({ bx, by, scale, cell, r }: { bx: SharedValue<number>; by: SharedValue<number>; scale: SharedValue<number>; cell: number; r: number }) {
+  const d = r * 2 * cell;
   const m = useMarble();
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: bx.value * cell - d / 2 }, { translateY: by.value * cell - d / 2 }, { scale: scale.value }] }));
   return (

@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T, TurnBtn, useWide } from '../components/ui';
-import { isHard, LEVELS, PER_PAGE } from '../engine/maze';
+import { isBoss, isHard, LEVELS, PER_PAGE, specOf } from '../engine/maze';
 import { play, vibrate } from '../sound';
 import { doneCount, useSave } from '../store';
 import { C, FONT } from '../theme';
@@ -65,12 +65,16 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                     const now = n === save.unlocked;
                     const stars = save.stars[String(n)] ?? 0;
                     const hard = isHard(n);
-                                        return (
+                    const boss = isBoss(n);
+                    // what makes the level special: up to two twist icons (shown on locked levels too, as a teaser)
+                    const sp = specOf(n); // cheap: doesn't build the maze
+                    const icons = [sp.gems && '💎', sp.ice && '🧊', sp.boosts && '»', sp.flip && '🔄', sp.big && '🎈', sp.dark && '🔦', sp.keys && '🔑'].filter(Boolean).slice(0, 2).join('');
+                    return (
                       <Pressable
                         key={n}
                         disabled={locked}
                         accessibilityRole="button"
-                        accessibilityLabel={`Level ${n}${hard ? ', hard' : ''}${locked ? ', locked' : `, ${stars} stars`}`}
+                        accessibilityLabel={`Level ${n}${boss ? ', grand maze' : hard ? ', hard' : ''}${locked ? ', locked' : `, ${stars} stars`}`}
                         onPress={() => {
                           play('tap');
                           vibrate.tap();
@@ -78,9 +82,17 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                         }}
                         style={({ pressed }) => [styles.cell, locked ? styles.locked : now ? styles.current : stars === 3 ? styles.perfect : null, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
                         {now ? <LinearGradient colors={['#4FA37D', C.accent, C.accentDark]} style={styles.fillAll} /> : !locked && stars > 0 ? <LinearGradient colors={stars === 3 ? ['#FFF3D1', '#F6DFA4'] : ['#FFFFFF', '#F3EADB']} style={styles.fillAll} /> : null}
-                        {hard && !locked ? (
+                        {boss ? (
+                          <View style={[styles.tagPill, { backgroundColor: '#E0A21B' }]}>
+                            <Text style={[styles.tag, { color: '#2A1A05' }]}>👑</Text>
+                          </View>
+                        ) : hard && !locked ? (
                           <View style={[styles.tagPill, now && { backgroundColor: '#FFFFFF' }]}>
                             <Text style={styles.tag}>HARD</Text>
+                          </View>
+                        ) : icons ? (
+                          <View style={[styles.tagPill, { backgroundColor: 'transparent' }]}>
+                            <Text style={[styles.tag, { color: now ? '#FFFFFF' : C.soft }]}>{icons}</Text>
                           </View>
                         ) : null}
                         <Text style={[styles.num, { color: locked ? '#B2A796' : now ? '#FFFFFF' : C.ink }]}>{locked ? '🔒' : n}</Text>

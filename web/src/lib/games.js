@@ -89,7 +89,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.marblewood',
     tagline: 'Tilt your phone and roll a marble through 600 wooden mazes past holes, doors and mud, plus a daily maze.',
     ads: false,
-    updated: '20 December 2026',
+    updated: '28 December 2026',
   },
   {
     slug: 'park-pro',

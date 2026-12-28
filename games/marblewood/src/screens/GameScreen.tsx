@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Platform, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeIn, useSharedValue, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useSharedValue, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { coachDone, TIPS, tipText } from '../coach';
 import { groundHeight } from '../components/Backdrop';
 import { Controls } from '../components/Controls';
 import { MazeBoard } from '../components/MazeBoard';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn } from '../components/ui';
-import { dailyLevel, LEVELS, levelFor, newPlay, routeIndex, STEP, starsFor, step, transpose, type Built, type Play, type Twist } from '../engine/maze';
+import { cellCentre, dailyLevel, LEVELS, levelFor, newPlay, routeIndex, STEP, starsFor, steer, step, transpose, type Built, type Play, type Twist } from '../engine/maze';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishLevel, getSave, markIntroSeen, todayKey, totalStars, useSave } from '../store';
 import { C, FONT, UNLOCKS } from '../theme';
@@ -17,10 +17,17 @@ export type Mode = { kind: 'level'; num: number; coach?: boolean } | { kind: 'da
 type Props = { mode: Mode; onBack: () => void; onLevel: (num: number) => void; onLevels: () => void };
 
 const NEWS: Record<Twist, { title: string; text: string }> = {
+  gems: { title: '💎 Gems', text: 'The goal cup is shut with a lid! Roll over every gem first, and the cup opens.' },
+  ice: { title: '🧊 Ice', text: 'Pale blue cells are ice: the marble slides on and on, and tilting only half works. Brake early!' },
+  boost: { title: '» Boost pads', text: 'Orange pads fling the marble the way the arrows point. Fast, but watch the next bend!' },
   holes: { title: '🕳️ Holes', text: 'Some dead ends now hide a hole. Roll into one and the marble goes back to the start. Go gently near them.' },
-  corners: { title: '↪️ Tricky corners', text: 'Small holes now sit on the outside of some bends. Slow down before a turn and hug the inside.' },
-  keys: { title: '🔑 Keys and doors', text: 'A coloured door blocks the way. Roll over the key of the same colour first, and the door opens.' },
+  flip: { title: '🔄 Upside-down', text: 'This board is flipped! Tilt left to roll right, tilt up to roll down. Your hands will argue!' },
+  big: { title: '🎈 Big marble', text: 'A giant marble! It fills the corridors, so corners are tight. Take it slow.' },
   mud: { title: '🟫 Mud', text: 'Brown patches are mud: the marble slows right down. Handy for braking, slow for racing.' },
+  boss: { title: '👑 Grand Maze!', text: 'Every 10th level: a bigger maze with gems, boost pads and holes, all at once. Good luck!' },
+  dark: { title: '🔦 Lights out', text: 'The forest went dark! You only see close to the marble. The goal cup still glows.' },
+  keys: { title: '🔑 Keys and doors', text: 'A coloured door blocks the way. Roll over the key of the same colour first, and the door opens.' },
+  corners: { title: '↪️ Tricky corners', text: 'Small holes now sit on the outside of some bends. Slow down before a turn and hug the inside.' },
   loops: { title: '🔁 Loops', text: 'Mazes now have more than one way round. Find the shortest one for three stars.' },
 };
 
@@ -54,6 +61,10 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   const [falls, setFalls] = useState(0);
   const [starsBefore] = useState(() => totalStars(getSave())); // to celebrate what this maze opens
   const [keys, setKeys] = useState<boolean[]>(() => base.keys.map(() => false));
+  const [gems, setGems] = useState<boolean[]>(() => base.gems.map(() => false));
+  const [light, setLight] = useState<number | null>(null); // lights out: the cell the marble is in (on the shown board)
+  const [pop, setPop] = useState<{ text: string; k: number } | null>(null);
+  const pops = useRef(0);
   const [won, setWon] = useState(false);
   const [tip, setTip] = useState(0);
   const coachRef = useRef({ tip: 0, moved: 0, routeAt: 0 });
@@ -64,6 +75,11 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   }, []);
 
   const running = !won && !notice;
+
+  // dev web builds only: lets the browser play-test robot read the game and tilt the board (never in a phone build)
+  useEffect(() => {
+    if (__DEV__ && Platform.OS === 'web') (globalThis as Record<string, unknown>).__mw = { base, playRef, setMove, won, notice, gems, steer, cellCentre };
+  });
 
   // ---------- the loop: fixed physics steps, the marble drawn every frame ----------
   useEffect(() => {
@@ -80,6 +96,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
       if (AppState.currentState === 'active') {
         let { x, y } = input.current;
         if (wideRef.current) [x, y] = [y, x]; // the screen is turned, so are its directions
+        if (base.flip) [x, y] = [-x, -y]; // an upside-down board: tilt the other way
         if (!started.current && Math.hypot(x, y) > 0.08) started.current = true; // the clock starts with the first tilt
         if (started.current) {
           const before = playRef.current;
@@ -94,6 +111,16 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
             play('bump');
             if (p.bump > 3) vibrate.tap();
           }
+          if (p.gotGem) {
+            play('key');
+            vibrate.mark();
+            setGems(p.gems);
+            const left = p.gems.filter((g) => !g).length;
+            pops.current += 1;
+            const k = pops.current;
+            setPop({ text: left ? `💎 Gem! ${left} to go` : '💎 All gems! The cup is open', k });
+            setTimeout(() => setPop((q) => (q && q.k === k ? null : q)), 1500);
+          }
           if (p.gotKey) {
             play('key');
             vibrate.mark();
@@ -104,7 +131,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
             vibrate.bad();
             setFalls(p.falls);
           }
-          p = { ...p, bump: 0, gotKey: 0 };
+          p = { ...p, bump: 0, gotKey: 0, gotGem: false };
           // coach: has the player done what the tip asks?
           if (coachOn && coachRef.current.tip < TIPS.length) {
             const c = coachRef.current;
@@ -125,6 +152,13 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
         bx.value = wideRef.current ? p.ball.y : p.ball.x;
         by.value = wideRef.current ? p.ball.x : p.ball.y;
         scale.value = p.state === 'fell' ? Math.max(0.05, p.fallT / 0.6) : 1;
+        if (base.dark) {
+          const sx = wideRef.current ? p.ball.y : p.ball.x;
+          const sy = wideRef.current ? p.ball.x : p.ball.y;
+          const w = wideRef.current ? base.h : base.w;
+          const c = Math.floor(sy) * w + Math.floor(sx);
+          setLight((old) => (old === c ? old : c));
+        }
         if (now - lastUi > 250) {
           lastUi = now;
           setTime(p.time);
@@ -169,6 +203,8 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     setTime(0);
     setFalls(0);
     setKeys(base.keys.map(() => false));
+    setGems(base.gems.map(() => false));
+    setPop(null);
     setWon(false);
   };
 
@@ -193,13 +229,15 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   cell = Math.max(14, Math.floor(cell));
 
   // ---------- pieces of the screen ----------
-  const title = mode.kind === 'level' ? `Level ${num}` : 'Daily maze';
+  const title = mode.kind === 'level' ? (base.boss ? `👑 Level ${num}` : `Level ${num}`) : 'Daily maze';
   const header = (
     <View style={styles.top}>
       <IconBtn icon="‹" label="Back" onPress={onBack} />
       <View style={{ flex: 1, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
         <Text style={T.h2}>{title}</Text>
-        {base.hard ? <Text style={styles.hard}>HARD</Text> : null}
+        {base.boss ? <Text style={[styles.hard, styles.boss]}>GRAND</Text> : base.hard ? <Text style={styles.hard}>HARD</Text> : null}
+        {base.flip ? <Text style={[styles.hard, styles.flip]}>🔄</Text> : null}
+        {base.dark ? <Text style={[styles.hard, { backgroundColor: '#161B36' }]}>🔦</Text> : null}
       </View>
       <TurnBtn />
     </View>
@@ -209,6 +247,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
       <Text style={styles.infoText} accessibilityLabel={`Time ${Math.floor(time)} seconds, three stars within ${base.par}`}>
         ⏱ {fmt(time)} <Text style={styles.par}>/ ★★★ {fmt(base.par)}</Text>
       </Text>
+      {base.gems.length ? <Text style={styles.infoText} accessibilityLabel={`${gems.filter(Boolean).length} of ${base.gems.length} gems`}>💎 {gems.filter(Boolean).length}/{base.gems.length}</Text> : null}
       <Text style={styles.infoText}>🕳️ {falls}</Text>
       <IconBtn icon="↻" label="Restart" onPress={restart} />
     </View>
@@ -225,7 +264,12 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   const pad = controls === 'joystick' ? null : <Controls mode={controls} setMove={setMove} active={running} />;
   const board = (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <MazeBoard level={shown} cell={cell} bx={bx} by={by} scale={scale} keysTaken={keys} trail={coachOn && tip < TIPS.length ? shown.route : null} />
+      <MazeBoard level={shown} cell={cell} bx={bx} by={by} scale={scale} keysTaken={keys} gemsTaken={gems} light={base.dark ? (light ?? (wide ? Math.floor(base.start.x) * base.h + Math.floor(base.start.y) : Math.floor(base.start.y) * base.w + Math.floor(base.start.x))) : null} trail={coachOn && tip < TIPS.length ? shown.route : null} />
+      {pop ? (
+        <Animated.Text key={pop.k} entering={ZoomIn.springify()} exiting={FadeOut.duration(300)} pointerEvents="none" style={styles.pop}>
+          {pop.text}
+        </Animated.Text>
+      ) : null}
       {controls === 'joystick' ? <Controls mode="joystick" setMove={setMove} active={running} /> : null}
     </View>
   );
@@ -329,6 +373,9 @@ function Card({ title, text, children }: { title: string; text: string; children
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  boss: { backgroundColor: '#E0A21B', color: '#2A1A05' },
+  flip: { backgroundColor: '#2E9A86' },
+  pop: { position: 'absolute', top: 6, alignSelf: 'center', fontFamily: FONT.bold, fontSize: 16, color: '#FFFFFF', backgroundColor: '#0F86B0', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', boxShadow: '0 4px 10px rgba(0,0,0,0.25)' },
   hard: { fontFamily: FONT.bold, fontSize: 12, color: '#FFFFFF', backgroundColor: C.bad, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
   info: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: 18, paddingLeft: 14, paddingRight: 4, paddingVertical: 2 },
   infoText: { fontFamily: FONT.bold, fontSize: 17, color: C.ink },

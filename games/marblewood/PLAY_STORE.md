@@ -36,13 +36,16 @@ Tilt your phone, roll the marble through 600 wooden mazes. Mind the holes!
 
 **Full description:**
 ```
-Marblewood is a calm, tricky tilt maze. Tip your phone and a glass marble rolls across a wooden board. Guide it past the holes and into the cup.
+Marblewood is a tricky tilt maze full of surprises. Tip your phone and a glass marble rolls across a wooden board. Guide it past the holes and into the cup.
 
 🌲 600 WOODEN MAZES
 Every maze is driven to the cup by our test robot before it ships, so each one can be won. The boards grow bigger and the paths longer as you go, with a Hard maze every fifth level.
 
-🕳 NEW IDEAS AS YOU GO
-Holes in dead ends, holes on tight corners, keys that open matching doors, sticky mud that slows you down, and mazes with loops where the shortest way isn't obvious.
+💎 SOMETHING NEW ALL THE TIME
+Gems that keep the cup shut until you grab them all, slippery ice, boost pads that fling the marble, a giant marble, upside-down boards where tilting left rolls right, and lights-out forests where you only see near the marble. Plus holes, tricky corners, keys and doors, sticky mud and loops.
+
+👑 GRAND MAZES
+Every 10th level is a Grand Maze: bigger, with gems, boost pads and holes all at once.
 
 🎮 PLAY YOUR WAY
 Tilt the phone, drag anywhere like a joystick, or use arrow buttons. Pick in Settings.
