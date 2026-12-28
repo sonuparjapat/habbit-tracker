@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isWord } from '../src/engine/dict.ts';
 import {
-  bestWord, buy, check, createRun, dailySeed, guardianOf, handSize, keepClimbing, nextFloor, play, RELIC_KEYS, RELICS, scoreOf, sell, STARTER_RELICS, swap, targetFor,
+  bestWord, buy, check, createRun, dailySeed, guardianOf, handSize, keepClimbing, nextFloor, play, RELIC_KEYS, RELICS, scoreOf, sell, STARTER_RELICS, swap, targetFor, floorTwists, bossGuardianOf, timeUp, target, luckyOf, FUSE,
 } from '../src/engine/lexicon.ts';
 
 /** Put exact letters in the hand (for tests). */
@@ -218,8 +218,8 @@ test('after floor 12 you can keep climbing', () => {
   run.floor = 12;
   run.score = 1e6;
   run.playsLeft = 2;
-  const ids = withHand(run, 'catsdogs');
-  play(run, ids.slice(0, 3));
+  const ids = withHand(run, 'plantxyz');
+  play(run, ids.slice(0, 5)); // 5 letters: fine even if The Long Shadow is one of the boss's guardians
   assert.equal(run.phase, 'won');
   keepClimbing(run);
   assert.equal(run.phase, 'shop');
@@ -234,4 +234,86 @@ test('every relic has a name, a description and a fair price', () => {
     assert.ok(r.name && r.text && r.icon);
     assert.ok(r.price >= 3 && r.price <= 10);
   }
+});
+
+test('floor twists: something new on every floor from 2 to 12, and a boss with two guardians on 12', () => {
+  const run = createRun({ seed: 9 });
+  for (let f = 2; f <= 12; f++) assert.ok(floorTwists(run, f).length > 0 || f % 3 === 0, `floor ${f} has nothing new`);
+  assert.ok(floorTwists(run, 12).includes('boss'));
+  run.floor = 12;
+  const a = guardianOf(run);
+  const b = bossGuardianOf(run);
+  assert.ok(a && b && a !== b, 'the boss has two different guardians');
+  for (let f = 13; f <= 40; f++) assert.ok(floorTwists(run, f).length > 0, `floor ${f}`);
+});
+
+test('special tiles go into the hand: gold on floor 2, a bomb on 4, ice on 5, coins on 10', () => {
+  const at = (f) => {
+    const run = createRun({ seed: 21 });
+    run.phase = 'shop';
+    run.floor = f - 1;
+    nextFloor(run);
+    return run;
+  };
+  assert.equal(at(2).hand.filter((t) => t.fx === 'gold').length, 1);
+  assert.equal(at(4).hand.filter((t) => t.fx === 'bomb' && t.n === FUSE).length, 1);
+  assert.equal(at(5).hand.filter((t) => t.fx === 'ice').length, 2);
+  assert.equal(at(10).hand.filter((t) => t.fx === 'coin').length, 2);
+  assert.equal(at(2).hand.length, handSize(at(2)));
+});
+
+test('gold and a defused bomb double the word; a frozen tile is refused; bombs and ice cannot be swapped', () => {
+  const run = createRun({ seed: 3 });
+  const ids = withHand(run, 'catdogxy');
+  const plain = scoreOf(run, run.hand.slice(0, 3)).points;
+  run.hand[0].fx = 'gold';
+  assert.equal(scoreOf(run, run.hand.slice(0, 3)).points, plain * 2);
+  run.hand[0].fx = 'bomb';
+  run.hand[0].n = 2;
+  assert.equal(scoreOf(run, run.hand.slice(0, 3)).points, plain * 2);
+  run.hand[3].fx = 'ice';
+  run.hand[3].n = 1;
+  assert.equal(check(run, run.hand.slice(3, 6)).ok, false);
+  assert.equal(swap(run, [ids[0], ids[3]]), false, 'only a bomb and an ice tile picked: nothing to swap');
+  assert.equal(run.swapsLeft, 3);
+});
+
+test('a bomb that is not used goes BOOM and blows away points; ice melts after a word', () => {
+  const run = createRun({ seed: 3 });
+  const ids = withHand(run, 'catdogxy');
+  run.hand[6].fx = 'bomb';
+  run.hand[6].n = 1;
+  run.hand[7].fx = 'ice';
+  run.hand[7].n = 1;
+  run.score = 20;
+  const r = play(run, ids.slice(0, 3));
+  assert.ok(r.ok);
+  assert.ok(r.boom > 0, 'the bomb went off');
+  assert.equal(run.score, 20 + r.points - r.boom);
+  assert.ok(r.thawed);
+  assert.ok(!run.hand.some((t) => t.fx), 'no specials left');
+});
+
+test('hurry: when the clock runs out the play is lost; the last one ends the run', () => {
+  const run = createRun({ seed: 5 });
+  run.playsLeft = 2;
+  assert.equal(timeUp(run).lost, false);
+  assert.equal(run.playsLeft, 1);
+  assert.equal(timeUp(run).lost, true);
+  assert.equal(run.phase, 'lost');
+});
+
+test('the lucky letter doubles its tiles; jackpot floors have a bigger target', () => {
+  const run = createRun({ seed: 8 });
+  run.floor = 7;
+  const L = luckyOf(run, 7);
+  assert.ok(L && 'ersatnlodi'.includes(L));
+  withHand(run, 'xxxxxxxx');
+  run.hand[0].ch = L;
+  run.floor = 1;
+  const plain = scoreOf(run, run.hand.slice(0, 1)).base;
+  run.floor = 7;
+  assert.equal(scoreOf(run, run.hand.slice(0, 1)).base, plain * 2);
+  run.floor = 10;
+  assert.ok(target(run) > targetFor(10));
 });

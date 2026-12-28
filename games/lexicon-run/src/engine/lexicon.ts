@@ -61,6 +61,37 @@ export const GUARDIANS: Record<GuardianKey, { name: string; text: string; icon: 
 };
 const GUARDIAN_KEYS = Object.keys(GUARDIANS) as GuardianKey[];
 
+// ---------- floor twists: something new on every floor ----------
+/**
+ * gold: a gold tile doubles its word. bomb: a lit tile, play it in a word for ×2 before its fuse runs out,
+ * or it goes BOOM and blows away points. ice: frozen tiles can't be used until your next word thaws them.
+ * lucky: the lucky letter of the floor scores double. hurry: a clock on every word (time up = a lost play).
+ * jackpot: coin tiles, a bigger target and 50% more coins. boss: two guardians at once.
+ */
+export type FloorTwist = 'gold' | 'bomb' | 'ice' | 'lucky' | 'hurry' | 'jackpot' | 'boss';
+export const TWISTS: Record<FloorTwist, { name: string; icon: string; text: string }> = {
+  gold: { name: 'Gold tile', icon: '⭐', text: 'A gold tile is in your hand. Any word that uses it scores ×2!' },
+  bomb: { name: 'Bomb tile', icon: '💣', text: 'A bomb with a fuse! Use it in a word for ×2 before the fuse hits 0, or BOOM: it blows away some of your points. Bombs can’t be swapped.' },
+  ice: { name: 'Frozen tiles', icon: '🧊', text: 'Two tiles are frozen solid. You can’t use or swap them until your next word thaws them.' },
+  lucky: { name: 'Lucky letter', icon: '🍀', text: 'One letter is lucky on this floor: every lucky tile scores double.' },
+  hurry: { name: 'Hurry', icon: '⏱️', text: 'A clock on every word! If it runs out, you lose that play. Think fast!' },
+  jackpot: { name: 'Jackpot', icon: '🪙', text: 'A bigger target, but coin tiles pay +3 coins each, and clearing pays 50% more!' },
+  boss: { name: 'Boss floor', icon: '👑', text: 'TWO guardians at once, and a bomb on top. Beat this and the run is yours!' },
+};
+const EARLY_FLOORS: Record<number, FloorTwist[]> = { 2: ['gold'], 4: ['bomb'], 5: ['ice'], 6: ['gold'], 7: ['lucky'], 8: ['hurry'], 9: ['bomb'], 10: ['jackpot'], 11: ['ice', 'bomb'], 12: ['boss', 'bomb'] };
+const LATER_FLOORS: FloorTwist[][] = [['gold'], ['bomb'], ['ice'], ['lucky'], ['hurry'], ['jackpot'], ['bomb', 'ice'], ['hurry', 'gold'], ['lucky', 'bomb']];
+const mix = (n: number) => (Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d) >>> 0) % 4096;
+/** The twists of a floor: the same every run up to floor 12, so they can be learned; after that a mix, and a boss every 12th. */
+export function floorTwists(run: { seed: number }, floor: number): FloorTwist[] {
+  if (floor <= 12) return EARLY_FLOORS[floor] ?? [];
+  if (floor % 12 === 0) return ['boss', 'bomb', 'ice'];
+  return LATER_FLOORS[mix(run.seed ^ (floor * 7919)) % LATER_FLOORS.length];
+}
+export const HURRY_SECONDS = 35;
+export const FUSE = 3; // a bomb goes off after this many words that don't use it
+/** The lucky letter of a floor with the lucky twist (always a common one, so it shows up). */
+export const luckyOf = (run: { seed: number }, floor: number) => (floorTwists(run, floor).includes('lucky') ? 'ersatnlodi'[mix(run.seed + floor * 31) % 10] : null);
+
 export const FLOORS_PER_RUN = 12;
 /** Points needed on a floor: it grows about 45% a floor, a bit more on guardian floors. */
 export function targetFor(floor: number) {
@@ -83,7 +114,9 @@ export function dailySeed(dateKey: string) {
 }
 
 // ---------- a run ----------
-export type Tile = { id: number; ch: string };
+export type TileFx = 'gold' | 'bomb' | 'ice' | 'coin';
+/** fx: a special tile; n: the bomb's fuse, or the plays left until ice thaws. */
+export type Tile = { id: number; ch: string; fx?: TileFx; n?: number };
 export type Perks = { headStart: number; spare: number; sharpEye: number; hints: number };
 export type Offer = { kind: 'relic'; relic: RelicKey; price: number } | { kind: 'boost'; letter: string; amount: number; price: number };
 export type Played = { word: string; points: number };
@@ -116,11 +149,30 @@ export type Run = {
 };
 
 export const guardianOf = (run: Run, floor = run.floor): GuardianKey | null => (floor % 3 === 0 ? run.guardians[(floor / 3 - 1) % run.guardians.length] : null);
+export const twistsOf = (run: Run, floor = run.floor) => floorTwists(run, floor);
+const tw = (run: Run, t: FloorTwist) => floorTwists(run, run.floor).includes(t);
+/** The second guardian of a boss floor. */
+export const bossGuardianOf = (run: Run, floor = run.floor): GuardianKey | null => {
+  const g = guardianOf(run, floor);
+  if (!g || !floorTwists(run, floor).includes('boss')) return null;
+  const i = run.guardians.indexOf(g);
+  return run.guardians[(i + 1) % run.guardians.length];
+};
+/** Is this guardian's rule on, on the current floor (alone or as one of the boss's two)? */
+export const gIs = (run: Run, key: GuardianKey) => guardianOf(run) === key || bossGuardianOf(run) === key;
 export const has = (run: Run, r: RelicKey) => run.relics.includes(r);
 export const handSize = (run: Run) => 8 + (has(run, 'deep_pockets') ? 1 : 0);
-export const playsFor = (run: Run) => 4 + (has(run, 'extra_turn') ? 1 : 0) - (guardianOf(run) === 'fewer' ? 1 : 0);
-export const swapsFor = (run: Run) => (guardianOf(run) === 'no_swap' ? 0 : 3 + run.spare + (has(run, 'spare_swaps') ? 2 : 0));
-export const target = (run: Run) => targetFor(run.floor);
+export const playsFor = (run: Run) => 4 + (has(run, 'extra_turn') ? 1 : 0) - (gIs(run, 'fewer') ? 1 : 0);
+export const swapsFor = (run: Run) => (gIs(run, 'no_swap') ? 0 : 3 + run.spare + (has(run, 'spare_swaps') ? 2 : 0));
+/** Points needed on a floor of this run (the twists move it a little). */
+export const targetAt = (run: Run, floor: number) => {
+  const t = targetFor(floor);
+  const fx = floorTwists(run, floor);
+  // a bigger target where the floor hands out extra points; a smaller one on the boss floor (its two guardians are hard enough)
+  const k = fx.includes('boss') ? 0.85 : fx.includes('jackpot') ? 1.25 : fx.includes('gold') || fx.includes('bomb') ? 1.15 : 1;
+  return k === 1 ? t : Math.round((t * k) / 5) * 5;
+};
+export const target = (run: Run) => targetAt(run, run.floor);
 
 export function createRun(opts: { seed: number; daily?: boolean; perks?: Perks; unlocked?: RelicKey[] }): Run {
   const perks = opts.perks ?? { headStart: 0, spare: 0, sharpEye: 0, hints: 0 };
@@ -167,9 +219,8 @@ function shuffle<T>(run: Run, a: T[]) {
 
 /** A fresh bag and a fresh hand for the current floor. */
 export function startFloor(run: Run) {
-  const g = guardianOf(run);
   const bag: string[] = [];
-  for (const [ch, n] of Object.entries(BAG_COUNTS)) if (!(g === 'no_e' && ch === 'e')) for (let i = 0; i < n; i++) bag.push(ch);
+  for (const [ch, n] of Object.entries(BAG_COUNTS)) if (!(gIs(run, 'no_e') && ch === 'e')) for (let i = 0; i < n; i++) bag.push(ch);
   run.bag = shuffle(run, bag);
   run.hand = [];
   run.score = 0;
@@ -179,6 +230,21 @@ export function startFloor(run: Run) {
   run.swapsLeft = swapsFor(run);
   run.phase = 'play';
   refill(run);
+  // the floor's special tiles go straight into the hand
+  const free = () => {
+    const plain = run.hand.filter((t) => !t.fx);
+    return plain[Math.floor(nextRand(run) * plain.length)];
+  };
+  const mark = (fx: TileFx, n?: number) => {
+    const t = free();
+    if (!t) return;
+    t.fx = fx;
+    if (n !== undefined) t.n = n;
+  };
+  if (tw(run, 'gold')) mark('gold');
+  if (tw(run, 'bomb')) mark('bomb', FUSE);
+  if (tw(run, 'ice')) for (let k = 0; k < 2; k++) mark('ice', 1);
+  if (tw(run, 'jackpot')) for (let k = 0; k < 2; k++) mark('coin');
 }
 
 function refill(run: Run) {
@@ -192,10 +258,10 @@ export const spell = (run: Run, tiles: Tile[]) => tiles.map((t) => (t.ch === 'q'
 export type Check = { ok: true; word: string } | { ok: false; word: string; why: string };
 export function check(run: Run, tiles: Tile[]): Check {
   const word = spell(run, tiles);
-  const g = guardianOf(run);
+  if (tiles.some((t) => t.fx === 'ice')) return { ok: false, word, why: 'A frozen tile 🧊 thaws after your next word' };
   if (word.length < 3) return { ok: false, word, why: 'Use at least 3 letters' };
-  if (g === 'long' && word.length < 5) return { ok: false, word, why: 'The Long Shadow wants 5+ letters' };
-  if (g === 'fresh' && run.usedFirst.includes(word[0])) return { ok: false, word, why: `You already started a word with ${word[0].toUpperCase()}` };
+  if (gIs(run, 'long') && word.length < 5) return { ok: false, word, why: 'The Long Shadow wants 5+ letters' };
+  if (gIs(run, 'fresh') && run.usedFirst.includes(word[0])) return { ok: false, word, why: `You already started a word with ${word[0].toUpperCase()}` };
   if (!isWord(word)) return { ok: false, word, why: 'Not in the word list' };
   return { ok: true, word };
 }
@@ -203,16 +269,18 @@ export function check(run: Run, tiles: Tile[]): Check {
 export type Score = { base: number; mult: number; bonus: number; points: number; notes: string[] };
 /** Points for a word made from these tiles, as things stand right now (relics, guardian, floor). */
 export function scoreOf(run: Run, tiles: Tile[], word = spell(run, tiles), playIndex = run.played.length, lastPlay = run.playsLeft === 1): Score {
-  const g = guardianOf(run);
   const notes: string[] = [];
+  const lucky = luckyOf(run, run.floor);
   let base = 0;
   for (const t of tiles) {
     let v = VALUE[t.ch] + (run.boosts[t.ch] ?? 0);
     if (VOWELS.has(t.ch) && has(run, 'vowel_echo')) v += 2;
     if (RARE.has(t.ch) && has(run, 'rare_gems')) v *= 3;
-    if (VOWELS.has(t.ch) && g === 'hush') v = 0;
+    if (t.ch === lucky) v *= 2;
+    if (VOWELS.has(t.ch) && gIs(run, 'hush')) v = 0;
     base += v;
   }
+  if (lucky && tiles.some((t) => t.ch === lucky)) notes.push(`Lucky ${lucky.toUpperCase()} ×2`);
   const len = Math.min(10, word.length);
   let mult = LENGTH_MULT[len] ?? 6;
   let bonus = 0;
@@ -231,6 +299,17 @@ export function scoreOf(run: Run, tiles: Tile[], word = spell(run, tiles), playI
   apply('lone_vowel', vowelsIn === 1, 2);
   apply('first_strike', playIndex === 0, 2);
   apply('last_word', lastPlay, 2.5);
+  // special tiles
+  if (tiles.some((t) => t.fx === 'gold')) {
+    mult *= 2;
+    notes.push('Gold ×2');
+  }
+  if (tiles.some((t) => t.fx === 'bomb')) {
+    mult *= 2;
+    notes.push('Bomb defused ×2');
+  }
+  const coinTiles = tiles.filter((t) => t.fx === 'coin').length;
+  if (coinTiles) notes.push(`+${coinTiles * 3} coins`);
   if (has(run, 'steady') && playIndex > 0) {
     mult += 0.5 * playIndex;
     notes.push(`Steady Hand +${0.5 * playIndex}`);
@@ -243,7 +322,7 @@ export function scoreOf(run: Run, tiles: Tile[], word = spell(run, tiles), playI
   return { base, mult, bonus, points: Math.round(base * mult) + bonus, notes };
 }
 
-export type PlayResult = { ok: true; word: string; points: number; score: Score; cleared: boolean; lost: boolean } | { ok: false; why: string };
+export type PlayResult = { ok: true; word: string; points: number; score: Score; cleared: boolean; lost: boolean; boom: number; thawed: boolean; coinsGot: number } | { ok: false; why: string };
 /** Play the tiles (in this order). Returns what happened. */
 export function play(run: Run, ids: number[]): PlayResult {
   if (run.phase !== 'play' || run.playsLeft <= 0) return { ok: false, why: 'No plays left' };
@@ -256,6 +335,8 @@ export function play(run: Run, ids: number[]): PlayResult {
   run.playsLeft--;
   run.played.push({ word: c.word, points: sc.points });
   run.usedFirst.push(c.word[0]);
+  const coinsGot = tiles.filter((t) => t.fx === 'coin').length * 3;
+  run.coins += coinsGot;
   run.hand = run.hand.filter((t) => !ids.includes(t.id));
   refill(run);
   // records for missions and unlocks
@@ -272,6 +353,8 @@ export function play(run: Run, ids: number[]): PlayResult {
   if (c.word.length >= 6 && [...c.word].filter((ch) => VOWELS.has(ch)).length === 1) s.loneSix = true;
   let cleared = false;
   let lost = false;
+  // fuses burn and ice melts, unless that word already cleared the floor
+  const t = run.score >= target(run) ? { boom: 0, thawed: false } : tick(run);
   if (run.score >= target(run)) {
     cleared = true;
     s.floorsCleared = run.floor;
@@ -282,17 +365,54 @@ export function play(run: Run, ids: number[]): PlayResult {
     lost = true;
     run.phase = 'lost';
   }
-  return { ok: true, word: c.word, points: sc.points, score: sc, cleared, lost };
+  return { ok: true, word: c.word, points: sc.points, score: sc, cleared, lost, ...t, coinsGot };
 }
 
+/** After every word (or a play lost to the clock): bomb fuses burn down, frozen tiles melt. Returns the points a bomb blew away. */
+function tick(run: Run) {
+  let boom = 0;
+  let thawed = false;
+  for (const t of run.hand) {
+    if (t.fx === 'ice') {
+      t.n = (t.n ?? 1) - 1;
+      if (t.n <= 0) {
+        delete t.fx;
+        delete t.n;
+        thawed = true;
+      }
+    } else if (t.fx === 'bomb') {
+      t.n = (t.n ?? FUSE) - 1;
+      if (t.n <= 0) {
+        delete t.fx;
+        delete t.n;
+        boom = Math.min(run.score, Math.round(target(run) * 0.15));
+        run.score -= boom;
+      }
+    }
+  }
+  return { boom, thawed };
+}
+
+/** Hurry floors: the clock ran out on this word, so the play is lost. */
+export function timeUp(run: Run): { boom: number; lost: boolean } {
+  if (run.phase !== 'play' || run.playsLeft <= 0) return { boom: 0, lost: false };
+  run.playsLeft--;
+  const t = tick(run);
+  if (run.playsLeft === 0) run.phase = 'lost';
+  return { boom: t.boom, lost: run.phase === 'lost' };
+}
+/** Bombs and frozen tiles can't be swapped. */
+export const canSwap = (t: Tile) => t.fx !== 'bomb' && t.fx !== 'ice';
+
 /** Coins for clearing the floor: a base, +1 for every play you didn't need, more after a guardian. */
-export const coinsFor = (run: Run) => 4 + run.playsLeft + (guardianOf(run) ? 3 : 0) + (has(run, 'piggy') ? 3 : 0);
+export const coinsFor = (run: Run) => Math.round((4 + run.playsLeft + (guardianOf(run) ? 3 : 0) + (has(run, 'piggy') ? 3 : 0)) * (tw(run, 'jackpot') ? 1.5 : 1));
 
 /** Put some tiles back in the bag and draw new ones (uses one swap). */
 export function swap(run: Run, ids: number[]) {
   if (run.phase !== 'play' || run.swapsLeft <= 0 || ids.length === 0) return false;
-  const out = run.hand.filter((t) => ids.includes(t.id));
+  const out = run.hand.filter((t) => ids.includes(t.id) && canSwap(t));
   if (out.length === 0) return false;
+  ids = out.map((t) => t.id);
   run.hand = run.hand.filter((t) => !ids.includes(t.id));
   refill(run);
   run.bag.unshift(...out.map((t) => t.ch)); // they go to the bottom, so you don't draw them straight back
@@ -366,20 +486,22 @@ export function bestWord(run: Run, filter?: (word: string) => boolean): Best {
   const quill = has(run, 'quill');
   const counts = new Array(26).fill(0);
   let handMask = 0;
-  for (const t of run.hand) {
+  const hand = run.hand.filter((t) => t.fx !== 'ice'); // frozen tiles can't be used
+  for (const t of hand) {
     counts[t.ch.charCodeAt(0) - 97]++;
     handMask |= bit(t.ch);
     if (quill && t.ch === 'q') handMask |= bit('u'); // a Q tile brings its own U
   }
-  const g = guardianOf(run);
+  const long = gIs(run, 'long');
+  const fresh = gIs(run, 'fresh');
   let best: Best = null;
   const need = new Array(26);
   for (let i = 0; i < words.length; i++) {
     if ((masks[i] & ~handMask) !== 0) continue;
     const w = words[i];
     if (w.length > (quill ? handSize(run) * 2 : handSize(run))) continue;
-    if (g === 'long' && w.length < 5) continue;
-    if (g === 'fresh' && run.usedFirst.includes(w[0])) continue;
+    if (long && w.length < 5) continue;
+    if (fresh && run.usedFirst.includes(w[0])) continue;
     if (filter && !filter(w)) continue;
     // spell it with tiles: with Quill, every "qu" uses one Q tile; a Q without U is impossible
     const letters = quill ? w.replace(/qu/g, 'Q') : w;
@@ -392,7 +514,8 @@ export function bestWord(run: Run, filter?: (word: string) => boolean): Best {
     }
     if (!ok) continue;
     const used: Tile[] = [];
-    const left = [...run.hand];
+    // special tiles first (a gold or bomb tile in the word is worth more)
+    const left = [...hand].sort((a, b) => (b.fx ? 1 : 0) - (a.fx ? 1 : 0));
     for (const ch of letters) {
       const c = ch === 'Q' ? 'q' : ch;
       const idx = left.findIndex((t) => t.ch === c);

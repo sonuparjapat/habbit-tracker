@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LinearGradient } from "expo-linear-gradient";
 import {
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -24,9 +25,18 @@ import {
 import { isWord } from "../engine/dict";
 import {
   bestWord,
+  bossGuardianOf,
   buy,
+  canSwap,
   check,
   FLOORS_PER_RUN,
+  HURRY_SECONDS,
+  luckyOf,
+  targetAt,
+  timeUp,
+  TWISTS,
+  twistsOf,
+  type FloorTwist,
   GUARDIANS,
   guardianOf,
   keepClimbing,
@@ -52,6 +62,7 @@ import {
   endRun,
   getSave,
   markIntroSeen,
+  markTwistSeen,
   saveRun,
   todayKey,
   useSave,
@@ -122,6 +133,82 @@ export function RunScreen({
     return { ok: c.ok, word: c.word, why: c.ok ? "" : c.why, s };
   }, [run, tiles]);
 
+  // dev builds in a browser only: lets the test robot jump to a floor and pick the best word
+  useEffect(() => {
+    if (!__DEV__ || Platform.OS !== "web") return;
+    (globalThis as unknown as { __lex: unknown }).__lex = {
+      run,
+      jump: (floor: number) => {
+        const cur = getSave().run;
+        if (!cur) return;
+        const r = JSON.parse(JSON.stringify(cur)) as Run;
+        r.floor = floor - 1;
+        r.phase = "shop";
+        nextFloor(r);
+        saveRun(r);
+      },
+      // noBomb: leave the bomb in the hand, to see it go off
+      pickBest: (noBomb = false) => {
+        const cur = getSave().run;
+        const b = cur ? bestWord(noBomb ? { ...cur, hand: cur.hand.filter((t) => t.fx !== "bomb") } : cur) : null;
+        if (b) setPicked(b.ids);
+        return b ? b.word : null;
+      },
+    };
+  });
+
+  // ---------- floor twists ----------
+  // a NEW card the first time a twist shows up
+  const newsT: FloorTwist | undefined =
+    run && run.phase === "play" && !intro
+      ? twistsOf(run).find((t) => !save.seenTw.includes(t))
+      : undefined;
+  // hurry floors: a clock on every word. It starts again after each play (and each new floor).
+  const hurry = !!run && run.phase === "play" && twistsOf(run).includes("hurry");
+  const playKey = run ? `${run.floor}:${run.playsLeft}:${run.phase}` : "";
+  const [clockKey, setClockKey] = useState(playKey);
+  const [clockLeft, setClockLeft] = useState(HURRY_SECONDS);
+  if (clockKey !== playKey) {
+    setClockKey(playKey);
+    setClockLeft(HURRY_SECONDS);
+  }
+  const clockOn = hurry && !newsT && !intro && !cleared && !info && !ending;
+  const leftRef = useRef(clockLeft);
+  useEffect(() => {
+    leftRef.current = clockLeft;
+  }, [clockLeft]);
+  useEffect(() => {
+    if (!clockOn) return;
+    const id = setInterval(() => {
+      const left = leftRef.current - 1;
+      leftRef.current = left;
+      setClockLeft(Math.max(0, left));
+      if (left > 0) {
+        if (left <= 5) play("tap");
+        return;
+      }
+      // time is up: the play is lost (saved here, in the timer, never inside a state updater)
+      const cur = getSave().run;
+      if (!cur) return;
+      const r = JSON.parse(JSON.stringify(cur)) as Run;
+      const res = timeUp(r);
+      setPicked([]);
+      setSwapPick([]);
+      setSwapMode(false);
+      play("bad");
+      vibrate.bad();
+      if (res.lost) {
+        const end = endRun(r);
+        play("lose");
+        setEnding({ run: r, end, why: "The clock ran out on your last play" });
+        return;
+      }
+      saveRun(r);
+      setNote(res.boom ? `⏱️ Time's up! A play is lost, and 💥 BOOM: −${res.boom}` : "⏱️ Time's up! You lost a play");
+    }, 1000);
+    return () => clearInterval(id);
+  }, [clockOn]);
+
   if (!run && !ending) {
     return (
       <Screen style={{ alignItems: "center", justifyContent: "center" }}>
@@ -167,6 +254,17 @@ export function RunScreen({
 
   const tap = (id: number) => {
     setHint([]);
+    const t = run?.hand.find((x) => x.id === id);
+    if (t && swapMode && !canSwap(t)) {
+      play("bad");
+      flash(t.fx === "bomb" ? "💣 A bomb can't be swapped. Use it in a word!" : "🧊 Frozen tiles can't be swapped");
+      return;
+    }
+    if (t && !swapMode && t.fx === "ice") {
+      play("bad");
+      flash("🧊 Frozen! It thaws after your next word");
+      return;
+    }
     if (swapMode)
       setSwapPick((p) =>
         p.includes(id) ? p.filter((x) => x !== id) : [...p, id],
@@ -196,12 +294,21 @@ export function RunScreen({
     if (!out || !out.ok) return;
     play("word");
     vibrate.pour();
+    if (out.boom) {
+      play("bad");
+      vibrate.bad();
+    }
     popId.current += 1;
     setPop({
       id: popId.current,
       word: out.word,
       points: out.points,
-      notes: out.score.notes,
+      // the bomb and the ice speak inside the score pop, so two messages never overlap (first: only 3 notes fit)
+      notes: [
+        ...(out.boom ? [`💥 BOOM! −${out.boom} points`] : []),
+        ...(out.thawed ? ["🧊 The ice melted!"] : []),
+        ...out.score.notes,
+      ],
     });
     if (out.cleared) {
       play("coin");
@@ -367,6 +474,9 @@ export function RunScreen({
 
   const r = run!;
   const g = guardianOf(r);
+  const bossG = bossGuardianOf(r);
+  const fxList = twistsOf(r);
+  const lucky = luckyOf(r, r.floor);
   const goal = target(r);
   const progress = Math.min(1, r.score / goal);
 
@@ -474,7 +584,7 @@ export function RunScreen({
 
               <View style={styles.nextBox}>
                 <Text style={styles.nextTitle}>
-                  Next: floor {r.floor + 1} · target {targetFor(r.floor + 1)}
+                  Next: floor {r.floor + 1} · target {targetAt(r, r.floor + 1)}
                 </Text>
                 {nextG ? (
                   <Text style={styles.nextText}>
@@ -486,6 +596,11 @@ export function RunScreen({
                     Every third floor has a guardian with a twist.
                   </Text>
                 )}
+                {twistsOf(r, r.floor + 1).map((t) => (
+                  <Text key={t} style={styles.nextText}>
+                    {TWISTS[t].icon} {TWISTS[t].name}: {TWISTS[t].text}
+                  </Text>
+                ))}
               </View>
               <Btn
                 title={`Climb to floor ${r.floor + 1}`}
@@ -577,7 +692,7 @@ export function RunScreen({
 
             <View style={styles.nextBox}>
               <Text style={styles.nextTitle}>
-                Next: floor {r.floor + 1} · target {targetFor(r.floor + 1)}
+                Next: floor {r.floor + 1} · target {targetAt(r, r.floor + 1)}
               </Text>
               {nextG ? (
                 <Text style={styles.nextText}>
@@ -589,6 +704,11 @@ export function RunScreen({
                   Every third floor has a guardian with a twist.
                 </Text>
               )}
+              {twistsOf(r, r.floor + 1).map((t) => (
+                <Text key={t} style={styles.nextText}>
+                  {TWISTS[t].icon} {TWISTS[t].name}: {TWISTS[t].text}
+                </Text>
+              ))}
             </View>
             <Btn
               title={`Climb to floor ${r.floor + 1}`}
@@ -648,7 +768,7 @@ export function RunScreen({
           accessibilityLabel={`${r.coins} coins, ${r.playsLeft} plays, ${r.swapsLeft} swaps`}
         >
           <Text style={styles.chip}>💰 {r.coins}</Text>
-          <Text style={styles.chip}>▶ {r.playsLeft} plays</Text>
+          <Text style={styles.chip}>▶ {r.playsLeft} {r.playsLeft === 1 ? "play" : "plays"}</Text>
           <Text style={styles.chip}>⇄ {r.swapsLeft} swaps</Text>
         </View>
       </View>
@@ -679,6 +799,25 @@ export function RunScreen({
           <Text style={styles.guardianText}>
             {GUARDIANS[g].icon} {GUARDIANS[g].name}: {GUARDIANS[g].text}
           </Text>
+          {bossG ? (
+            <Text style={styles.guardianText}>
+              {GUARDIANS[bossG].icon} {GUARDIANS[bossG].name}: {GUARDIANS[bossG].text}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      {fxList.length ? (
+        <View style={styles.twistRow}>
+          {fxList.map((t) => (
+            <Text key={t} style={[styles.twistChip, t === "boss" && styles.bossChip, t === "hurry" && clockLeft <= 10 && styles.hurryChip]}>
+              {TWISTS[t].icon}{" "}
+              {t === "lucky" && lucky
+                ? `Lucky ${lucky.toUpperCase()} ×2`
+                : t === "hurry"
+                  ? `0:${String(clockLeft).padStart(2, "0")}`
+                  : TWISTS[t].name}
+            </Text>
+          ))}
         </View>
       ) : null}
       <RelicStrip run={r} onPress={setInfo} />
@@ -722,6 +861,8 @@ export function RunScreen({
                 value={VALUE[t.ch] + (r.boosts[t.ch] ?? 0)}
                 size={traySize}
                 label={spell(r, [t])}
+                fx={t.fx}
+                n={t.n}
                 onPress={() => tap(t.id)}
               />
             ))}
@@ -754,6 +895,8 @@ export function RunScreen({
             value={VALUE[t.ch] + (r.boosts[t.ch] ?? 0)}
             size={tileSize}
             label={spell(r, [t])}
+            fx={t.fx}
+            n={t.n}
             state={
               picked.includes(t.id)
                 ? "picked"
@@ -916,6 +1059,29 @@ export function RunScreen({
       ) : null}
 
       {info ? <RelicInfo relic={info} onClose={() => setInfo(null)} /> : null}
+
+      {/* a new twist: explained once, the first time it shows up */}
+      {newsT && !cleared ? (
+        <Overlay>
+          <Animated.View key={newsT} entering={ZoomIn.duration(260)} style={styles.newsCard}>
+            <Text style={styles.newTag}>NEW!</Text>
+            <Text style={[T.h2, { textAlign: "center" }]}>
+              {TWISTS[newsT].icon} {TWISTS[newsT].name}
+            </Text>
+            <Text style={[T.body, { textAlign: "center", marginTop: 8 }]}>
+              {newsT === "lucky" && lucky ? `${TWISTS.lucky.text} This floor: ${lucky.toUpperCase()}.` : TWISTS[newsT].text}
+            </Text>
+            <Btn
+              title="Got it!"
+              onPress={() => {
+                markTwistSeen(newsT);
+                play("tap");
+              }}
+              style={{ marginTop: 14 }}
+            />
+          </Animated.View>
+        </Overlay>
+      ) : null}
 
       {intro ? (
         <Overlay back="rgba(30,20,60,0.5)">
@@ -1120,6 +1286,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
+  twistRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6, marginTop: 8 },
+  twistChip: { fontFamily: FONT.bold, fontSize: 13, color: "#3B2F5C", backgroundColor: "#ECE6FA", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
+  bossChip: { backgroundColor: "#3B2F5C", color: "#FFD86B" },
+  hurryChip: { backgroundColor: "#FCE3E1", color: "#B3261E" },
+  newsCard: { backgroundColor: "#FFFFFF", borderRadius: 22, padding: 22, width: "88%", maxWidth: 420 },
+  newTag: { alignSelf: "center", fontFamily: FONT.bold, fontSize: 12, color: "#FFFFFF", backgroundColor: C.accent, paddingHorizontal: 12, paddingVertical: 3, borderRadius: 999, overflow: "hidden", marginBottom: 6, letterSpacing: 1 },
   guardianText: {
     fontFamily: FONT.semi,
     fontSize: 14,

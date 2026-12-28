@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import Animated, { Easing, FadeInDown, FadeInRight, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { Tile } from '../components/Tile';
 import { IconBtn, Screen, TurnBtn, useWide } from '../components/ui';
-import { FLOORS_PER_RUN, RELIC_KEYS, targetFor, VALUE } from '../engine/lexicon';
+import { FLOORS_PER_RUN, RELIC_KEYS, targetAt, VALUE } from '../engine/lexicon';
 import { describe } from '../missions';
 import { play, vibrate } from '../sound';
 import { dailyDoneToday, startRun, useSave, type Save } from '../store';
@@ -85,7 +85,7 @@ export function HomeScreen({ onRun, onRelics, onSettings, onTraining, onLibrary 
   const big = learn
     ? { title: 'LEARN TO PLAY  ▶', sub: 'A coach shows you, step by step (1 minute)', go: onTraining }
     : run
-      ? { title: run.phase === 'shop' ? 'CONTINUE (SHOP)  ▶' : 'CONTINUE  ▶', sub: `${run.daily ? 'Daily · ' : ''}Floor ${run.floor} · ${run.phase === 'shop' ? 'cleared' : `${run.score} of ${targetFor(run.floor)} points`}`, go: onRun }
+      ? { title: run.phase === 'shop' ? 'CONTINUE (SHOP)  ▶' : 'CONTINUE  ▶', sub: `${run.daily ? 'Daily · ' : ''}Floor ${run.floor} · ${run.phase === 'shop' ? 'cleared' : `${run.score} of ${targetAt(run, run.floor)} points`}`, go: onRun }
       : { title: 'NEW RUN  ▶', sub: save.runs === 0 ? `Climb ${FLOORS_PER_RUN} floors of word puzzles` : `${save.wins} wins in ${save.runs} runs`, go: () => begin(false) };
 
   const hero = (

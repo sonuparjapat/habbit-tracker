@@ -30,6 +30,7 @@ export type Save = {
   nextMissionId: number;
   daily: { last: string | null; streak: number; best: number; bestFloor: number; todayFloor: number; todayKey: string | null };
   seenIntro: boolean;
+  seenTw: string[]; // floor twists already explained (their NEW card shows once)
   tileSet: number; // chosen tile set (TILE_SETS in theme.ts)
   library: number; // chosen library room (LIBRARIES in theme.ts)
   settings: Settings;
@@ -53,6 +54,7 @@ const fresh = (): Save => ({
   nextMissionId: 4,
   daily: { last: null, streak: 0, best: 0, bestFloor: 0, todayFloor: 0, todayKey: null },
   seenIntro: false,
+  seenTw: [],
   tileSet: 0,
   library: 0,
   settings: { music: true, sound: true, vibration: true, screen: 'upright' },
@@ -205,6 +207,10 @@ export function buyPerk(k: PerkKey) {
   if (cost === undefined || state.stars < cost) return false;
   set({ ...state, stars: state.stars - cost, perks: { ...state.perks, [k]: lvl + 1 } });
   return true;
+}
+
+export function markTwistSeen(t: string) {
+  if (!state.seenTw.includes(t)) set({ ...state, seenTw: [...state.seenTw, t] });
 }
 
 export function markIntroSeen() {

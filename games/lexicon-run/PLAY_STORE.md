@@ -8,6 +8,7 @@ Everything needed to publish **Lexicon Run** (`com.ajay84sia.lexiconrun`) by **A
 - [ ] Link the game to Expo (one time): `cd games/lexicon-run` → `npx eas-cli@latest init`
 - [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check:
   - a full run: spell words, swap, use a hint, buy relics in the shop, sell one, reach a guardian floor (3, 6, 9, 12)
+  - floors 2–12: each has something new, with a NEW card the first time: gold tile ×2 (2), guardian (3), bomb with a fuse (4: use it for ×2, or leave it for 3 words → "BOOM!" and points are lost), frozen tiles (5: they melt after your next word), gold + guardian (6), lucky letter ×2 (7), a 35-second clock on every word (8: let it run out → one play is lost), bomb + guardian (9), jackpot with coin tiles (10), ice + bomb (11), 👑 boss with two guardians (12). Bombs and frozen tiles can't be swapped; the shop says what the next floor brings
   - leave in the middle of a floor and in the shop, close the app, reopen → **Continue** must bring back the same tiles
   - the daily run: play it once, it must say "Daily done" until tomorrow; Share opens the phone's share sheet
   - tap the phone-icon button to turn the game sideways and back, on the menu, in a floor and in the shop: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen
@@ -46,6 +47,9 @@ Spend coins between floors on relics: vowels that score extra, 3-letter words wo
 
 🗝️ BEAT THE GUARDIANS
 Every third floor has a guardian with a twist: vowels worth nothing, no letter E, no swaps… Clear 12 floors to win, then keep climbing for a record.
+
+💣 A NEW TWIST ON EVERY FLOOR
+Gold tiles that double your word. Bombs to defuse before the fuse burns down. Frozen tiles, lucky letters, jackpots and a ticking clock. On floor 12 a boss brings two guardians at once.
 
 ⭐ MISSIONS, PERKS AND UNLOCKS
 Missions earn stars for permanent perks. New relics unlock as you play.

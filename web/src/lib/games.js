@@ -65,7 +65,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.lexiconrun',
     tagline: 'Spell words, collect relics that bend the rules, and climb the floors of an ancient library.',
     ads: false,
-    updated: '19 December 2026',
+    updated: '28 December 2026',
   },
   {
     slug: 'alibi',

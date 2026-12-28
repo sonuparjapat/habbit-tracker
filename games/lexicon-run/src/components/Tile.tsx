@@ -17,6 +17,8 @@ export function Tile({
   state = 'normal',
   label,
   set,
+  fx,
+  n,
 }: {
   ch: string;
   value: number;
@@ -25,6 +27,9 @@ export function Tile({
   state?: 'normal' | 'picked' | 'swap' | 'hint' | 'ghost';
   label?: string;
   set?: number;
+  /** A special tile: gold (word ×2), bomb (with its fuse n), ice (frozen for n words), coin (+3 coins). */
+  fx?: 'gold' | 'bomb' | 'ice' | 'coin';
+  n?: number;
 }) {
   const save = useSave();
   const k = TILE_SETS[set ?? save.tileSet] ?? TILE_SETS[0];
@@ -43,11 +48,21 @@ export function Tile({
       ]}>
       {state === 'ghost' ? null : (
         <>
-          <LinearGradient colors={rare ? [k.rareTop, k.rareBottom] : [k.top, k.bottom]} style={[StyleSheet.absoluteFill, { borderRadius: r - 2 }]} />
+          <LinearGradient
+            colors={fx === 'gold' ? ['#FFE58A', '#F0B429'] : fx === 'bomb' ? ['#FF8A7A', '#D2342B'] : fx === 'coin' ? ['#FFF2B8', '#E9C46A'] : rare ? [k.rareTop, k.rareBottom] : [k.top, k.bottom]}
+            style={[StyleSheet.absoluteFill, { borderRadius: r - 2 }]}
+          />
           {/* a soft shine across the top makes it look like a polished block */}
           <View style={[styles.shine, { height: size * 0.3, borderTopLeftRadius: r, borderTopRightRadius: r }]} />
           <Text style={[styles.letter, { color: k.ink, fontSize: size * (shown.length > 1 ? 0.4 : 0.52) }]}>{shown}</Text>
-          <Text style={[styles.value, { color: k.value, fontSize: Math.max(9, size * 0.2) }]}>{value}</Text>
+          <Text style={[styles.value, { color: fx === 'bomb' ? '#FFFFFF' : k.value, fontSize: Math.max(9, size * 0.2) }]}>{value}</Text>
+          {fx === 'ice' ? <View style={[StyleSheet.absoluteFill, styles.ice, { borderRadius: r - 2 }]} /> : null}
+          {fx ? <Text style={[styles.badge, { fontSize: Math.max(10, size * 0.24) }]}>{fx === 'gold' ? '⭐' : fx === 'bomb' ? '💣' : fx === 'ice' ? '🧊' : '🪙'}</Text> : null}
+          {fx === 'bomb' && n !== undefined ? (
+            <View style={[styles.fuse, n <= 1 && { backgroundColor: '#B3261E' }]}>
+              <Text style={[styles.fuseText, { fontSize: Math.max(9, size * 0.2) }]}>{n}</Text>
+            </View>
+          ) : null}
         </>
       )}
     </View>
@@ -57,7 +72,7 @@ export function Tile({
     <Animated.View entering={ZoomIn.duration(180)}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${shown}, ${value} points${state === 'swap' ? ', marked to swap' : ''}`}
+        accessibilityLabel={`${shown}, ${value} points${fx === 'gold' ? ', gold tile' : fx === 'bomb' ? `, bomb, ${n} words left` : fx === 'ice' ? ', frozen' : fx === 'coin' ? ', coin tile' : ''}${state === 'swap' ? ', marked to swap' : ''}`}
         hitSlop={2}
         onPress={() => {
           play('tap');
@@ -75,5 +90,9 @@ const styles = StyleSheet.create({
   tile: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, overflow: 'hidden' },
   shine: { position: 'absolute', left: 2, right: 2, top: 1, backgroundColor: 'rgba(255,255,255,0.35)' },
   letter: { fontFamily: FONT.bold },
+  badge: { position: 'absolute', left: '6%', top: '2%' },
+  ice: { backgroundColor: 'rgba(170,220,255,0.62)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' },
+  fuse: { position: 'absolute', right: -1, top: -1, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#3A2A2A', alignItems: 'center' },
+  fuseText: { color: '#FFFFFF', fontFamily: FONT.bold },
   value: { position: 'absolute', right: '9%', bottom: '5%', fontFamily: FONT.semi },
 });
