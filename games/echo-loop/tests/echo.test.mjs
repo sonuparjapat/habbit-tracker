@@ -83,3 +83,74 @@ test('daily room is deterministic per date and always a real level', () => {
   }
   assert.ok(seen.size > 20, 'days get different rooms');
 });
+
+// ---------- twists ----------
+import { twistsFor, isBoss } from '../src/engine/twists.ts';
+import * as E from '../src/engine/echo.ts';
+
+test('twist rules: arrows one way, gates blink, portals warp, cracked floor caves in, waiting is fine', () => {
+  // arrow pointing right: entering it moving right works, moving left does not
+  const a = parseLevel('S>.E', 10);
+  assert.equal(stepFrom(a, [0, 0, 0], 0, 0, 1), 1);
+  const b = parseLevel('E<.S', 10);
+  assert.equal(stepFrom(b, [0, 0, 0], 0, 3, 3), 2);
+  assert.equal(stepFrom(b, [0, 0, 0], 1, 2, 3), 1, 'the arrow points left: moving left onto it is fine');
+  const c = parseLevel('S.>E', 10);
+  assert.equal(stepFrom(c, [0, 0, 0], 0, 3, 3), -1, 'cannot step onto a right arrow moving left');
+  // gate 1 is shut on odd ticks: arriving at tick 1 (moving at tick 0) is blocked, arriving at tick 2 works
+  const g = parseLevel('S1E', 10);
+  assert.equal(stepFrom(g, [0, 0, 0], 0, 0, 1), -1);
+  assert.equal(stepFrom(g, [0, 0, 0], 1, 0, 1), 1);
+  assert.equal(stepFrom(g, [0, 0, 0], 2, 1, 4), 1, 'waiting inside a gate is fine');
+  // portal: stepping onto one lands on the other
+  const p = parseLevel('So#o/...E', 10);
+  assert.equal(stepFrom(p, [0, 0, 0], 0, 0, 1), 3);
+  // cracked floor: T = 10 caves in at tick 5
+  const k = parseLevel('S%E', 10);
+  assert.equal(E.crackTick(k), 5);
+  assert.equal(stepFrom(k, [0, 0, 0], 3, 0, 1), 1);
+  assert.equal(stepFrom(k, [0, 0, 0], 4, 0, 1), -1);
+  // a lone portal is just floor
+  assert.equal(parseLevel('So.E', 8).cells[1], E.FLOOR);
+});
+
+test('something new on every early level, a boss every 10th, and the twists keep coming', () => {
+  const tw = (n) => LEVELS[n - 1].tw ?? [];
+  const want = { 3: 'gate', 4: 'arrow', 5: 'dark', 6: 'portal', 7: 'crack', 8: 'rush' };
+  for (const [n, t] of Object.entries(want)) assert.ok(tw(+n).includes(t), `level ${n} should have ${t}: ${tw(+n)}`);
+  for (let n = 3; n <= 20; n++) assert.ok(tw(n).length > 0, `level ${n} has a twist`);
+  const sig = Array.from({ length: 18 }, (_, i) => tw(i + 3).join('+'));
+  assert.ok(new Set(sig).size >= 14, `levels 3-20 mostly differ: ${sig.join(' | ')}`);
+  for (let n = 10; n <= LEVELS.length; n += 10) {
+    assert.ok(isBoss(n));
+    assert.ok(tw(n).filter((x) => x !== 'dark').length >= 2, `boss ${n} has several twists: ${tw(n)}`);
+  }
+  for (const t of ['gate', 'arrow', 'portal', 'crack', 'rush', 'dark']) {
+    const late = LEVELS.slice(100).filter((d) => (d.tw ?? []).includes(t)).length;
+    assert.ok(late >= 30, `${t} keeps coming after level 100: ${late}`);
+  }
+  // every twist listed is really in the room (tiles) or the loop (rush: shorter than the plain room)
+  const tile = { gate: /[12]/, arrow: /[\^><v]/, portal: /o.*o/s, crack: /%/ };
+  for (let i = 0; i < LEVELS.length; i++) for (const t of LEVELS[i].tw ?? []) if (tile[t]) assert.ok(tile[t].test(LEVELS[i].g), `level ${i + 1} has ${t} tiles`);
+  assert.deepEqual(twistsFor(1), []);
+});
+
+test('the twisted solutions really use the twist tiles', () => {
+  let used = 0, total = 0;
+  for (const d of LEVELS) {
+    const lv = parseLevel(d.g, d.t);
+    const kinds = new Set();
+    const ghosts = [];
+    for (const m of d.sol) {
+      const r = replay(lv, ghosts, m);
+      ghosts.push(r);
+      r.forEach((c, t) => t > 0 && kinds.add(lv.cells[c]));
+    }
+    for (const [t, k] of [['gate', E.GATE], ['arrow', E.ONEWAY], ['portal', E.PORTAL], ['crack', E.CRACK]]) {
+      if (!(d.tw ?? []).includes(t)) continue;
+      total++;
+      if (kinds.has(k)) used++;
+    }
+  }
+  assert.equal(used, total, `twist tiles on the solution path: ${used}/${total}`);
+});

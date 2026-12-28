@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { Board } from '../components/Board';
 import { Controls } from '../components/Controls';
 import { Confetti } from '../components/Confetti';
 import { Btn, IconBtn, Screen, T, Overlay, Sides, TurnBtn } from '../components/ui';
-import { PLATE, replay, solve, starsFor, stepFrom, occupancy, type Run } from '../engine/echo';
-import { dailyLevel, isHard, LEVEL_COUNT, loadLevel } from '../engine/levels';
+import { CRACK, crackTick, DIRS, DOOR, GATE, ONEWAY, PLATE, PORTAL, replay, solve, starsFor, stepFrom, occupancy, type Run } from '../engine/echo';
+import { dailyLevel, firstLevelWith, isHard, LEVEL_COUNT, loadLevel } from '../engine/levels';
+import { isBoss, type Twist } from '../engine/twists';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishLevel, getSave, todayKey, totalStars, useSave } from '../store';
 import { C, FONT, UNLOCKS } from '../theme';
 
 export type Puzzle = { kind: 'level'; level: number } | { kind: 'daily' };
+
+/** The card shown the first time a twist appears. */
+const NEWS: Record<Twist | 'boss', { title: string; text: string }> = {
+  gate: { title: '🚦 Blinking gates', text: 'Gates flash red and green every tick. You can only step in while they are green, so time your moves (wait a tick if you must).' },
+  arrow: { title: '▶ One-way arrows', text: 'Arrows only let you step on them the way they point. Your echoes follow the same rule, so plan your route.' },
+  dark: { title: '🌑 Lights out', text: 'The room is dark! You only see the squares right around you and around your echoes. Every echo is a torch: use them to explore.' },
+  portal: { title: '🌀 Warp portals', text: 'Step into a purple portal and you pop out of its twin in the same tick. A shortcut, or a trap?' },
+  crack: { title: '💥 Cracked floor', text: 'The number is how many ticks it lasts. Halfway through the loop it caves in, and after that nobody can step on it. Be quick!' },
+  rush: { title: '⚡ Short loop', text: 'Fewer ticks than usual in every loop. No time to wander: every step counts.' },
+  boss: { title: '👑 Boss room', text: 'Every 10th room is a boss room: several twists at once, in one tricky puzzle. Take your time.' },
+};
 
 const same = (a: Run, b: Run) => a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -22,6 +34,22 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
   const { width, height } = useWindowDimensions();
   const { data, level } = useMemo(() => (puzzle.kind === 'daily' ? dailyLevel(todayKey()) : loadLevel(puzzle.level)), [puzzle]);
   const tutorial = puzzle.kind === 'level' && puzzle.level <= 2;
+  const num = puzzle.kind === 'level' ? puzzle.level : 0;
+  const tw = useMemo(() => (data.tw ?? []) as Twist[], [data]);
+  const boss = num > 0 && isBoss(num);
+  const dark = tw.includes('dark');
+  // the first time a twist (or a boss room) appears, a card explains it (only until the level has stars)
+  const [news, setNews] = useState<Twist | 'boss' | null>(() => {
+    if (!num || getSave().stars[String(num)]) return null;
+    if (boss && firstLevelWith('boss') === num) return 'boss';
+    return tw.find((x) => firstLevelWith(x) === num) ?? null;
+  });
+  const [pop, setPop] = useState<{ key: number; text: string } | null>(null);
+  const popKey = useRef(0);
+  const cheer = (text: string) => {
+    popKey.current += 1;
+    setPop({ key: popKey.current, text });
+  };
 
   const [ghosts, setGhosts] = useState<Run[]>([]);
   const [trail, setTrail] = useState<Run>([level.start]); // where you stood at ticks 0..t this loop
@@ -40,6 +68,12 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
     const t = timers.current;
     return () => t.forEach(clearTimeout);
   }, []);
+
+  useEffect(() => {
+    if (!pop) return;
+    const id = setTimeout(() => setPop(null), 1000);
+    return () => clearTimeout(id);
+  }, [pop]);
 
   const t = trail.length - 1;
   const here = trail[t];
@@ -70,7 +104,24 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       play('bump');
       vibrate.tap();
       shakeX.set(withSequence(withTiming(-8, { duration: 50 }), withTiming(8, { duration: 80 }), withTiming(0, { duration: 50 })));
-      setNote(dir === 4 ? '' : 'Blocked! A closed door only opens while something stands on a plate of its colour.');
+      // say WHY it is blocked, for the tile in the way
+      const x = (here % level.w) + DIRS[dir][0];
+      const y = Math.floor(here / level.w) + DIRS[dir][1];
+      const ahead = dir === 4 ? here : x >= 0 && y >= 0 && x < level.w && y < level.h ? y * level.w + x : -1;
+      const kind = ahead >= 0 ? level.cells[ahead] : -1;
+      setNote(
+        kind === GATE
+          ? 'The gate is red right now. Wait a tick for green.'
+          : kind === ONEWAY
+            ? 'One-way! You can only step on the arrow the way it points.'
+            : kind === CRACK
+              ? 'Too late: the cracked floor has caved in.'
+              : kind === DOOR
+                ? 'Blocked! A closed door only opens while something stands on a plate of its colour.'
+                : dir === 4
+                  ? ''
+                  : 'Blocked!',
+      );
       return;
     }
     setNote('');
@@ -79,6 +130,8 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
     setTrail(next);
     if (level.cells[to] === PLATE) play('plate');
     else play('step');
+    if (level.cells[to] === PORTAL && dir !== 4) cheer('Warp! 🌀');
+    else if (level.cells[to] === CRACK && crackTick(level) - 1 - t <= 1) cheer('Just in time! 💥');
     if (to === level.exit) {
       const stars = Math.min(starsFor(loops, data.par), usedHint ? 2 : 3);
       setWon(stars);
@@ -158,6 +211,20 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
     );
   };
 
+  // Dev builds on the web only: lets the browser play-test press the real controls.
+  const live = useRef({ move, rewind });
+  useEffect(() => {
+    live.current = { move, rewind };
+  });
+  useEffect(() => {
+    if (!__DEV__ || Platform.OS !== 'web') return;
+    const g = globalThis as unknown as { __echo?: object };
+    g.__echo = { data, move: (d: number) => live.current.move(d), rewind: () => live.current.rewind() };
+    return () => {
+      delete g.__echo;
+    };
+  }, [data]);
+
   // Share a result through the phone's own share sheet (no permissions, nothing sent by the app itself)
   const share = () => {
     const what = puzzle.kind === 'daily' ? `today's Echo Loop daily room (${todayKey()})` : `Echo Loop level ${puzzle.level}`;
@@ -198,7 +265,9 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
                 <Text style={{ color: 'rgba(255,255,255,0.2)' }}>{'★'.repeat(3 - liveStars)}</Text>
               </Text>
             </View>
-            {puzzle.kind === 'level' && isHard(puzzle.level) ? <Text style={styles.hard}>Hard</Text> : null}
+            {boss ? <Text style={[styles.hard, styles.boss]}>👑 Boss</Text> : puzzle.kind === 'level' && isHard(puzzle.level) ? <Text style={styles.hard}>Hard</Text> : null}
+            {dark ? <Text style={styles.twist}>🌑</Text> : null}
+            {tw.includes('rush') ? <Text style={styles.twist}>⚡</Text> : null}
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -218,7 +287,12 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
         board={
       <Animated.View style={[styles.stage, shakeStyle]}>
         <View>
-          <Board level={level} ghosts={ghosts} t={t} runner={here} hintRun={hintRun} symbols={save.settings.symbols} width={boardW} />
+          <Board level={level} ghosts={ghosts} t={t} runner={here} hintRun={hintRun} symbols={save.settings.symbols} width={boardW} dark={dark} />
+          {pop ? (
+            <Animated.Text key={pop.key} entering={ZoomIn.springify()} style={styles.pop} pointerEvents="none">
+              {pop.text}
+            </Animated.Text>
+          ) : null}
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: '#B28CFF' }, flashStyle]} />
         </View>
       </Animated.View>
@@ -253,6 +327,17 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
           </>
         }
       />
+
+      {news && won === null ? (
+        <Overlay back="rgba(8,6,30,0.65)">
+          <Animated.View entering={ZoomIn.duration(260)} style={[styles.card, { gap: 10, alignItems: 'center' }]}>
+            <Text style={styles.newsTag}>NEW</Text>
+            <Text style={[T.h2, { textAlign: 'center' }]}>{NEWS[news].title}</Text>
+            <Text style={[T.body, { textAlign: 'center', lineHeight: 22 }]}>{NEWS[news].text}</Text>
+            <Btn title="Got it" onPress={() => setNews(null)} style={{ alignSelf: 'stretch', marginTop: 6 }} />
+          </Animated.View>
+        </Overlay>
+      ) : null}
 
       {won !== null ? (
         <Overlay back="rgba(8,6,30,0.65)">
@@ -333,6 +418,10 @@ const styles = StyleSheet.create({
   ticks: { flexDirection: 'row', gap: 4, justifyContent: 'center', marginTop: 10, minHeight: 22, alignItems: 'center', paddingHorizontal: 8 },
   tick: { flex: 1, maxWidth: 28, height: 8, borderRadius: 4 },
   hard: { fontFamily: FONT.bold, fontSize: 13, color: '#FFFFFF', backgroundColor: C.bad, paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
+  boss: { backgroundColor: C.gold, color: '#2A1F05' },
+  twist: { fontSize: 15 },
+  pop: { position: 'absolute', alignSelf: 'center', top: '42%', fontFamily: FONT.bold, fontSize: 24, color: '#FFFFFF', backgroundColor: 'rgba(20,14,60,0.85)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, overflow: 'hidden' },
+  newsTag: { fontFamily: FONT.bold, fontSize: 12, letterSpacing: 2, color: '#10264A', backgroundColor: C.hero, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   note: { textAlign: 'center', minHeight: 44, fontSize: 15 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4 },

@@ -41,7 +41,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.echoloop',
     tagline: 'Rewind time and team up with your past selves to escape puzzle rooms.',
     ads: false,
-    updated: '18 December 2026',
+    updated: '28 December 2026',
   },
   {
     slug: 'glow-survivors',

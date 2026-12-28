@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { DOOR, EXIT, PLATE, WALL, type Level, type Run } from '../engine/echo';
+import { CRACK, crackTick, DOOR, EXIT, GATE, gateShut, ONEWAY, PLATE, PORTAL, WALL, type Level, type Run } from '../engine/echo';
 import { useSave } from '../store';
 import { C, GHOSTS, HEROES, KEYS, LABS, RAINBOW, type HeroLook } from '../theme';
 
@@ -102,11 +102,59 @@ function Portal({ cs }: { cs: number }) {
   );
 }
 
+/** A one-way arrow: you may only step on it going this way. */
+function Arrow({ cs, dir }: { cs: number; dir: number }) {
+  const p = useLoop(900, true);
+  const nudge = useAnimatedStyle(() => {
+    const k = (p.get() - 0.5) * cs * 0.12;
+    return { transform: [{ translateX: dir === 1 ? k : dir === 3 ? -k : 0 }, { translateY: dir === 2 ? k : dir === 0 ? -k : 0 }] };
+  });
+  return (
+    <Animated.Text style={[styles.arrow, { fontSize: cs * 0.5, lineHeight: cs * 0.62 }, nudge]} allowFontScaling={false}>
+      {'▲▶▼◀'[dir]}
+    </Animated.Text>
+  );
+}
+
+/** A blinking gate: red bars while shut, a green outline while open. It changes every tick. */
+function Gate({ cs, shut }: { cs: number; shut: boolean }) {
+  const s = cs * 0.86;
+  return (
+    <View style={[styles.door, { width: s, height: s, borderColor: shut ? '#FF5A6E' : '#5BE38C', borderStyle: shut ? 'solid' : 'dashed', backgroundColor: shut ? 'rgba(255,90,110,0.28)' : 'transparent', boxShadow: shut ? `0 0 ${cs * 0.3}px #FF5A6E` : 'none' }]}>
+      {shut ? [0.28, 0.5, 0.72].map((k) => <View key={k} style={{ position: 'absolute', left: s * k - 2, top: 3, bottom: 3, width: 4, borderRadius: 2, backgroundColor: '#FFD0D6' }} />) : null}
+    </View>
+  );
+}
+
+/** A warp portal (purple, so it never looks like the gold exit): step in, come out of its twin. */
+function Warp({ cs }: { cs: number }) {
+  const p = useLoop(2400, false);
+  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${-p.get() * 360}deg` }] }));
+  const d = cs * 0.78;
+  return (
+    <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', width: d * 0.7, height: d * 0.7, borderRadius: d, backgroundColor: 'rgba(176,108,255,0.45)', boxShadow: `0 0 ${cs * 0.45}px #B06CFF` }} />
+      <Animated.View style={[{ position: 'absolute', width: d, height: d, borderRadius: d, borderWidth: Math.max(2, cs * 0.07), borderColor: '#C9A2FF', borderTopColor: 'transparent', borderBottomColor: 'transparent' }, spin]} />
+    </View>
+  );
+}
+
+/** Cracked floor: shows how many ticks are left, then caves in. */
+function Crack({ cs, left }: { cs: number; left: number }) {
+  if (left <= 0) return <View style={{ width: cs * 0.8, height: cs * 0.8, borderRadius: cs * 0.2, backgroundColor: '#07060F', borderWidth: 2, borderColor: 'rgba(255,255,255,0.08)' }} />;
+  return (
+    <View style={{ width: cs * 0.86, height: cs * 0.86, alignItems: 'center', justifyContent: 'center' }}>
+      {[-30, 25, 70].map((r) => <View key={r} style={{ position: 'absolute', width: cs * 0.7, height: 2, backgroundColor: 'rgba(255,200,140,0.55)', transform: [{ rotate: `${r}deg` }] }} />)}
+      <Text style={[styles.crackNum, { fontSize: cs * 0.3 }]}>{left}</Text>
+    </View>
+  );
+}
+
 /**
  * The room. `t` is the current tick: ghosts stand where they were at that tick, you stand on `runner`.
  * A plate glows while somebody stands on it, and its doors are open at that moment.
  */
-export function Board({ level, ghosts, t, runner, hintRun, symbols, width }: { level: Level; ghosts: Run[]; t: number; runner: number; hintRun: Run | null; symbols: boolean; width: number }) {
+export function Board({ level, ghosts, t, runner, hintRun, symbols, width, dark = false }: { level: Level; ghosts: Run[]; t: number; runner: number; hintRun: Run | null; symbols: boolean; width: number; dark?: boolean }) {
   const save = useSave();
   const lab = LABS[save.lab] ?? LABS[0];
   const hero = HEROES[save.hero] ?? HEROES[0];
@@ -119,6 +167,9 @@ export function Board({ level, ghosts, t, runner, hintRun, symbols, width }: { l
       pressed.add(cell);
     }
   }
+  // lights out: you and your echoes light up the squares right around you
+  const lights = dark ? [...ghosts.map((g) => g[Math.min(t, g.length - 1)]), runner] : [];
+  const lit = (i: number) => lights.some((c) => Math.max(Math.abs((c % level.w) - (i % level.w)), Math.abs(Math.floor(c / level.w) - Math.floor(i / level.w))) <= 1);
 
   return (
     <View style={[styles.board, { width: cs * level.w + 8, height: cs * level.h + 8, backgroundColor: lab.edge, borderColor: lab.glow + '88', boxShadow: `0 0 26px ${lab.glow}55` }]} accessible accessibilityLabel={`Room, ${level.w} by ${level.h}. Tick ${t} of ${level.T}.`}>
@@ -134,6 +185,10 @@ export function Board({ level, ghosts, t, runner, hintRun, symbols, width }: { l
           if (type === PLATE) inner = <Plate cs={cs} color={key.color} on={pressed.has(i)} symbol={symbols ? key.symbol : null} />;
           else if (type === DOOR) inner = <Door cs={cs} color={key.color} open={held[level.color[i]]} symbol={symbols ? key.symbol : null} />;
           else if (type === EXIT) inner = <Portal cs={cs} />;
+          else if (type === ONEWAY) inner = <Arrow cs={cs} dir={level.color[i]} />;
+          else if (type === GATE) inner = <Gate cs={cs} shut={gateShut(level, i, t)} />;
+          else if (type === PORTAL) inner = <Warp cs={cs} />;
+          else if (type === CRACK) inner = <Crack cs={cs} left={crackTick(level) - 1 - t} />;
           else if (i === level.start) inner = <View style={{ width: cs * 0.5, height: cs * 0.5, borderRadius: cs * 0.25, borderWidth: 2, borderColor: hero.glow, borderStyle: 'dashed', opacity: 0.6 }} />;
           return (
             <View
@@ -144,6 +199,7 @@ export function Board({ level, ghosts, t, runner, hintRun, symbols, width }: { l
                 type === WALL ? styles.wall : styles.floorEdge,
               ]}>
               {inner}
+              {dark && !lit(i) ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#05040C', opacity: type === EXIT ? 0.55 : 0.93, borderRadius: Math.max(3, cs * 0.14) }]} /> : null}
             </View>
           );
         })}
@@ -185,6 +241,8 @@ const styles = StyleSheet.create({
   plate: { borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   door: { borderWidth: 2.5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   sym: { fontWeight: '900' },
+  arrow: { color: '#7FE7FF', fontWeight: '900', textShadowColor: '#2FB8E0', textShadowRadius: 8 },
+  crackNum: { fontWeight: '900', color: '#FFD9A8', textShadowColor: '#000000', textShadowRadius: 4 },
   exit: { color: '#FFF4C8', textShadowColor: C.gold, textShadowRadius: 10 },
   ghost: { opacity: 0.66, borderWidth: 2, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' },
   ghostNum: { fontWeight: '900', color: 'rgba(20,16,50,0.75)' },

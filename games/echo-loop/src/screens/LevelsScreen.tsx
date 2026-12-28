@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T } from '../components/ui';
-import { isHard, LEVEL_COUNT } from '../engine/levels';
+import { isHard, LEVEL_COUNT, loadLevel } from '../engine/levels';
+import { isBoss } from '../engine/twists';
 import { play, vibrate } from '../sound';
 import { useSave } from '../store';
 import { C, FONT, HEROES } from '../theme';
@@ -9,6 +10,10 @@ import { C, FONT, HEROES } from '../theme';
 type Props = { onBack: () => void; onPlay: (level: number) => void };
 
 const ROW_H = 76;
+
+/** One icon for a level's main twist (shown on locked levels too, as a teaser). */
+const ICON: Record<string, string> = { gate: '🚦', arrow: '▶', dark: '🌑', portal: '🌀', crack: '💥', rush: '⚡' };
+const iconOf = (n: number) => (isBoss(n) ? '👑' : ICON[(loadLevel(n).data.tw ?? [])[0] ?? ''] ?? '');
 
 /** Level map: every level (the list is long, and it jumps straight to where you are). */
 
@@ -44,6 +49,7 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
               const stars = save.stars[String(n)] ?? 0;
               const hard = isHard(n);
               const tag = hard ? 'HARD' : null;
+              const icon = iconOf(n);
               const cleared = !locked && !current && stars > 0;
               const look = HEROES[n % 6];
               return (
@@ -65,6 +71,11 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                     <View style={styles.tagBox}>
                       <Text style={styles.tag}>{tag}</Text>
                     </View>
+                  ) : null}
+                  {icon ? (
+                    <Text style={styles.icon} allowFontScaling={false}>
+                      {icon}
+                    </Text>
                   ) : null}
                   {locked ? <Text style={styles.lock}>🔒</Text> : <Text style={[styles.num, { color: '#FFFFFF' }, (current || cleared) && styles.numShadow]}>{n}</Text>}
                   {current ? <Text style={styles.playTag}>PLAY</Text> : locked ? null : <Text style={styles.cellStars}>{'★'.repeat(stars) || ' '}</Text>}
@@ -96,4 +107,5 @@ const styles = StyleSheet.create({
   tagBox: { position: 'absolute', top: 3, right: 4, borderRadius: 6, paddingHorizontal: 4, backgroundColor: C.bad, zIndex: 2 },
   sub: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
   tag: { fontSize: 10, fontFamily: FONT.bold, color: '#FFFFFF' },
+  icon: { position: 'absolute', top: 3, left: 5, fontSize: 11, color: '#7FE7FF', zIndex: 2 },
 });

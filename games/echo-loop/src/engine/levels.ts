@@ -2,6 +2,18 @@ import { LEVELS, type LevelData } from '../levels';
 import { dailyIndex, isHard, parseLevel, type Level } from './echo';
 
 export { isHard };
+
+const firsts = new Map<string, number>();
+/** The first level with this twist ('boss' = the first boss room); its intro card shows there. */
+export function firstLevelWith(twist: string): number {
+  if (!firsts.size) {
+    LEVELS.forEach((d, i) => {
+      for (const x of d.tw ?? []) if (!firsts.has(x)) firsts.set(x, i + 1);
+    });
+    firsts.set('boss', 10);
+  }
+  return firsts.get(twist) ?? 0;
+}
 export const LEVEL_COUNT = LEVELS.length;
 
 export type Loaded = { data: LevelData; level: Level; number: number };

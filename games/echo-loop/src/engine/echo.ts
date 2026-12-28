@@ -13,6 +13,13 @@
  *   - Ghosts never block anyone. After a rewind early, the ghost waits where you stopped until tick T.
  *   - You win by stepping onto the exit cell. Reaching it in the current loop ends the level.
  *   More ghosts can only open doors more often, so a saved ghost never becomes invalid: that is what makes the solver exact.
+ *
+ * TWISTS (none of them depend on the ghosts, so the solver stays exact)
+ *   - One-way arrows ^ > v <: you can only step onto them moving the way they point.
+ *   - Blinking gates 1 2: gate 1 is closed on odd ticks, gate 2 on even ticks. You can't step in while it is closed.
+ *   - Portals o: step on one and you come out of the other at once.
+ *   - Cracked floor %: it caves in halfway through the loop. After that nobody can step onto it.
+ *   - Waiting where you stand is allowed on these tiles (only a shut door pushes you out).
  */
 
 export const FLOOR = 0;
@@ -20,6 +27,11 @@ export const WALL = 1;
 export const PLATE = 2;
 export const DOOR = 3;
 export const EXIT = 4;
+export const ONEWAY = 5; // colour = the direction it allows (0 up, 1 right, 2 down, 3 left)
+export const GATE = 6; // colour = 0: closed on odd ticks, 1: closed on even ticks
+export const PORTAL = 7;
+export const CRACK = 8;
+const ARROWS = '^>v<';
 
 /** Up, right, down, left; index 4 = wait. */
 export const DIRS: readonly [number, number][] = [
@@ -40,7 +52,12 @@ export type Level = {
   exit: number;
   T: number;
   colors: number; // how many colours the level uses
+  /** For a portal cell, the cell of its partner (else -1). */
+  partner: number[];
 };
+
+/** The tick the cracked floor caves in. */
+export const crackTick = (level: Level) => Math.ceil(level.T / 2);
 
 /**
  * Text form, rows joined by "/": . floor · # wall · S start · E exit · a b c plates · A B C doors.
@@ -71,10 +88,24 @@ export function parseLevel(grid: string, T: number): Level {
         cells[i] = DOOR;
         color[i] = ch.charCodeAt(0) - 65;
         colors = Math.max(colors, color[i] + 1);
-      }
+      } else if (ARROWS.includes(ch)) {
+        cells[i] = ONEWAY;
+        color[i] = ARROWS.indexOf(ch);
+      } else if (ch === '1' || ch === '2') {
+        cells[i] = GATE;
+        color[i] = ch === '1' ? 0 : 1;
+      } else if (ch === 'o') cells[i] = PORTAL;
+      else if (ch === '%') cells[i] = CRACK;
     });
   });
-  return { w, h, cells, color, start, exit, T, colors };
+  // portals come in a pair: each one leads to the other
+  const partner = new Array<number>(w * h).fill(-1);
+  const ports = cells.flatMap((c, i) => (c === PORTAL ? [i] : []));
+  if (ports.length === 2) {
+    partner[ports[0]] = ports[1];
+    partner[ports[1]] = ports[0];
+  } else for (const i of ports) cells[i] = FLOOR; // a lone portal is just floor
+  return { w, h, cells, color, start, exit, T, colors, partner };
 }
 
 export function levelToString(l: Level): string {
@@ -88,6 +119,10 @@ export function levelToString(l: Level): string {
       else if (l.cells[i] === EXIT) r += 'E';
       else if (l.cells[i] === PLATE) r += String.fromCharCode(97 + l.color[i]);
       else if (l.cells[i] === DOOR) r += String.fromCharCode(65 + l.color[i]);
+      else if (l.cells[i] === ONEWAY) r += ARROWS[l.color[i]];
+      else if (l.cells[i] === GATE) r += l.color[i] === 0 ? '1' : '2';
+      else if (l.cells[i] === PORTAL) r += 'o';
+      else if (l.cells[i] === CRACK) r += '%';
       else r += '.';
     }
     rows.push(r);
@@ -136,11 +171,27 @@ function neighbours(level: Level): Int32Array {
   return nb;
 }
 
+/** Is a blinking gate shut for someone arriving at tick t + 1? */
+export const gateShut = (level: Level, cell: number, t: number) => (t + 1) % 2 === (level.color[cell] === 0 ? 1 : 0);
+
 /** Where does one step in direction `dir` (0..4) at tick t lead? -1 if blocked. */
 export function stepFrom(level: Level, occ: number[], t: number, cell: number, dir: number): number {
+  // waiting is allowed anywhere except inside a door that is shut (the original rule)
+  if (dir === 4 && level.cells[cell] !== DOOR) return cell;
   const next = neighbours(level)[cell * 5 + dir];
   if (next < 0) return -1;
-  if (level.cells[next] === DOOR && !doorOpen(level, occ, t, cell, level.color[next])) return -1;
+  switch (level.cells[next]) {
+    case DOOR:
+      return doorOpen(level, occ, t, cell, level.color[next]) ? next : -1;
+    case ONEWAY:
+      return level.color[next] === dir ? next : -1;
+    case GATE:
+      return gateShut(level, next, t) ? -1 : next;
+    case CRACK:
+      return t + 1 >= crackTick(level) ? -1 : next;
+    case PORTAL:
+      return level.partner[next] >= 0 ? level.partner[next] : next;
+  }
   return next;
 }
 
@@ -233,9 +284,11 @@ export function contributions(level: Level, S: Sched, budget = 400000): { mask: 
     for (const [cell, ids] of layer) {
       for (const id of ids) {
         for (let d = 0; d < 5; d++) {
-          const to = nb[cell * 5 + d];
+          const raw = nb[cell * 5 + d];
+          if (raw < 0) continue;
+          // doors are checked against the schedule; the other tiles don't depend on anyone
+          const to = cells[raw] === DOOR ? (doorOpen(level, S, t, cell, color[raw]) ? raw : -1) : stepFrom(level, S, t, cell, d);
           if (to < 0) continue;
-          if (cells[to] === DOOR && !doorOpen(level, S, t, cell, color[to])) continue;
           let a = m0[id];
           let b = m1[id];
           let c = m2[id];
