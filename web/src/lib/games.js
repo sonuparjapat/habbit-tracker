@@ -17,7 +17,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.sharbatsort',
     tagline: 'Pour colourful sharbats into glasses until every glass holds one flavour.',
     ads: false,
-    updated: '18 December 2026',
+    updated: '28 December 2026',
   },
   {
     slug: 'gravity-room',

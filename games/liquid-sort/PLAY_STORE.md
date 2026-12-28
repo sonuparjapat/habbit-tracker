@@ -6,7 +6,7 @@ Everything needed to publish **Sharbat Sort** (`com.ajay84sia.sharbatsort`) by *
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/sharbat-sort/privacy`
 - [ ] In Play Console → **Settings → Developer account**, set the **Developer name** to `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/liquid-sort` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play about 10 levels, the daily puzzle and settings. Finish a level and check the win card shows your stars and the next stall unlock; open **My stall** and switch glass and theme (the menu and levels must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play about 10 levels, the daily puzzle and settings. Play levels 3–10: each brings a NEW card (mystery, lock, ice, timer, move limit, Royal Feast); check that a locked glass opens when its flavour is served and the ice count goes down with each move. Finish a level and check the win card shows your stars and the next stall unlock; open **My stall** and switch glass and theme (the menu and levels must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -27,15 +27,21 @@ Pour colourful sharbats until every glass holds one flavour. Free & offline.
 
 **Full description:**
 ```
-Sharbat Sort is a calm, colourful pouring puzzle set at a sharbat stall.
+Sharbat Sort is a colourful pouring puzzle set at a sharbat stall, and it never stays the same for long.
 
 Tap a glass to pick it up, then tap another glass to pour. You can pour onto the same flavour or into an empty glass. Fill every glass with a single flavour to serve the level.
 
+❓ SOMETHING NEW AT EVERY STEP
+Mystery layers hide what's under the top of each glass. Locked glasses only open once you serve the flavour on their padlock. Frozen glasses thaw as you play. Move-limit levels make every pour count.
+
+👑 ROYAL FEASTS AND ⚡ SPEED ROUNDS
+Every 10th level is a Royal Feast: more flavours, hidden layers, a lock and ice, all at once. Speed rounds give you a small board and a short clock. Serve glasses back to back for combos!
+
 🍹 TOUGHER EVERY LEVEL
-500+ levels that keep getting harder, and they never run out: more flavours, trickier mixes, up to twelve flavours of rose, mango, mint, kala khatta, lime, blueberry and more. Every level is checked to be solvable.
+500+ levels that keep getting harder, and they never run out: more flavours, trickier mixes and more twists stacked together, up to twelve flavours of rose, mango, mint, kala khatta, lime, blueberry and more. Every level is checked to be solvable with its twists.
 
 ⏱ HARD AND TIMED LEVELS
-Every fifth level is a Hard level with an extra flavour. Timed levels give you a countdown: plan fast, pour faster.
+Hard levels add an extra flavour. Timed levels give you a countdown: plan fast, pour faster.
 
 ⭐ HIT PAR FOR THREE STARS
 Every level has a par. Finish in that many moves, without hints or the extra glass, for a perfect three stars. Stuck? Undo, ask for a hint, or add one extra glass.

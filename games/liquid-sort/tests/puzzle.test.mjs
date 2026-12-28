@@ -1,7 +1,7 @@
 // Tests for the game rules, level generator and difficulty curve.  Run: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAPACITY, canPour, dailyBoard, dailyInfo, extendedLimit, generate, isSolved, levelBoard, levelInfo, levelSpec, pour, solve, starsFor, timeLimit } from '../src/engine/puzzle.ts';
+import { CAPACITY, blocked, canPour, hintFor, moveLimitFor, speedLimit, dailyBoard, dailyInfo, extendedLimit, generate, isSolved, levelBoard, levelInfo, levelSpec, pour, solve, starsFor, timeLimit } from '../src/engine/puzzle.ts';
 
 test('pouring follows the rules', () => {
   const b = [[0, 1, 1], [2, 1], [], [0, 0, 0, 0]];
@@ -39,9 +39,22 @@ test('levels are repeatable, always solvable, and par is achievable (first 500 +
     assert.equal(b.flat().length, flavours * CAPACITY, 'every flavour fills exactly one glass');
     assert.equal(isSolved(b), false, `level ${level} does not start solved`);
     assert.ok(info.par > 0, `level ${level} has a par`);
+    // play the solver's answer with the level's own rules (locks, ice): every pour must be allowed
     let board = b;
-    for (const [from, to] of solve(b)) board = pour(board, from, to).board;
+    const path = solve(b, 200000, info.rules);
+    assert.ok(path, `level ${level} can be solved with its rules`);
+    path.forEach(([from, to], k) => {
+      const r = pour(board, from, to, info.rules, k);
+      assert.ok(r.amount > 0, `level ${level}: pour ${k + 1} is allowed`);
+      board = r.board;
+    });
     assert.equal(isSolved(board), true, `level ${level} solution works`);
+    assert.ok(info.par <= path.length, `level ${level}: par is reachable`);
+    const spec = levelSpec(level);
+    assert.equal(info.rules.locks.length, spec.locks, `level ${level} has its locks`);
+    assert.equal(info.rules.frozen.length, spec.frozen, `level ${level} has its ice`);
+    for (const l of info.rules.locks) assert.ok(!b[l.glass].includes(l.flavour), `level ${level}: a lock's key flavour is not inside it`);
+    if (spec.limit) assert.ok(info.rules.moveLimit >= info.par + 3, `level ${level}: the move limit leaves room`);
   }
   const daily = dailyBoard('2026-12-18');
   assert.deepEqual(daily, dailyBoard('2026-12-18'), 'daily puzzle is the same for everyone');
@@ -80,6 +93,12 @@ test('every time limit is fair: an ordinary player can make it, but the clock st
   for (let level = 6; level <= 500; level++) {
     const info = levelInfo(level);
     if (!info.timed) continue;
+    if (info.spec.speed) {
+      // a speed round: a shorter clock, but still at least 1.4 × par moves at 1.35 s each
+      assert.equal(info.limit, speedLimit(info.par, level));
+      assert.ok(info.limit >= info.par * 1.4 * 1.35 + 12, `speed level ${level}: ${info.limit}s for par ${info.par} is too tight`);
+      continue;
+    }
     // Not too tight: room for 1.4 × par moves at 2 s each (slower than par, with thinking time), plus time to read the board
     assert.ok(info.limit >= info.par * 1.4 * 2.0 + 20, `level ${level}: ${info.limit}s for par ${info.par} is too tight`);
     // Not too loose: never more than 1.4 × par moves at 2.6 s each plus the reading buffer
@@ -115,4 +134,78 @@ test('stars reward finishing within par', () => {
   assert.equal(starsFor({ moves: 31, par: 20, ...base }), 1);
   assert.equal(starsFor({ moves: 18, par: 20, usedHint: true, usedExtra: false }), 2, 'a hint caps you at 2 stars');
   assert.equal(starsFor({ moves: 18, par: 20, usedHint: false, usedExtra: true }), 1, 'the extra glass means 1 star');
+});
+
+test('locked and frozen glasses', () => {
+  const b = [[0, 0, 0, 0], [1, 2], [2, 1], []];
+  const rules = { locks: [{ glass: 1, flavour: 2 }], frozen: [{ glass: 3, moves: 2 }], mystery: false, moveLimit: null };
+  assert.equal(blocked(b, 1, rules, 0), true, 'locked until a glass of flavour 2 is served');
+  assert.equal(canPour(b, 2, 1, rules, 0), false, 'nothing goes into a locked glass');
+  assert.equal(canPour(b, 2, 3, rules, 0), false, 'nothing goes into frozen glass');
+  assert.equal(canPour(b, 2, 3, rules, 2), true, 'the ice melts after 2 moves');
+  assert.equal(blocked([[2, 2, 2, 2], [1, 2], [1], []], 1, rules, 0), false, 'a served flavour-2 glass opens the lock');
+  assert.equal(moveLimitFor(8), 11, 'at least 3 spare moves');
+  assert.equal(moveLimitFor(40), 50, 'a quarter spare on long levels');
+});
+
+test('something new on every early level, and a twist on every later one', () => {
+  const look = (n) => {
+    const s = levelSpec(n);
+    return JSON.stringify([s.mystery, s.locks, s.frozen, s.limit, s.timed, s.boss, s.speed, s.hard, s.flavours]);
+  };
+  const rows = [];
+  for (let n = 2; n <= 20; n++) {
+    const s = levelSpec(n);
+    assert.notEqual(look(n), look(n - 1), `level ${n} plays differently from level ${n - 1}`);
+    rows.push(`${n}:${s.news ?? ''}${s.boss ? '👑' : ''}${s.speed ? '⚡' : ''}${s.hard ? 'H' : ''}${s.timed ? '⏱' : ''}${s.mystery ? '❓' : ''}${'⛓'.repeat(s.locks)}${'❄'.repeat(s.frozen)}${s.limit ? '🎯' : ''}`);
+  }
+  console.log('  ' + rows.join(' '));
+  // each new idea has its own first level
+  const firsts = {};
+  for (let n = 1; n <= 30; n++) if (levelSpec(n).news) firsts[levelSpec(n).news] = n;
+  assert.deepEqual(firsts, { mystery: 3, lock: 4, frozen: 5, timed: 6, limit: 7, boss: 10, locks2: 13, frozen2: 15, speed: 17 });
+  for (const [news, n] of Object.entries(firsts)) for (let k = 1; k < n; k++) assert.notEqual(levelSpec(k).news, news, `${news} is only new once`);
+  // after the tutorial, every level has at least one rule beyond plain pouring
+  for (let n = 3; n <= 600; n++) {
+    const s = levelSpec(n);
+    assert.ok(s.mystery || s.locks || s.frozen || s.limit || s.timed || s.hard, `level ${n} has a twist`);
+  }
+  // bosses every 10 levels, speed rounds every 7
+  for (let n = 10; n <= 600; n += 10) assert.ok(levelSpec(n).boss && levelSpec(n).mystery && levelSpec(n).locks && levelSpec(n).frozen, `level ${n} is a royal feast`);
+  let speeds = 0;
+  for (let n = 1; n <= 100; n++) if (levelSpec(n).speed) speeds++;
+  assert.ok(speeds >= 10, 'plenty of speed rounds');
+  // later levels stack more rules
+  const count = (s) => (s.mystery ? 1 : 0) + s.locks + s.frozen + (s.limit ? 1 : 0) + (s.timed ? 1 : 0);
+  const avg = (a, b) => {
+    let t = 0;
+    for (let n = a; n <= b; n++) t += count(levelSpec(n));
+    return t / (b - a + 1);
+  };
+  console.log(`  rules per level: 21–40 ${avg(21, 40).toFixed(2)}, 61–120 ${avg(61, 120).toFixed(2)}, 200–400 ${avg(200, 400).toFixed(2)}`);
+  assert.ok(avg(200, 400) > avg(21, 40), 'more rules stack up later');
+});
+
+test('the daily puzzle always has a twist', () => {
+  const d = dailyInfo('2026-12-18');
+  assert.equal(d.rules.mystery, true);
+  assert.equal(d.rules.locks.length, 1);
+});
+
+test('following hint after hint always finishes the level (and fits a move limit)', () => {
+  for (let level = 1; level <= 120; level++) {
+    const info = levelInfo(level);
+    let b = info.board;
+    let moves = 0;
+    while (!isSolved(b)) {
+      const m = hintFor(b, info.rules, moves);
+      assert.ok(m, `level ${level}: a hint at move ${moves}`);
+      const r = pour(b, m[0], m[1], info.rules, moves);
+      assert.ok(r.amount > 0, `level ${level}: the hint is a legal pour`);
+      b = r.board;
+      moves++;
+      assert.ok(moves <= info.par * 2, `level ${level}: hints never go round in circles`);
+    }
+    if (info.rules.moveLimit) assert.ok(moves <= info.rules.moveLimit, `level ${level}: hints fit the move limit (${moves} / ${info.rules.moveLimit})`);
+  }
 });

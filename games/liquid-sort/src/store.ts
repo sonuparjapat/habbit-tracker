@@ -15,6 +15,7 @@ export type Save = {
   settings: Settings;
   glass: number; // chosen glass style (index into GLASSES)
   theme: number; // chosen stall theme (index into THEMES)
+  seen: string[]; // new ideas whose intro card has been shown (mystery, lock, …)
 };
 
 const KEY = 'sharbat_save_v1';
@@ -24,6 +25,7 @@ const fresh = (): Save => ({
   daily: { last: null, streak: 0, best: 0 },
   glass: 0,
   theme: 0,
+  seen: [],
   settings: { music: true, sound: true, vibration: true, symbols: false, screen: 'upright' },
 });
 
@@ -105,6 +107,10 @@ export const totalStars = (s: Save) => Object.values(s.stars).reduce((a, b) => a
 
 /** Stall items open when the player has collected enough stars. */
 export const itemOpen = (save: Save, needStars: number) => totalStars(save) >= needStars;
+/** Remember that a new idea's intro card was shown, so it shows only once. */
+export function markSeen(news: string) {
+  if (!state.seen.includes(news)) set({ ...state, seen: [...state.seen, news] });
+}
 export function chooseGlass(i: number) {
   set({ ...state, glass: i });
 }

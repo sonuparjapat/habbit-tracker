@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeOut, ZoomIn } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Confetti } from '../components/Confetti';
 import { Glass } from '../components/Glass';
 import { Btn, IconBtn, Screen, T, Overlay, Sides, TurnBtn } from '../components/ui';
-import { canPour, dailyInfo, extendedLimit, isComplete, isSolved, levelInfo, pour, prepareLevel, solve, starsFor, type Board, type LevelInfo, type Move } from '../engine/puzzle';
+import { blocked, canPour, dailyInfo, extendedLimit, hintFor, isComplete, isSolved, levelInfo, pour, prepareLevel, starsFor, type Board, type LevelInfo, type Move, type News, type Rules } from '../engine/puzzle';
 import { play, vibrate } from '../sound';
-import { finishDaily, finishLevel, getSave, todayKey, totalStars, useSave } from '../store';
-import { C, FONT, GLASSES, THEMES } from '../theme';
+import { finishDaily, finishLevel, getSave, markSeen, todayKey, totalStars, useSave } from '../store';
+import { C, FLAVOURS, FONT, GLASSES, THEMES } from '../theme';
 
 /** What is being played: a numbered level or today's daily puzzle. */
 export type Puzzle = { kind: 'level'; level: number } | { kind: 'daily' };
@@ -36,6 +36,25 @@ export function GameScreen(props: Props) {
   return <Play {...props} info={info} />;
 }
 
+/** The card that introduces a new idea, shown once before the level that brings it. */
+const NEWS: Record<News, { icon: string; title: string; text: string; colors: [string, string] }> = {
+  mystery: { icon: '❓', title: 'Mystery layers', text: 'Only the top of each glass shows. Pour off the top to find out what hides below!', colors: ['#8E5BB5', '#5B3A7A'] },
+  lock: { icon: '🔒', title: 'Locked glass', text: 'A chained glass opens when you serve a full glass of the flavour on its padlock.', colors: ['#7C8494', '#4E5563'] },
+  frozen: { icon: '❄', title: 'Frozen glass', text: 'The ice melts as you play. Count the moves on it: it opens when it reaches 0.', colors: ['#4BA3E3', '#2A6FB8'] },
+  timed: { icon: '⏱', title: 'Beat the clock', text: 'Serve every glass before time runs out. The clock waits for your first tap, so plan first!', colors: ['#FF8A3D', '#E0522B'] },
+  limit: { icon: '🎯', title: 'Move limit', text: 'Only so many pours allowed. Every move counts: think before you pour!', colors: ['#EC4A74', '#B92557'] },
+  boss: { icon: '👑', title: 'Royal Feast!', text: 'The Maharaja’s order: more flavours, hidden layers, a lock AND ice. Every 10th level is a feast!', colors: ['#F2B01E', '#C97A0B'] },
+  locks2: { icon: '🔒🔒', title: 'Double lock', text: 'Two locked glasses now. Work out which flavour to serve first!', colors: ['#7C8494', '#4E5563'] },
+  speed: { icon: '⚡', title: 'Speed round', text: 'A small board and a short clock. Pour fast!', colors: ['#FFC83D', '#F08A00'] },
+  frozen2: { icon: '❄❄', title: 'Deep freeze', text: 'Two frozen glasses on a Hard level. Use the open glasses well while the ice melts.', colors: ['#4BA3E3', '#2A6FB8'] },
+};
+
+/** Moves allowed on this try: each try that ran out of moves gives 3 more, so a level never becomes impossible. */
+const movesAllowed = (cap: number | null, tries: number) => (cap === null ? null : cap + 3 * tries);
+
+/** The hidden layers of every glass at the start: all but the top one on a mystery level. */
+const startHidden = (board: Board, rules: Rules) => board.map((g) => (rules.mystery ? Math.max(0, g.length - 1) : 0));
+
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
@@ -45,8 +64,17 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   // Each "time's up" on this level gives the next try +25% time, so a level can never become impossible
   const [timesUp, setTimesUp] = useState(0);
   const limit = info.limit === null ? null : extendedLimit(info.limit, timesUp); // seconds, or null when not timed
+  const rules = info.rules;
+  const [outOfMoves, setOutOfMoves] = useState(0); // tries that ran out of moves on a move-limit level
+  const cap = movesAllowed(rules.moveLimit, outOfMoves);
   const [board, setBoard] = useState<Board>(start);
-  const [history, setHistory] = useState<Board[]>([]);
+  const [hidden, setHidden] = useState<number[]>(() => startHidden(start, rules));
+  const [history, setHistory] = useState<{ board: Board; hidden: number[] }[]>([]);
+  const [pop, setPop] = useState<{ text: string; color: string; k: number } | null>(null); // a short cheer: "Unlocked!", "Combo x2!"
+  const lastServe = useRef(-99); // the move of the last served glass (for combos)
+  const combo = useRef(0);
+  const spec = info.spec;
+  const [intro, setIntro] = useState<News | null>(() => (puzzle.kind === 'level' && spec?.news && !getSave().seen.includes(spec.news) ? spec.news : null));
   const [selected, setSelected] = useState<number | null>(null);
   const [moves, setMoves] = useState(0);
   const [used, setUsed] = useState({ usedHint: false, usedExtra: false });
@@ -63,7 +91,9 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   const leftRef = useRef(limit ?? 0);
   const [running, setRunning] = useState(false);
   const [active, setActive] = useState(true);
-  const lost = limit !== null && left === 0 && won === null;
+  const timeUp = limit !== null && left === 0 && won === null;
+  const movesUp = cap !== null && moves >= cap && won === null && !isSolved(board);
+  const lost = timeUp || movesUp;
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
@@ -84,7 +114,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     return () => clearInterval(id);
   }, [limit, running, won, active]);
 
-  const title = puzzle.kind === 'daily' ? 'Daily sharbat' : `Level ${puzzle.level}`;
+  const title = puzzle.kind === 'daily' ? 'Daily sharbat' : spec?.boss ? `👑 Level ${puzzle.level}` : `Level ${puzzle.level}`;
 
   // Lay the glasses out in 1–3 rows so they always fit the screen
   const n = board.length;
@@ -112,7 +142,19 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
 
   // Levels 1–2 teach the game: the next good pour glows (this never costs a star)
   const tutorial = puzzle.kind === 'level' && puzzle.level <= 2;
-  const guide = useMemo(() => (tutorial && won === null ? (solve(board, 20000)?.[0] ?? null) : null), [tutorial, board, won]);
+  const guide = useMemo(() => (tutorial && won === null ? hintFor(board, rules, moves, 20000) : null), [tutorial, board, won, rules, moves]);
+
+  // dev web builds only: lets the browser play-test robot read the board (never in a phone build)
+  useEffect(() => {
+    if (__DEV__ && Platform.OS === 'web') (globalThis as Record<string, unknown>).__sort = { board, rules, moves, hintFor, won, lost, intro };
+  });
+
+  const cheers = useRef(0); // a new number for each cheer, so it pops in again
+  const cheer = (text: string, color: string) => {
+    cheers.current += 1;
+    setPop({ text, color, k: cheers.current });
+    setTimeout(() => setPop((p) => (p && p.text === text ? null : p)), 1400);
+  };
 
   const restart = () => {
     if (pouring) return;
@@ -120,7 +162,12 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     const nextTimesUp = lost ? timesUp + 1 : timesUp;
     const nextLimit = info.limit === null ? 0 : extendedLimit(info.limit, nextTimesUp);
     setTimesUp(nextTimesUp);
+    if (movesUp) setOutOfMoves(outOfMoves + 1);
     setBoard(start);
+    setHidden(startHidden(start, rules));
+    setPop(null);
+    lastServe.current = -99;
+    combo.current = 0;
     setHistory([]);
     setSelected(null);
     setMoves(0);
@@ -132,6 +179,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     setRunning(false);
   };
   const nextTryLimit = info.limit === null ? 0 : extendedLimit(info.limit, timesUp + 1);
+  const nextTryMoves = movesAllowed(rules.moveLimit, outOfMoves + 1);
 
   const win = (flags: typeof used, finalMoves: number) => {
     const stars = starsFor({ moves: finalMoves, par: info.par, ...flags });
@@ -151,6 +199,19 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     if (limit && !running) setRunning(true);
     setNotice(null);
     setHint(null);
+    // a locked or frozen glass can't be picked up or poured into: say why
+    if (blocked(board, i, rules, moves)) {
+      const lock = rules.locks.find((l) => l.glass === i && blocked(board, i, { ...rules, frozen: [] }, moves));
+      setShake({ index: i, n: shake.n + 1 });
+      vibrate.tap();
+      setSelected(null);
+      if (lock) setNotice(`🔒 Locked: serve a full glass of ${FLAVOURS[lock.flavour].name} to open it`);
+      else {
+        const f = rules.frozen.find((x) => x.glass === i);
+        setNotice(`❄ Frozen: melts in ${(f?.moves ?? 0) - moves} more move${(f?.moves ?? 0) - moves === 1 ? '' : 's'}`);
+      }
+      return;
+    }
     if (selected === null) {
       if (board[i].length === 0 || isComplete(board[i])) return;
       play('tap');
@@ -162,9 +223,11 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
       setSelected(null);
       return;
     }
-    if (canPour(board, selected, i)) {
+    if (canPour(board, selected, i, rules, moves)) {
       const from = selected;
-      const { board: next } = pour(board, from, i);
+      const { board: next } = pour(board, from, i, rules, moves);
+      // pouring off the top of a glass uncovers its mystery layers one by one
+      const nextHidden = hidden.map((h, k) => Math.min(h, Math.max(0, next[k].length - 1)));
       const col = (k: number) => k % perRow;
       const nextMoves = moves + 1;
       setPouring({ from, to: i, flavour: board[from][board[from].length - 1], dir: col(i) === col(from) ? 1 : Math.sign(col(i) - col(from)) });
@@ -173,17 +236,33 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
       vibrate.pour();
       // The liquid lands once the glass has tipped over
       setTimeout(() => {
-        setHistory((h) => [...h, board]);
+        setHistory((h) => [...h, { board, hidden }]);
         setBoard(next);
+        setHidden(nextHidden);
         setMoves(nextMoves);
+        if (hidden[from] > nextHidden[from]) play('tap'); // a mystery layer shows itself
         if (isComplete(next[i])) {
           play('done');
           vibrate.win();
           setServed((k) => k + 1);
           setTimeout(() => setServed(0), 1300); // the "Served!" badge shows for a moment
+          // serving glasses close together builds a combo
+          combo.current = nextMoves - lastServe.current <= 3 ? combo.current + 1 : 1;
+          lastServe.current = nextMoves;
+          if (combo.current >= 2) cheer(combo.current === 2 ? 'Double serve! 🔥' : `Combo x${combo.current}! 🔥`, '#FF6A2B');
         }
+        // a lock that opened, or ice that melted, with this move
+        const opened = rules.locks.some((l) => blocked(board, l.glass, rules, moves) && !blocked(next, l.glass, rules, nextMoves) && !rules.frozen.some((f) => f.glass === l.glass && nextMoves < f.moves));
+        const melted = rules.frozen.some((f) => f.moves === nextMoves);
+        if (opened) {
+          cheer('🔓 Unlocked!', '#2BB673');
+          play('done');
+        } else if (melted) cheer('❄ Ice melted!', '#3C8FD8');
         if (isSolved(next)) win(used, nextMoves);
-        else if (noMovesLeft(next)) setNotice('No pours left. Tap ↶ to undo or ⟳ to start again.');
+        else if (cap !== null && nextMoves >= cap) {
+          play('tap');
+          vibrate.win();
+        } else if (noMovesLeft(next, rules, nextMoves)) setNotice('No pours left. Tap ↶ to undo or ⟳ to start again.');
         setTimeout(() => setPouring(null), 170);
       }, 260);
       return;
@@ -201,7 +280,9 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   // Undo is allowed, but it counts as a move (so par stays a real challenge)
   const undo = () => {
     if (!history.length || pouring || lost) return;
-    setBoard(history[history.length - 1]);
+    const last = history[history.length - 1];
+    setBoard(last.board);
+    setHidden(last.hidden);
     setHistory((h) => h.slice(0, -1));
     setMoves((m) => m + 1);
     setSelected(null);
@@ -210,22 +291,23 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
 
   const addGlass = () => {
     if (used.usedExtra || pouring || lost) return;
-    setHistory((h) => [...h, board]);
+    setHistory((h) => [...h, { board, hidden }]);
     setBoard([...board, []]);
+    setHidden([...hidden, 0]);
     setUsed((u) => ({ ...u, usedExtra: true }));
     setSelected(null);
   };
 
   const showHint = () => {
     if (pouring || lost) return;
-    const path = solve(board, 60000);
-    if (!path || !path.length) {
+    const next = hintFor(board, rules, moves);
+    if (!next) {
       setNotice('This position can’t be solved. Tap ↶ to undo or ⟳ to start again.');
       return;
     }
     setUsed((u) => ({ ...u, usedHint: true }));
     setSelected(null);
-    setHint(path[0]);
+    setHint(next);
   };
 
   const nextLevel = puzzle.kind === 'level' ? puzzle.level + 1 : Math.max(1, save.unlocked);
@@ -258,7 +340,13 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
       </View>
 
       <View style={styles.badges}>
-        {info.hard ? <Text style={[styles.badge, styles.hard]}>Hard level</Text> : null}
+        {spec?.boss ? <Text style={[styles.badge, styles.boss]}>👑 Royal Feast</Text> : info.hard ? <Text style={[styles.badge, styles.hard]}>Hard level</Text> : null}
+        {spec?.speed ? <Text style={[styles.badge, styles.speed]}>⚡ Speed</Text> : null}
+        {cap !== null ? (
+          <Text style={[styles.badge, cap - moves <= 3 ? styles.low : styles.timer]} accessibilityLabel={`${cap - moves} moves left`}>
+            🎯 {Math.max(0, cap - moves)} left
+          </Text>
+        ) : null}
         {served > 0 && won === null ? (
           <Animated.Text key={served} entering={ZoomIn.springify()} exiting={FadeOut.duration(250)} style={[styles.badge, styles.served]}>
             Served! ✨
@@ -276,6 +364,11 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         }
         board={
       <View style={styles.board}>
+        {pop ? (
+          <Animated.Text key={pop.k} entering={ZoomIn.springify()} exiting={FadeOut.duration(250)} pointerEvents="none" style={[styles.pop, { backgroundColor: pop.color }]}>
+            {pop.text}
+          </Animated.Text>
+        ) : null}
         {rows.map((row, r) => (
           <View key={r} style={{ alignItems: 'center' }}>
           <View style={[styles.row, { gap }]}>
@@ -290,6 +383,12 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
                 tilt={pouring?.from === i ? pouring.dir : 0}
                 incoming={pouring?.to === i ? pouring.flavour : null}
                 look={save.glass}
+                hidden={hidden[i] ?? 0}
+                lock={(() => {
+                  const l = rules.locks.find((x) => x.glass === i);
+                  return l && blocked(board, i, { ...rules, frozen: [] }, moves) ? FLAVOURS[l.flavour].color : null;
+                })()}
+                frozen={Math.max(0, ...rules.frozen.filter((f) => f.glass === i).map((f) => f.moves - moves))}
                 shake={shake.index === i ? shake.n : 0}
                 symbols={save.settings.symbols}
                 onPress={() => tapGlass(i)}
@@ -317,7 +416,9 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
                 ? 'Tap the glowing glass to pick it up'
                 : 'Now tap the glowing glass to pour'
               : moves === 0
-                ? `Finish in ${info.par} moves or fewer for 3 stars`
+                ? cap !== null
+                  ? `Only ${cap} moves allowed! Par is ${info.par} for 3 stars`
+                  : `Finish in ${info.par} moves or fewer for 3 stars`
                 : ' ')}
       </Text>
 
@@ -391,13 +492,35 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
       {lost ? (
         <Overlay back="rgba(59,36,20,0.45)">
           <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>Time’s up!</Text>
+            <Text style={[T.h2, { textAlign: 'center' }]}>{timeUp ? 'Time’s up!' : 'Out of moves!'}</Text>
             <Text style={[T.body, { textAlign: 'center', marginVertical: 14 }]}>
-              So close. Plan your first few pours, then go: the clock only starts on your first tap.
-              {nextTryLimit > (limit ?? 0) ? `\nNext try: ${clock(nextTryLimit)} (more time)` : ''}
+              {timeUp
+                ? `So close. Plan your first few pours, then go: the clock only starts on your first tap.${nextTryLimit > (limit ?? 0) ? `\nNext try: ${clock(nextTryLimit)} (more time)` : ''}`
+                : `Every pour counts here. Look for the glass that frees the most layers first.\nNext try: ${nextTryMoves} moves (3 more)`}
             </Text>
             <Btn title="Try again" onPress={restart} />
             <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
+          </Animated.View>
+        </Overlay>
+      ) : null}
+      {intro ? (
+        <Overlay back="rgba(59,36,20,0.5)">
+          <Animated.View entering={ZoomIn.springify()} style={[styles.card, { paddingTop: 0 }]}>
+            <View style={[styles.ribbon, { paddingVertical: 18 }]}>
+              <LinearGradient colors={NEWS[intro].colors} style={StyleSheet.absoluteFill} />
+              <Text style={styles.newTag}>NEW!</Text>
+              <Text style={styles.introIcon}>{NEWS[intro].icon}</Text>
+              <Text style={styles.ribbonText}>{NEWS[intro].title}</Text>
+            </View>
+            <Text style={[T.body, { textAlign: 'center', marginVertical: 16, fontSize: 16 }]}>{NEWS[intro].text}</Text>
+            <Btn
+              title="Let’s pour!"
+              onPress={() => {
+                markSeen(intro);
+                setIntro(null);
+                play('tap');
+              }}
+            />
           </Animated.View>
         </Overlay>
       ) : null}
@@ -435,8 +558,10 @@ function Unlocks({ before, after }: { before: number; after: number }) {
 }
 
 /** True when there is no legal pour at all (the player is stuck). */
-function noMovesLeft(board: Board) {
-  for (let a = 0; a < board.length; a++) for (let b = 0; b < board.length; b++) if (canPour(board, a, b) && !(board[b].length === 0 && board[a].every((x) => x === board[a][0]))) return false;
+function noMovesLeft(board: Board, rules: Rules, moves: number) {
+  // a frozen glass will melt, so the player is never stuck while ice is still on the board
+  if (rules.frozen.some((f) => moves < f.moves)) return false;
+  for (let a = 0; a < board.length; a++) for (let b = 0; b < board.length; b++) if (canPour(board, a, b, rules, moves) && !(board[b].length === 0 && board[a].every((x) => x === board[a][0]))) return false;
   return true;
 }
 
@@ -467,6 +592,11 @@ const styles = StyleSheet.create({
   track: { height: 8, borderRadius: 4, backgroundColor: '#F1E4D8', overflow: 'hidden' },
   shelf: { height: 12, borderRadius: 4, marginTop: -4, overflow: 'hidden', boxShadow: '0 5px 8px rgba(90,50,20,0.25)' },
   shelfLip: { position: 'absolute', left: 0, right: 0, top: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.35)' },
+  boss: { backgroundColor: '#F2B01E', color: '#3B2414', fontFamily: FONT.bold },
+  speed: { backgroundColor: '#FFC83D', color: '#3B2414', fontFamily: FONT.bold },
+  pop: { position: 'absolute', top: 0, alignSelf: 'center', zIndex: 5, fontFamily: FONT.bold, fontSize: 18, color: '#FFFFFF', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', boxShadow: '0 4px 10px rgba(0,0,0,0.25)' },
+  newTag: { fontFamily: FONT.bold, fontSize: 12, color: '#3B2414', backgroundColor: '#FFE35A', paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', marginBottom: 6 },
+  introIcon: { fontSize: 46, marginBottom: 2 },
   served: { backgroundColor: '#2BB673', color: '#FFFFFF', fontFamily: FONT.bold },
   movesPill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 3, marginTop: 2, boxShadow: '0 2px 0 rgba(120,85,60,0.18)' },
   movesText: { fontFamily: FONT.bold, fontSize: 16, color: C.ink },

@@ -44,13 +44,16 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
               const current = n === save.unlocked;
               const stars = save.stars[String(n)] ?? 0;
               const spec = levelSpec(n); // cheap: doesn't build the level
-              const tag = spec.hard ? 'HARD' : spec.timed ? '⏱' : null;
+              // a badge for what makes the level special (the boss, speed round and Hard level win; else up to two rule icons)
+              const icons = [spec.timed && '⏱', spec.limit && '🎯', spec.mystery && '❓', spec.locks > 0 && '⛓', spec.frozen > 0 && '❄'].filter(Boolean).slice(0, 2).join('');
+              const tag = spec.boss ? '👑 FEAST' : spec.speed ? '⚡ SPEED' : spec.hard ? 'HARD' : icons || null;
+              const what = spec.boss ? ', royal feast' : spec.speed ? ', speed round' : spec.hard ? ', hard' : [spec.timed && 'timed', spec.limit && 'move limit', spec.mystery && 'mystery', spec.locks > 0 && 'locked glass', spec.frozen > 0 && 'frozen glass'].filter(Boolean).map((x) => `, ${x}`).join('');
               return (
                 <Pressable
                   key={n}
                   disabled={locked}
                   accessibilityRole="button"
-                  accessibilityLabel={`Level ${n}${spec.hard ? ', hard' : spec.timed ? ', timed' : ''}${locked ? ', locked' : `, ${stars} stars`}`}
+                  accessibilityLabel={`Level ${n}${what}${locked ? ', locked' : `, ${stars} stars`}`}
                   onPress={() => {
                     play('tap');
                     vibrate.tap();
@@ -64,7 +67,7 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                     </View>
                   ) : null}
                   {current ? <LinearGradient colors={['#FF8A5B', C.accent]} style={StyleSheet.absoluteFill} /> : null}
-                  {tag ? <Text style={[styles.tag, spec.hard ? styles.hardTag : { color: current ? '#FFFFFF' : C.soft }]}>{tag}</Text> : null}
+                  {tag ? <Text style={[styles.tag, spec.boss ? styles.bossTag : spec.speed ? styles.speedTag : spec.hard ? styles.hardTag : { color: current ? '#FFFFFF' : C.soft }]}>{tag}</Text> : null}
                   <Text style={[styles.num, { color: locked ? '#C9B6A6' : current ? '#FFFFFF' : C.ink }, stars > 0 && !current && styles.numOnFill]}>{locked ? '🔒' : n}</Text>
                   <Text style={[styles.cellStars, { color: current ? '#FFE4D8' : stars > 0 ? '#FFFFFF' : C.gold }]}>{locked ? ' ' : current ? 'PLAY' : '★'.repeat(stars) || ' '}</Text>
                 </Pressable>
@@ -85,6 +88,8 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   row: { flexDirection: 'row', gap: 10, height: ROW_H, paddingBottom: 10 },
   cell: { flex: 1, borderRadius: 18, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1.5, borderColor: 'rgba(120,85,60,0.12)', boxShadow: '0 3px 0 rgba(120,85,60,0.15)' },
+  bossTag: { color: '#3B2414', backgroundColor: '#F2B01E', borderRadius: 6, paddingHorizontal: 4, overflow: 'hidden', top: 3, right: 4 },
+  speedTag: { color: '#3B2414', backgroundColor: '#FFE35A', borderRadius: 6, paddingHorizontal: 4, overflow: 'hidden', top: 3, right: 4 },
   fill: { position: 'absolute', left: 0, right: 0, bottom: 0, opacity: 0.9 },
   numOnFill: { textShadowColor: 'rgba(255,255,255,0.95)', textShadowRadius: 4 },
   hardTag: { color: '#FFFFFF', backgroundColor: '#B93E1E', borderRadius: 6, paddingHorizontal: 4, overflow: 'hidden', top: 3, right: 4 },

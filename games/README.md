@@ -5,7 +5,7 @@ The master plan (roadmap, all game and app ideas, audience analysis): `studio-pl
 
 | # | Game | Folder | Status |
 |---|---|---|---|
-| 1 | Sharbat Sort | `liquid-sort/` | Built and checked. Waiting for: push, EAS build, phone test, Play closed test |
+| 1 | Sharbat Sort | `liquid-sort/` | Crazy pass 2026-12-28: mystery layers, locked + frozen glasses, move limits, Royal Feast every 10th level, speed rounds. Waiting for: phone test |
 | 2 | Gravity Room | `gravity-room/` | Built and checked (500+ levels). Waiting for: push, EAS build, phone test, Play closed test |
 | 3 | Chor Sipahi | `chor-sipahi/` | Built and checked (500+ tables, family mode). Waiting for: push, EAS build, phone test, Play closed test |
 | 4 | Echo Loop | `echo-loop/` | Built and checked (600 rooms, every par proven by the exact solver, daily room, share). Waiting for: push, EAS build, phone test, Play closed test |
