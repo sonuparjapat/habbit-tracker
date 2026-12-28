@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CASES, TRAINING, accuse, applyMark, caseFor, clearCache, dailyCase, emptyMarks, intro, isSolved, nextHint, nextMark, reveal, shapeOf, solve, starsFor, trainingCase, truth } from '../src/engine/alibi.ts';
+import { CASES, TRAINING, accuse, applyMark, caseFor, clearCache, dailyCase, emptyMarks, intro, isSolved, nextHint, nextMark, reveal, shapeOf, solve, twistsOf, starsFor, trainingCase, truth } from '../src/engine/alibi.ts';
 
 /** Is this clue true for a given answer? */
 function holds(cl, room, item, thief) {
@@ -161,4 +161,25 @@ test('the training case: clues are true, logic solves it, and the coach steps fi
   for (const k of ['sr', 'st', 'rt']) assert.ok(marks[k].every((v) => v !== 0), `grid ${k} complete`);
   assert.ok(TRAINING[TRAINING.length - 1].accuse);
   assert.ok(accuse(c, 2, 2, 0).solved, 'Cora, Ballroom, umbrella');
+});
+
+test('twists: something new on cases 3-19, a boss every 10th, and every liar clue is really false', () => {
+  for (let i = 3; i <= 19; i++) assert.ok(twistsOf(i).length > 0, `case ${i} has no twist`);
+  assert.deepEqual(twistsOf(1), []);
+  for (let i = 10; i <= 600; i += 10) assert.ok(twistsOf(i).includes('boss'), `case ${i} is not a boss`);
+  let liars = 0;
+  for (let i = 1; i <= 600; i++) {
+    const c = caseFor(i);
+    const want = c.tw.includes('liar2') ? 2 : c.tw.includes('liar') ? 1 : 0;
+    assert.equal(c.lies.length, want, `case ${i}: wrong number of lies`);
+    for (const k of c.lies) {
+      const lie = { ...c.clues[k], yes: !c.clues[k].yes };
+      assert.ok(!holds(lie, c.room, c.item, c.thief), `case ${i}: the liar's clue ${k + 1} is true`);
+      assert.ok(c.texts[k].startsWith('🤥'), `case ${i}: lie not marked`);
+      liars++;
+    }
+    if (c.tw.includes('clock')) assert.ok(c.limit >= 90 && c.limit % 15 === 0, `case ${i}: odd clock ${c.limit}`);
+    if (c.tw.includes('boss')) assert.ok(c.n >= Math.min(5, shapeOf(i).n + 1) && c.mode !== 'easy', `case ${i}: boss too easy`);
+  }
+  assert.ok(liars > 100);
 });

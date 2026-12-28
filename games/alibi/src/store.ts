@@ -12,7 +12,7 @@ import { DESKS, PENS } from './theme';
 export type Toggle = 'music' | 'sound' | 'vibration' | 'autoCross';
 export type Settings = Record<Toggle, boolean> & { screen: ScreenMode };
 /** A case being worked on: the grid marks, struck-out clues, and what it has cost so far. */
-export type Progress = { id: string; marks: Marks; struck: number[]; mistakes: number; hints: number; seconds: number };
+export type Progress = { id: string; marks: Marks; struck: number[]; mistakes: number; hints: number; seconds: number; tries?: number }; // tries: restarts after the clock ran out or a one-shot miss
 export type Save = {
   unlocked: number; // highest case number the player may open
   stars: Record<string, number>; // case number → best stars (1–3)

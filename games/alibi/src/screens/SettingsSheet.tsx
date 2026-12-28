@@ -73,7 +73,7 @@ export function SettingsSheet({ onClose, onTraining }: { onClose: () => void; on
           <Btn title="Play the training case" sub="A coach walks you through it (1 minute)" onPress={onTraining} style={{ marginTop: 10 }} />
           <Text style={[T.body, styles.para]}>
             Something precious has been stolen. Everyone in the case was in a different room and carried a different item, and one of them is the
-            thief. Every clue is true.{'\n\n'}Tap a square in the grid to mark ✕ (no), tap again for ✓ (yes), and again to clear it. Combine facts across
+            thief. Every clue is true, except the ones marked 🤥: they come from a witness who always lies, so the opposite is true.{'\n\n'}Tap a square in the grid to mark ✕ (no), tap again for ✓ (yes), and again to clear it. Combine facts across
             the grids: if a person was in a room, whatever you know about that room’s item is true of theirs. Tap a clue to cross it off.{'\n\n'}When
             you know who, where and with what, press Accuse. Solve with no hints and no wrong accusation for three stars. A hint shows the next logical step,
             or a wrong mark. Every case can be solved by logic alone, with exactly one answer.{'\n\n'}Every fifth case is Hard. The daily case is the same

@@ -53,6 +53,55 @@ export type Clue =
   | { k: 'cs'; s: number }; // Ava is not the thief
 
 export type Mode = 'easy' | 'medium' | 'hard';
+
+/**
+ * Case twists. liar / liar2: one or two statements come from a witness who ALWAYS lies (the shown sentence is false,
+ * its opposite is the real clue). clock: a countdown. dark: only one clue can be read at a time. oneshot: one wrong
+ * accusation loses the case. nohelp: no automatic crosses. crowd: an extra suspect early. boss: every 10th case.
+ */
+export type Twist = 'liar' | 'liar2' | 'clock' | 'dark' | 'oneshot' | 'nohelp' | 'crowd' | 'boss';
+
+const EARLY: Record<number, Twist[]> = {
+  3: ['liar'],
+  4: ['clock'],
+  5: ['dark'],
+  6: ['oneshot'],
+  7: ['crowd'],
+  8: ['liar', 'clock'],
+  9: ['nohelp'],
+  11: ['dark', 'liar'],
+  12: ['oneshot', 'clock'],
+  13: ['liar2'],
+  14: ['crowd', 'dark'],
+  15: ['liar'],
+  16: ['nohelp', 'oneshot'],
+  17: ['liar2', 'clock'],
+  18: ['crowd', 'oneshot'],
+  19: ['dark', 'liar2'],
+};
+export const isBoss = (num: number) => num > 0 && num % 10 === 0;
+const mixOf = (n: number) => (Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d) >>> 0) % 4096;
+const LATER: Twist[][] = [['liar'], ['clock'], ['dark'], ['oneshot'], ['nohelp'], ['liar2'], ['liar', 'clock'], ['dark', 'oneshot']];
+/** The twists of case `num` (none on cases 1-2, something new on 3-19, a boss every 10th, a mix later). */
+export function twistsOf(num: number): Twist[] {
+  if (num <= 2) return [];
+  if (isBoss(num)) return num === 10 ? ['boss', 'liar', 'clock'] : ['boss', num % 20 === 0 ? 'liar2' : 'liar', 'clock', ...(num >= 40 ? (['dark'] as Twist[]) : [])];
+  if (EARLY[num]) return EARLY[num];
+  const m = mixOf(num);
+  if (num % 5 === 0) return ['liar']; // Hard cases: a liar on top
+  return m % 4 === 0 && num > 60 ? [...LATER[m % LATER.length], ...LATER[(m >> 3) % 5]] : LATER[m % LATER.length];
+}
+
+/** A small picture for each twist (case list badges and the twist strip). */
+export const TWIST_ICON: Record<Twist, string> = { liar: '🤥', liar2: '🤥', clock: '⏳', dark: '🌑', oneshot: '🎯', nohelp: '✍️', crowd: '👥', boss: '👑' };
+/** The first case where a twist shows up (its "new!" card is shown there). */
+export function firstCaseWith(t: Twist): number {
+  for (let i = 1; i <= 600; i++) if (twistsOf(i).includes(t)) return i;
+  return 0;
+}
+
+/** The people who always lie (one per case at most). */
+const LIARS = ['Polly the parrot', 'the gossip next door', 'the shifty porter', 'the sleepy night guard', 'the rival detective', 'the fortune teller'];
 export type Suspect = { name: string; color: string; initial: string };
 export type Case = {
   id: string; // "12" or "daily-2026-12-19"
@@ -69,7 +118,16 @@ export type Case = {
   room: number[]; // the answer: room of each suspect
   item: number[]; // item of each suspect
   thief: number;
+  tw: Twist[];
+  /** Indexes of the clues shown as the liar's (false) statements. */
+  lies: number[];
+  liar: string;
+  /** Seconds on the case clock (0 = no clock). */
+  limit: number;
 };
+
+/** The opposite of a yes/no statement (what the liar says instead of the truth). */
+const flip = (cl: Clue): Clue | null => (cl.k === 'sr' || cl.k === 'st' || cl.k === 'rt' || cl.k === 'cr' || cl.k === 'ct' ? { ...cl, yes: !cl.yes } : null);
 
 // ---------- the grid and the reasoning ----------
 /** 0 = unknown, 1 = yes, -1 = no. sr[s*n+r], st[s*n+t], rt[r*n+t], c[s] (is s the thief?). */
@@ -347,15 +405,26 @@ function cast(n: number, rnd: Rng): Suspect[] {
   return out;
 }
 
-function makeCase(id: string, num: number, seed: number, n: number, mode: Mode, setting: Setting): Case {
+function makeCase(id: string, num: number, seed: number, n: number, mode: Mode, setting: Setting, tw: Twist[] = []): Case {
   const rnd = makeRng(seed);
   const rooms = shuffle(setting.rooms, rnd).slice(0, n);
   const items = shuffle(setting.items, rnd).slice(0, n);
   const suspects = cast(n, rnd);
   const treasure = setting.treasures[Math.floor(rnd() * setting.treasures.length)];
   const b = build(n, mode, rnd);
-  const c: Case = { id, number: num, n, mode, setting, suspects, rooms, items, treasure, clues: b.clues, texts: [], room: b.room, item: b.item, thief: b.thief };
+  const c: Case = { id, number: num, n, mode, setting, suspects, rooms, items, treasure, clues: b.clues, texts: [], room: b.room, item: b.item, thief: b.thief, tw, lies: [], liar: '', limit: 0 };
   c.texts = c.clues.map((cl, i) => clueText(c, cl, i));
+  // the liar: one or two yes/no clues are shown as their (false) opposite, said by someone who always lies
+  const lieCount = tw.includes('liar2') ? 2 : tw.includes('liar') ? 1 : 0;
+  if (lieCount) {
+    c.liar = LIARS[Math.floor(rnd() * LIARS.length)];
+    const can = shuffle(c.clues.flatMap((cl, i) => (flip(cl) ? [i] : [])), rnd);
+    c.lies = can.slice(0, lieCount).sort((x, y) => x - y);
+    for (const i of c.lies) c.texts[i] = `🤥 ${c.liar[0].toUpperCase()}${c.liar.slice(1)}: “${clueText(c, flip(c.clues[i])!, i)}”`;
+    if (!c.lies.length) c.tw = tw.filter((x) => x !== 'liar' && x !== 'liar2');
+  }
+  // a fair clock: about 20 s per clue and 20 s per suspect, plus a minute to read (rounded up to 15 s)
+  if (tw.includes('clock')) c.limit = Math.ceil((60 + c.clues.length * 20 + n * 20) / 15) * 15;
   return c;
 }
 
@@ -367,8 +436,12 @@ export function caseFor(num: number): Case {
   const id = String(num);
   let c = cache.get(id);
   if (!c) {
-    const { n, mode } = shapeOf(num);
-    c = makeCase(id, num, 0x9e3779b1 ^ (num * 2654435761), n, mode, settingOf(num));
+    const shape = shapeOf(num);
+    const tw = twistsOf(num);
+    // a crowd adds a fourth suspect early; a boss case has one more suspect than usual, and is hard
+    const n = tw.includes('boss') ? Math.min(5, shape.n + 1) : tw.includes('crowd') ? Math.max(4, shape.n) : shape.n;
+    const mode: Mode = !tw.includes('boss') ? shape.mode : n > shape.n && n >= 5 ? 'medium' : 'hard';
+    c = makeCase(id, num, 0x9e3779b1 ^ (num * 2654435761), n, mode, settingOf(num), tw);
     if (cache.size > 40) cache.clear();
     cache.set(id, c);
   }
@@ -431,6 +504,8 @@ function clueWords(c: Case, cl: Clue, i: number): string {
 export function whyText(c: Case, step: Step): string {
   switch (step.why.kind) {
     case 'clue':
+      // a lie: say what is really true
+      if (c.lies.includes(step.why.i)) return `Clue ${step.why.i + 1}: ${c.liar} always lies, so the opposite is true: ${clueText(c, c.clues[step.why.i], step.why.i)}`;
       return `Clue ${step.why.i + 1}: ${c.texts[step.why.i]}`;
     case 'one':
       return 'Each person was in exactly one room with exactly one item, and each room and item belongs to one person.';
@@ -541,6 +616,10 @@ export function trainingCase(): Case {
     room: [1, 0, 2],
     item: [1, 2, 0],
     thief: 2,
+    tw: [],
+    lies: [],
+    liar: '',
+    limit: 0,
   };
   return c;
 }

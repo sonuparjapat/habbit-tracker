@@ -73,7 +73,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.alibi',
     tagline: 'Read the clues, fill the grid and name the thief in 600 logic mystery cases.',
     ads: false,
-    updated: '19 December 2026',
+    updated: '28 December 2026',
   },
   {
     slug: 'quiltwork',

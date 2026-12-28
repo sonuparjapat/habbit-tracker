@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T, TurnBtn, useWide } from '../components/ui';
-import { CASES, PER_PAGE, settingOf, shapeOf } from '../engine/alibi';
+import { CASES, PER_PAGE, settingOf, shapeOf, TWIST_ICON, twistsOf } from '../engine/alibi';
 import { play, vibrate } from '../sound';
 import { solvedCount, useSave } from '../store';
 import { C, FONT } from '../theme';
@@ -62,12 +62,14 @@ export function CasesScreen({ onBack, onPlay }: Props) {
                     const now = n === save.unlocked;
                     const stars = save.stars[String(n)] ?? 0;
                     const hard = shapeOf(n).mode === 'hard';
+                    const tw = twistsOf(n);
+                    const badge = tw.length ? TWIST_ICON[tw[0]] : '';
                     return (
                       <Pressable
                         key={n}
                         disabled={locked}
                         accessibilityRole="button"
-                        accessibilityLabel={`Case ${n}${hard ? ', hard' : ''}${locked ? ', locked' : `, ${stars} stars`}`}
+                        accessibilityLabel={`Case ${n}${hard ? ', hard' : ''}${tw.includes('boss') ? ', boss case' : ''}${locked ? ', locked' : `, ${stars} stars`}`}
                         onPress={() => {
                           play('page');
                           vibrate.tap();
@@ -80,6 +82,7 @@ export function CasesScreen({ onBack, onPlay }: Props) {
                             <Text style={styles.tag}>HARD</Text>
                           </View>
                         ) : null}
+                        {badge ? <Text style={[styles.badge, locked && { opacity: 0.55 }]}>{badge}</Text> : null}
                         <Text style={[styles.num, { color: locked ? '#B9AFA1' : now ? '#FFFFFF' : C.ink }]}>{locked ? '🔒' : n}</Text>
                         <Text style={[styles.cellStars, { color: now ? '#FFFFFF' : C.gold }]}>{locked ? ' ' : now ? 'PLAY' : stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : ' '}</Text>
                       </Pressable>
@@ -110,5 +113,6 @@ const styles = StyleSheet.create({
   locked: { backgroundColor: 'rgba(255,255,255,0.45)', boxShadow: 'none' },
   num: { fontFamily: FONT.bold, fontSize: 19 },
   cellStars: { fontSize: 11, letterSpacing: 1, fontFamily: FONT.bold },
+  badge: { position: 'absolute', top: 2, right: 3, fontSize: 11 },
   tag: { fontSize: 8, fontFamily: FONT.bold, color: C.accent },
 });

@@ -8,6 +8,7 @@ Everything needed to publish **Alibi** (`com.ajay84sia.alibi`) by **Ajay84sia St
 - [ ] Link the game to Expo (one time): `cd games/alibi` → `npx eas-cli@latest init`
 - [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check:
   - solve cases 1–3; on case 3 make a wrong accusation and use a hint (stars drop, hint explains a step)
+  - cases 3–20: something new on every case, each with a NEW card the first time: a liar (3, 🤥 clues mean the opposite; a hint on one says what is really true), a clock (4, run it out → "Time is up", Try again gives 25% more time), blackout (5, tap a clue to read it, tap again to cross it off), one shot (6, a wrong accusation loses the case), a crowd of 4 (7), no automatic crosses (9), two lies (13) and a 👑 boss case at 10 and 20; the case list shows twist icons, also on locked cases
   - leave a case half-done, open a different case, close the app, reopen → both cases still have their marks
   - the daily case: solve it, it shows "Solved today" with the streak; Share opens the phone's share sheet
   - Office: after 12 stars the solved card says "New desk unlocked"; pick it in the Office and the background and grid paper change everywhere; tap a locked pen to preview it
@@ -36,13 +37,16 @@ Solve logic mysteries: who took it, where, and with what? 600 cases, free.
 Alibi is a logic mystery game. Something precious has vanished, and everyone has a story. Read the clues, fill in the clue grid and name the thief.
 
 🔍 WHO, WHERE AND WITH WHAT?
-Every suspect was in a different room and carried a different item. One of them is the thief. Every clue is true: work out where everyone was, what they had, and who took it.
+Every suspect was in a different room and carried a different item. One of them is the thief. Every clue is true, unless it comes from the liar: work out where everyone was, what they had, and who took it.
 
 ✓ ✕ THE CLUE GRID
 Tap to mark ✕ (no) and ✓ (yes). Combine facts across the grid to rule people out, and cross off clues as you use them.
 
 🧠 PURE LOGIC, NEVER A GUESS
 Every case has exactly one answer, and every case can be solved by logic alone. Our solver checks every single one.
+
+🤥 SOMETHING NEW IN EVERY CASE
+A witness who always lies (flip their words!), a ticking clock, a blackout where you can read only one clue at a time, one-shot accusations, no automatic crosses and crowded cases with extra suspects. Every 10th case is a boss case with several twists at once.
 
 💡 HINTS THAT TEACH
 Stuck? A hint shows the next logical step and the clue it comes from, or points out a wrong mark.

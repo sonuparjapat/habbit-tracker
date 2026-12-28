@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
 import { Grid, type Cell } from '../components/Grid';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn, useWide } from '../components/ui';
-import { accuse, applyMark, CASES, caseFor, dailyCase, intro, nextHint, nextMark, reveal, starsFor, TRAINING, trainingCase, type Case, type Marks } from '../engine/alibi';
+import { accuse, applyMark, CASES, caseFor, dailyCase, emptyMarks, firstCaseWith, intro, nextHint, nextMark, reveal, starsFor, TRAINING, trainingCase, truth, TWIST_ICON, type Case, type Marks, type Twist } from '../engine/alibi';
 import { play, vibrate } from '../sound';
 import { LinearGradient } from 'expo-linear-gradient';
 import { finishCase, finishDaily, getSave, markIntroSeen, progressFor, saveProgress, todayKey, totalStars, useSave, type Progress } from '../store';
@@ -14,6 +14,19 @@ export type Puzzle = { kind: 'case'; num: number } | { kind: 'daily' } | { kind:
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const copy = (p: Progress): Progress => JSON.parse(JSON.stringify(p)) as Progress;
+
+/** The "new!" card for each twist, shown on the first case that has it. */
+const NEWS: Record<Twist, { title: string; text: string }> = {
+  liar: { title: '🤥 A liar!', text: 'One witness ALWAYS lies. Their words are marked 🤥, and the opposite is true. "Ava was in the Kitchen" from a liar means Ava was NOT in the Kitchen.' },
+  liar2: { title: '🤥🤥 Two lies', text: 'The liar talks twice now. Flip BOTH of their statements before you use them.' },
+  clock: { title: '⏳ Against the clock', text: 'The thief is getting away! Close the case before the clock runs out. Run out and you start again with 25% more time.' },
+  dark: { title: '🌑 Blackout', text: 'The lights are out. You can read only ONE clue at a time: tap a clue to shine your torch on it. Remember what you read!' },
+  oneshot: { title: '🎯 One shot', text: 'You get ONE accusation. A wrong one and the thief walks free, so you start the case again. Be sure first!' },
+  nohelp: { title: '✍️ No helpers', text: 'No automatic crosses in this case. When you mark ✓, cross out the rest of the row and column yourself.' },
+  crowd: { title: '👥 A crowd', text: 'More suspects tonight! A bigger grid, so take it one clue at a time.' },
+  boss: { title: '👑 Boss case', text: 'The big one: more suspects, a liar AND a clock. Crack it to earn your badge!' },
+};
+const TWIST_NAME: Record<Twist, string> = { liar: 'Liar', liar2: 'Two lies', clock: 'Clock', dark: 'Blackout', oneshot: 'One shot', nohelp: 'No helpers', crowd: 'Crowd', boss: 'Boss' };
 
 /** One case: read the clues, fill in the grid, then accuse who, where and with what. */
 type Props = { puzzle: Puzzle; onBack: () => void; onNext: (num: number) => void; onTraining: () => void };
@@ -43,9 +56,20 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ink = PENS[save.pen] ?? PENS[0];
   const [starsBefore] = useState(() => totalStars(getSave())); // to celebrate what this case opens
+  // ---------- twists ----------
+  const has = (t: Twist) => c.tw.includes(t);
+  // new twists: a card on the first case that has them (until that case is solved once)
+  const [news, setNews] = useState<Twist[]>(() =>
+    puzzle.kind === 'case' && !getSave().stars[String(puzzle.num)] ? c.tw.filter((t) => firstCaseWith(t) === puzzle.num && !(t === 'liar' && c.tw.includes('liar2'))) : [],
+  );
+  const [torch, setTorch] = useState<number | null>(null); // blackout: the one clue you can read
+  // the clock: 25% more time after every restart, so it is always fair
+  const limit = c.limit ? Math.round(c.limit * 1.25 ** (p.tries ?? 0)) : 0;
+  const left = limit ? Math.max(0, limit - p.seconds) : 0;
+  const lost: 'time' | 'shot' | null = solved ? null : limit && p.seconds >= limit ? 'time' : has('oneshot') && p.mistakes > 0 ? 'shot' : null;
 
   // the clock runs only while you are working on the case (not behind a card, not in the background)
-  const running = !solved && !intro1 && !paused && active;
+  const running = !solved && !intro1 && !paused && active && !news.length && !lost;
   // The latest progress, so the clock can save it. Saving must never happen inside a
   // setState updater: React runs those while drawing, and the save redraws App too.
   const pRef = useRef(p);
@@ -73,6 +97,17 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
     [],
   );
 
+  // the moment a case is lost (clock or one-shot), a sad sound once
+  useEffect(() => {
+    if (!lost) return;
+    play('bad');
+    vibrate.bad();
+  }, [lost]);
+  // a warning tick in the last 10 seconds
+  useEffect(() => {
+    if (limit && running && left > 0 && left <= 10) play('tap');
+  }, [left, limit, running]);
+
   const flash = (text: string) => {
     setNote(text);
     if (noteTimer.current) clearTimeout(noteTimer.current);
@@ -85,6 +120,37 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
     pRef.current = next;
     setP(next);
     if (!training) saveProgress(next);
+  };
+
+  // dev builds in a browser only: lets the test robot fill the grid, aim the accusation and skip time
+  useEffect(() => {
+    if (!__DEV__ || Platform.OS !== 'web') return;
+    const g = (k: 'sr' | 'st' | 'rt') => Array.from({ length: c.n * c.n }, (_, i) => truth(c, k, Math.floor(i / c.n), i % c.n));
+    (globalThis as unknown as { __alibi: unknown }).__alibi = {
+      c,
+      fill: () => change((q) => void (q.marks = { sr: g('sr'), st: g('st'), rt: g('rt') })),
+      aim: () => setPick({ who: c.thief, where: c.room[c.thief], what: c.item[c.thief] }),
+      miss: () => setPick({ who: (c.thief + 1) % c.n, where: c.room[c.thief], what: c.item[c.thief] }),
+      skip: (sec: number) => change((q) => void (q.seconds += sec)),
+    };
+  });
+
+  /** Start the case again (after the clock or a one-shot miss), with more time on the clock. */
+  const retry = () => {
+    setUndo([]);
+    setTorch(null);
+    setAccusing(false);
+    setHint(null);
+    setWrongMsg(null);
+    change((q) => {
+      q.marks = emptyMarks(c.n);
+      q.struck = [];
+      q.mistakes = 0;
+      q.hints = 0;
+      q.seconds = 0;
+      q.tries = (q.tries ?? 0) + 1;
+    });
+    play('page');
   };
 
   const tap = (cell: Cell) => {
@@ -108,7 +174,7 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
     if (hint && hint.cell.g === cell.g && hint.cell.a === cell.a && hint.cell.b === cell.b) setHint(null);
     // a ✓ crosses out the rest of its row and column when auto-cross is on (always on in training)
     change((q) => {
-      q.marks = applyMark(q.marks, n, cell.g, cell.a, cell.b, nv, save.settings.autoCross || training);
+      q.marks = applyMark(q.marks, n, cell.g, cell.a, cell.b, nv, (save.settings.autoCross && !has('nohelp')) || training);
     });
     play(nv === 1 ? 'check' : nv === -1 ? 'cross' : 'tap');
     vibrate.tap();
@@ -155,11 +221,24 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
       setWrongMsg('Not quite. Look at the grid: who has a ✓ under the Ballroom, and which thing is theirs?');
     } else {
       change((q) => void (q.mistakes += 1));
+      if (has('oneshot')) return; // the "case lost" card takes over
       play('bad');
       vibrate.bad();
       setWrongMsg(res.right === 2 ? 'Not quite: two of the three are right.' : res.right === 1 ? 'Not quite: only one of the three is right.' : 'None of the three is right. Check the clues again.');
     }
   };
+
+  // what the player beat, said on the win card
+  const cheers = solved
+    ? [
+        has('boss') ? '👑 Boss case cracked!' : null,
+        c.lies.length ? `🤥 You saw through ${c.lies.length > 1 ? 'two lies' : 'the lie'}!` : null,
+        limit ? `⏳ Beat the clock with ${clock(Math.max(0, limit - solved.seconds))} to spare!` : null,
+        has('dark') ? '🌑 Solved in the dark!' : null,
+        has('oneshot') ? '🎯 One shot, one hit!' : null,
+        has('nohelp') ? '✍️ No helpers needed!' : null,
+      ].filter((x): x is string => !!x)
+    : [];
 
   const share = () => {
     const stars = solved ? '⭐'.repeat(solved.stars) : '';
@@ -191,11 +270,21 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
             Step {Math.min(coach + 1, TRAINING.length)} of {TRAINING.length} · learn by doing
           </Text>
         ) : (
-          <View style={styles.chips} accessible accessibilityLabel={`${mode}, time ${clock(p.seconds)}${p.mistakes ? `, ${p.mistakes} wrong` : ''}`}>
-            <Text style={[styles.chipPill, c.mode === 'hard' && styles.hardPill]}>
-              {c.setting.icon} {mode}
-            </Text>
-            <Text style={styles.chipPill}>⏱ {clock(p.seconds)}</Text>
+          <View style={styles.chips} accessible accessibilityLabel={`${mode}, ${limit ? `${clock(left)} left` : `time ${clock(p.seconds)}`}${p.mistakes ? `, ${p.mistakes} wrong` : ''}`}>
+            {has('boss') ? (
+              <Text style={[styles.chipPill, styles.bossPill]} numberOfLines={1}>
+                👑 Boss
+              </Text>
+            ) : (
+              <Text style={[styles.chipPill, c.mode === 'hard' && styles.hardPill]} numberOfLines={1}>
+                {c.setting.icon} {mode}
+              </Text>
+            )}
+            {limit ? (
+              <Text style={[styles.chipPill, left <= 30 && styles.hurryPill]} numberOfLines={1}>⏳ {clock(left)}</Text>
+            ) : (
+              <Text style={styles.chipPill}>⏱ {clock(p.seconds)}</Text>
+            )}
             {p.mistakes ? <Text style={[styles.chipPill, { color: C.bad }]}>✕ {p.mistakes}</Text> : null}
           </View>
         )}
@@ -243,9 +332,21 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
 
   const clues = (
     <View style={styles.clues}>
-      <Text style={styles.cluesTitle}>Clues · tap one to cross it off</Text>
-      {c.texts.map((t, i) => {
+      {c.tw.length ? (
+        <View style={styles.twistRow}>
+          {c.tw.map((t) => (
+            <Text key={t} style={[styles.twistChip, t === 'boss' && styles.bossPill]}>
+              {TWIST_ICON[t]} {TWIST_NAME[t]}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {c.lies.length ? <Text style={styles.liarNote}>🤥 {c.liar[0].toUpperCase() + c.liar.slice(1)} always lies: the opposite of their words is true.</Text> : null}
+      <Text style={styles.cluesTitle}>{has('dark') ? 'Clues · tap one to shine your torch, tap again to cross it off' : 'Clues · tap one to cross it off'}</Text>
+      {c.texts.map((t0, i) => {
         const struck = p.struck.includes(i);
+        const hidden = has('dark') && torch !== i && !struck;
+        const t = hidden ? '🌑 · · · (tap to read)' : t0;
         const lit = training ? step?.clue === i : hint?.clue === i;
         return (
           <Pressable
@@ -253,14 +354,20 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
             accessibilityRole="button"
             accessibilityLabel={`Clue ${i + 1}: ${t}${struck ? ' (crossed off)' : ''}`}
             onPress={() => {
+              // blackout: the first tap only lights the clue up
+              if (hidden) {
+                setTorch(i);
+                play('page');
+                return;
+              }
               change((q) => {
                 q.struck = struck ? q.struck.filter((x) => x !== i) : [...q.struck, i];
               });
               play('tap');
             }}
-            style={[styles.clue, lit && styles.clueLit]}>
+            style={[styles.clue, lit && styles.clueLit, hidden && styles.clueDark, c.lies.includes(i) && !hidden && styles.clueLie]}>
             <Text style={styles.clueNum}>{i + 1}</Text>
-            <Text style={[styles.clueText, struck && styles.struck]}>{t}</Text>
+            <Text style={[styles.clueText, struck && styles.struck, hidden && { color: '#8A8296' }]}>{t}</Text>
           </Pressable>
         );
       })}
@@ -358,7 +465,7 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
       ) : null}
 
       {/* who, where, with what */}
-      {accusing ? (
+      {accusing && !lost ? (
         <Overlay back="rgba(20,18,30,0.55)">
           <Animated.View entering={ZoomIn.duration(220)} style={[styles.card, wide && styles.cardWide]}>
             <Text style={[T.h2, { textAlign: 'center' }]}>Make your accusation</Text>
@@ -398,7 +505,7 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
               <Btn key="a" title="Accuse!" disabled={pick.who < 0 || pick.where < 0 || pick.what < 0} onPress={submit} style={fill} />,
               <Btn key="k" title="Keep investigating" kind="light" onPress={() => setAccusing(false)} style={fill} />,
             )}
-            <Text style={[T.body, { textAlign: 'center', fontSize: 13, marginTop: 8 }]}>{training ? 'In training, a wrong guess costs nothing.' : 'A wrong accusation costs a star.'}</Text>
+            <Text style={[T.body, { textAlign: 'center', fontSize: 13, marginTop: 8 }]}>{training ? 'In training, a wrong guess costs nothing.' : has('oneshot') ? '🎯 One shot: a wrong accusation loses the case!' : 'A wrong accusation costs a star.'}</Text>
           </Animated.View>
         </Overlay>
       ) : null}
@@ -463,6 +570,11 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
               <Stat label="Hints" value={String(p.hints)} good={p.hints === 0} />
               <Stat label="Wrong" value={String(p.mistakes)} good={p.mistakes === 0} />
             </View>
+            {cheers.map((t) => (
+              <Text key={t} style={styles.cheer}>
+                {t}
+              </Text>
+            ))}
             {solved.stars < 3 ? <Text style={[T.body, { textAlign: 'center', fontSize: 13, marginTop: 6 }]}>No hints and no wrong accusation for 3 stars.</Text> : null}
             {UNLOCKS.filter((u) => u.stars > starsBefore && u.stars <= totalStars(save)).map((u) => (
               <Animated.View key={u.name} entering={ZoomIn.delay(700)} style={styles.unlock}>
@@ -475,6 +587,37 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
               <Btn key="s" title="Share" kind="light" onPress={share} style={fill} />,
               <Btn key="b" title={puzzle.kind === 'daily' ? 'Menu' : 'All cases'} kind="light" onPress={onBack} style={fill} />,
             )}
+          </Animated.View>
+        </Overlay>
+      ) : null}
+
+      {/* a new twist: explained once, on the first case that has it */}
+      {news.length && !intro1 && !solved ? (
+        <Overlay back="rgba(20,18,30,0.55)">
+          <Animated.View key={news[0]} entering={ZoomIn.duration(260)} style={[styles.card, wide && styles.cardWide]}>
+            <Text style={styles.newTag}>NEW!</Text>
+            <Text style={[T.h2, { textAlign: 'center' }]}>{NEWS[news[0]].title}</Text>
+            <Text style={[styles.rule, { textAlign: 'center' }]}>{NEWS[news[0]].text}</Text>
+            <Btn
+              title={news.length > 1 ? 'Next' : "Let's go!"}
+              onPress={() => {
+                setNews(news.slice(1));
+                play('page');
+              }}
+              style={{ marginTop: 14 }}
+            />
+          </Animated.View>
+        </Overlay>
+      ) : null}
+
+      {/* the clock ran out, or the one shot missed */}
+      {lost ? (
+        <Overlay back="rgba(20,18,30,0.6)">
+          <Animated.View entering={ZoomIn.duration(260)} style={[styles.card, wide && styles.cardWide]}>
+            <Text style={[T.h2, { textAlign: 'center' }]}>{lost === 'time' ? '⏳ Time is up!' : '🎯 Wrong person!'}</Text>
+            <Text style={[styles.rule, { textAlign: 'center' }]}>{lost === 'time' ? 'The thief slipped away into the night.' : 'The real thief laughs and walks out the door.'}</Text>
+            <Text style={[styles.rule, { textAlign: 'center' }]}>{limit ? `Try again with more time: ${clock(Math.round(c.limit * 1.25 ** ((p.tries ?? 0) + 1)))} on the clock.` : 'Try again: read every clue before you accuse.'}</Text>
+            {actions(<Btn key="r" title="Try again" onPress={retry} style={fill} />, <Btn key="b" title="All cases" kind="light" onPress={onBack} style={fill} />)}
           </Animated.View>
         </Overlay>
       ) : null}
@@ -529,6 +672,15 @@ function Choice({ on, label, onPress, dot }: { on: boolean; label: string; onPre
 }
 
 const styles = StyleSheet.create({
+  bossPill: { backgroundColor: '#3B2F5C', color: '#FFD86B' },
+  hurryPill: { backgroundColor: '#FCE3E1', color: '#B3261E' },
+  twistRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
+  twistChip: { fontFamily: FONT.bold, fontSize: 12, color: '#3B2F5C', backgroundColor: '#ECE6FA', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  liarNote: { fontFamily: FONT.bold, fontSize: 13, color: '#8A3B12', marginBottom: 6 },
+  clueDark: { backgroundColor: '#2A2536' },
+  clueLie: { borderWidth: 1.5, borderColor: '#E59A5C', borderStyle: 'dashed' },
+  cheer: { fontFamily: FONT.bold, fontSize: 14, color: '#3B2F5C', textAlign: 'center', marginTop: 4 },
+  newTag: { alignSelf: 'center', fontFamily: FONT.bold, fontSize: 12, color: '#FFFFFF', backgroundColor: C.accent, paddingHorizontal: 12, paddingVertical: 3, borderRadius: 999, overflow: 'hidden', marginBottom: 6, letterSpacing: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   sub: { fontFamily: FONT.semi, fontSize: 13, color: C.soft },
   legend: { backgroundColor: C.paper, borderRadius: 16, padding: 12, gap: 6, borderWidth: 1, borderColor: C.line },
