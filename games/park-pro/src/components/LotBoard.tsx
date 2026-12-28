@@ -25,6 +25,7 @@ type Props = {
   wide: boolean; // phone turned sideways: the lot is shown turned a quarter clockwise
   car: CarValues;
   trail: readonly Pose[] | null; // the glowing route of the coached level
+  coinsTaken?: readonly boolean[]; // bonus coins already picked up
 };
 
 /** Metres of pavement drawn around the car park (scenery only: the car never drives there). */
@@ -52,7 +53,7 @@ function rnd(id: string, i: number) {
  * parked cars of all kinds, cones, pillars, planters and kerbs, the glowing target bay, and your car.
  * Turned sideways, the whole board is turned a quarter (not mirrored), so steering left still turns left on screen.
  */
-export function LotBoard({ lot, px, wide, car, trail, skin }: Props) {
+export function LotBoard({ lot, px, wide, car, trail, skin, coinsTaken = [] }: Props) {
   const b = boardMetres(lot);
   const W = b.w * px, H = b.h * px;
   const outer = lotSize(lot, px, wide);
@@ -65,11 +66,42 @@ export function LotBoard({ lot, px, wide, car, trail, skin }: Props) {
           {trail ? <Trail trail={trail} px={px} /> : null}
           <TargetBay lot={lot} px={px} />
           <Things lot={lot} px={px} />
+          {lot.coins.map((c, i) => (coinsTaken[i] ? null : <Coin key={`coin${i}`} x={c.x} y={c.y} px={px} />))}
+          {lot.night ? <Night lot={lot} px={px} car={car} /> : null}
           <HoldRing lot={lot} px={px} hold={car.hold} />
           <PlayerCar lot={lot} px={px} car={car} skin={skin} />
         </View>
       </View>
     </View>
+  );
+}
+
+/** A bonus coin on the road: gold with a star. */
+function Coin({ x, y, px }: { x: number; y: number; px: number }) {
+  const d = Math.max(14, px * 1.1);
+  return (
+    <View style={{ position: 'absolute', left: x * px - d / 2, top: y * px - d / 2, width: d, height: d, borderRadius: d, backgroundColor: '#FFC83D', borderWidth: Math.max(2, d * 0.12), borderColor: '#C98A0B', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 8px rgba(255,200,61,0.9)' }} accessibilityLabel="Bonus coin">
+      <Text style={{ fontSize: d * 0.5, color: '#8A5A0B', fontWeight: '900', marginTop: -d * 0.04 }}>★</Text>
+    </View>
+  );
+}
+
+/**
+ * Night parking: darkness everywhere except a pool of headlight round your car and the lit target bay.
+ * Drawn as one huge dark ring with a clear middle that follows the car.
+ */
+function Night({ lot, px, car }: { lot: Lot; px: number; car: CarValues }) {
+  const light = 5 * px; // radius of what the headlights show
+  const dark = Math.max(lot.w, lot.h) * px * 2;
+  const size = (light + dark) * 2;
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: car.x.value * px - size / 2 }, { translateY: car.y.value * px - size / 2 }] }));
+  const b = lot.bay;
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: size, borderWidth: dark, borderColor: 'rgba(8,12,28,0.9)' }, style]} />
+      {/* the bay's own lights: a glowing frame in the dark */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: b.x * px, top: b.y * px, width: b.w * px, height: b.h * px, borderWidth: 3, borderColor: '#7CE3FF', borderRadius: 6, boxShadow: '0 0 14px rgba(124,227,255,0.9)' }} />
+    </>
   );
 }
 

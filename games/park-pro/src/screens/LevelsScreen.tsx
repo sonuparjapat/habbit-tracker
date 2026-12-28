@@ -1,6 +1,6 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T, TurnBtn, useWide } from '../components/ui';
-import { isHard, isTimed, LEVELS, PER_PAGE } from '../engine/park';
+import { extrasOf, isBoss, isHard, isTimed, LEVELS, PER_PAGE } from '../engine/park';
 import { play, vibrate } from '../sound';
 import { doneCount, useSave } from '../store';
 import { C, FONT } from '../theme';
@@ -65,6 +65,9 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                     const stars = save.stars[String(n)] ?? 0;
                     const hard = isHard(n);
                     const timed = isTimed(n);
+                    // the level's twist as a small icon (on locked tiles too, as a teaser)
+                    const ex = extrasOf(n);
+                    const icon = isBoss(n) ? '🚨' : ex.night ? '🌙' : ex.mirror ? '🪞' : ex.careful ? '🥚' : ex.coins ? '⭐' : '';
                                         return (
                       <Pressable
                         key={n}
@@ -78,6 +81,11 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                         }}
                         style={[styles.cell, locked ? styles.locked : now ? styles.current : null]}>
                         {hard ? <Text style={[styles.tag, { color: now ? '#FFFFFF' : C.bad }]}>HARD</Text> : timed ? <Text style={styles.tagIcon}>⏱</Text> : null}
+                        {icon ? (
+                          <Text style={styles.icon} allowFontScaling={false}>
+                            {icon}
+                          </Text>
+                        ) : null}
                         <Text style={[styles.num, { color: locked ? '#9AA6B2' : now ? '#FFFFFF' : C.ink }]}>{locked ? '🔒' : n}</Text>
                         <Text style={[styles.cellStars, { color: now ? '#DCEBFF' : C.gold }]}>{locked ? ' ' : '★'.repeat(stars) || ' '}</Text>
                       </Pressable>
@@ -106,4 +114,5 @@ const styles = StyleSheet.create({
   cellStars: { fontSize: 11, letterSpacing: 1 },
   tag: { position: 'absolute', top: 3, right: 6, fontSize: 8, fontFamily: FONT.bold },
   tagIcon: { position: 'absolute', top: 2, right: 5, fontSize: 10 },
+  icon: { position: 'absolute', top: 2, left: 5, fontSize: 10 },
 });

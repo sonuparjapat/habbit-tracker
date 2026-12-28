@@ -24,7 +24,7 @@ export const VEHICLES: Record<Vehicle, { len: number; wid: number; name: string;
 };
 
 /** New ideas, each explained by a card the first time it appears. */
-export type Twist = 'rows' | 'reverse' | 'timed' | 'side' | 'parallel' | 'van' | 'lanes' | 'truck' | 'pillars';
+export type Twist = 'rows' | 'reverse' | 'timed' | 'side' | 'parallel' | 'van' | 'lanes' | 'truck' | 'pillars' | 'coins' | 'night' | 'mirror' | 'careful' | 'boss';
 
 export type Lot = {
   id: string;
@@ -43,6 +43,11 @@ export type Lot = {
   news: Twist | null;
   par: number; // seconds for three stars (filled in from the level table)
   limit: number; // seconds allowed on timed levels (0 = no clock)
+  boss: boolean; // a Rush Hour: every 10th level
+  night: boolean; // night parking: only the headlights and the bay lights show (screen-only)
+  mirror: boolean; // mirror steering: the wheel turns the other way (screen-only)
+  /** Bonus coins on the robot's route (filled in from the level table). */
+  coins: { x: number; y: number }[];
 };
 
 // ---------- small helpers ----------
@@ -230,7 +235,31 @@ export const timeFor = (lot: Lot, tries: number) => Math.round(lot.limit * (1 + 
 export const LEVELS = 600;
 export const PER_PAGE = 20; // levels per chapter in the level list
 export const isHard = (num: number) => num > 5 && num % 5 === 0;
-export const isTimed = (num: number) => num >= 15 && num % 7 === 1 && !isHard(num);
+export const isBoss = (num: number) => num >= 10 && num % 10 === 0;
+/** Timed: level 6 brings the clock, then every 7th level, and every Rush Hour. */
+export const isTimed = (num: number) => num === 6 || (num >= 21 && num % 7 === 1 && !isHard(num)) || isBoss(num);
+
+/** A whole number from a level number, to mix the extra rules of later levels (the same on every phone). */
+const mixOf = (n: number) => (Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d) >>> 0) % 4096;
+/** The screen-only rules of a level: bonus coins, night, mirror steering, "not a scratch". */
+export function extrasOf(num: number): { coins: boolean; night: boolean; mirror: boolean; careful: boolean } {
+  const early: Record<number, Partial<ReturnType<typeof extrasOf>>> = {
+    4: { coins: true },
+    8: { night: true },
+    12: { mirror: true },
+    17: { careful: true },
+    18: { coins: true },
+    19: { mirror: true },
+  };
+  const out = { coins: false, night: false, mirror: false, careful: false };
+  if (num <= 20) return { ...out, ...early[num] };
+  if (isHard(num)) return { ...out, coins: true }; // Hard levels are hard enough: just the coins
+  const m = mixOf(num);
+  const menu = ['coins', 'night', 'mirror', 'careful', 'coins'] as const;
+  const count = num < 60 ? 1 : 1 + (m % 2);
+  for (let k = 0; k < count; k++) out[menu[(m >> (k * 3 + 1)) % menu.length]] = true;
+  return out;
+}
 
 type Kind = 'open' | 'row' | 'side' | 'parallel';
 export type Spec = {
@@ -253,14 +282,41 @@ export function specOf(num: number, relax = 0, daily = false): Spec {
   const hard = isHard(num);
   const r10 = num % 10;
   let vehicle: Vehicle = num <= 30 ? 'hatch' : 'sedan';
-  if (num >= 81 && (r10 === 1 || r10 === 5 || r10 === 9)) vehicle = 'van';
-  if (num >= 141 && (r10 === 3 || r10 === 7)) vehicle = 'truck';
-  let kind: Kind = num <= 10 ? 'open' : 'row';
-  if (num >= 31 && num % 4 === 2 && !(hard && !daily)) kind = 'side'; // Hard levels are full rows, never a short side bay
-  if (num >= 41 && num % 5 === 3) kind = 'parallel';
-  const reverse = kind !== 'parallel' && kind !== 'open' && num >= 21 && (num % 3 === 0 || (num >= 200 && num % 2 === 0) || (hard && num >= 25));
-  const lanes = kind !== 'parallel' && num >= 101 && (num % 4 === 1 || (hard && !daily)); // Hard levels take the long way round
-  const pillars = num >= 201 && num % 6 === 4;
+  if (num >= 21 && (r10 === 1 || r10 === 5 || r10 === 9)) vehicle = 'van';
+  if (num >= 41 && (r10 === 3 || r10 === 7)) vehicle = 'truck';
+  let kind: Kind = num <= 2 ? 'open' : 'row';
+  if (num >= 21 && num % 4 === 2 && !(hard && !daily)) kind = 'side'; // Hard levels are full rows, never a short side bay
+  if (num >= 21 && num % 5 === 3) kind = 'parallel';
+  let reverse = kind !== 'parallel' && kind !== 'open' && num >= 21 && (num % 3 === 0 || (num >= 200 && num % 2 === 0) || (hard && num >= 25));
+  let lanes = kind !== 'parallel' && num >= 25 && (num % 4 === 1 || (hard && !daily && num >= 100)); // Hard levels take the long way round
+  let pillars = num >= 30 && num % 6 === 4;
+  // the first levels each bring something new (levels 1–2 teach the game)
+  const early: Record<number, { kind?: Kind; reverse?: boolean; lanes?: boolean; pillars?: boolean; vehicle?: Vehicle }> = {
+    5: { reverse: true },
+    7: { kind: 'side' },
+    9: { kind: 'parallel' },
+    10: { reverse: true },
+    11: { vehicle: 'van' },
+    13: { lanes: true },
+    14: { pillars: true },
+    16: { vehicle: 'truck' },
+    17: { kind: 'parallel' },
+    18: { lanes: true },
+    19: { kind: 'side' },
+    20: { reverse: true, lanes: true },
+  };
+  const e = num <= 20 && !daily ? early[num] : undefined;
+  if (e) {
+    kind = e.kind ?? kind;
+    vehicle = e.vehicle ?? vehicle;
+    reverse = e.reverse ?? (kind !== 'parallel' && kind !== 'open' ? false : false);
+    lanes = e.lanes ?? false;
+    pillars = e.pillars ?? false;
+  } else if (num <= 20 && !daily) {
+    reverse = false;
+    lanes = false;
+    pillars = false;
+  }
   const k = hard ? (daily ? 0.85 : 0.72) : 1; // Hard bays are much tighter
   const loose = 1 + relax * 0.15;
   const V = VEHICLES[vehicle];
@@ -281,7 +337,12 @@ export function specOf(num: number, relax = 0, daily = false): Spec {
 
 /** The first level each idea appears on, so its card shows there. */
 const FIRST: [Twist, (n: number) => boolean][] = [
+  ['boss', isBoss],
   ['rows', (n) => specOf(n).kind === 'row'],
+  ['coins', (n) => extrasOf(n).coins],
+  ['night', (n) => extrasOf(n).night],
+  ['mirror', (n) => extrasOf(n).mirror],
+  ['careful', (n) => extrasOf(n).careful],
   ['reverse', (n) => specOf(n).reverse],
   ['timed', isTimed],
   ['side', (n) => specOf(n).kind === 'side'],
@@ -456,10 +517,14 @@ export function buildLot(num: number, seed: number, relax = 0, idPrefix = 'L'): 
     tol: sp.tol,
     hard: isHard(num) && idPrefix === 'L',
     timed: isTimed(num) && idPrefix === 'L',
-    maxScratches: isHard(num) && idPrefix === 'L' ? 3 : 0,
+    maxScratches: idPrefix !== 'L' ? 0 : extrasOf(num).careful ? 1 : isHard(num) ? 3 : 0,
     news: idPrefix === 'L' ? newsFor(num) : null,
     par: 60,
     limit: 0,
+    boss: isBoss(num) && idPrefix === 'L',
+    night: extrasOf(num).night && idPrefix === 'L',
+    mirror: extrasOf(num).mirror && idPrefix === 'L',
+    coins: [],
   };
   return lot;
 }
@@ -714,7 +779,8 @@ export function robotDrive(lot: Lot, plan: Plan, maxTime = 180): { d: Drive; ok:
     let total = 0;
     for (const p of run) ends.push((total += Math.abs(p.ds)));
     // standing still: turn the wheel to the first move's angle
-    while (Math.abs(d.steer - run[0].steer) > 0.005 && d.time < maxTime) d = step(lot, d, run[0].steer, 0);
+    // (only while still driving: once parked or wrecked the clock stops, and this loop would never end)
+    while (Math.abs(d.steer - run[0].steer) > 0.005 && d.time < maxTime && d.state === 'driving') d = step(lot, d, run[0].steer, 0);
     let rolled = 0;
     while (d.time < maxTime && d.state === 'driving') {
       const left = total - rolled;
@@ -859,6 +925,11 @@ export function levelFor(num: number): Lot {
   const lot = buildLot(num, e.seed, e.relax);
   lot.par = e.par;
   lot.limit = lot.timed ? limitFrom(e.par) : 0;
+  if (extrasOf(num).coins && e.prims) {
+    // three bonus coins along the robot's own route, so a clean drive picks them up
+    const path = tracePlan(lot, unpackPrims(e.prims));
+    lot.coins = [0.3, 0.55, 0.8].map((f) => path[Math.min(path.length - 1, Math.floor(path.length * f))]).map((p) => ({ x: p.x, y: p.y }));
+  }
   cache.set(key, lot);
   return lot;
 }

@@ -13,9 +13,10 @@ Everything needed to publish **Park Pro** (`com.ajay84sia.parkpro`) by **Ajay84s
   - Garage (menu): the car turns on the showroom turntable; locked cars say how to earn them; a win that reaches a star goal shows NEW CAR UNLOCKED with Drive it, and trophy medals appear on the win card; the chosen car (and the cab of vans and lorries) is the one you drive
   - a scrape shakes the car park briefly
   - **Settings → Controls**: try Buttons (◀ ▶ + pedals), Joystick (point where to drive, point behind the car to reverse) and Tilt (tilt to steer + pedals). All four must drive well
-  - levels 1–10, a row level (11), a reverse park (21), side bays (34), parallel parking (43), a van (81), planter lanes (101), a lorry (143) and garage pillars (202). Touching anything flashes the car and counts a scratch
-  - a timed level (22, 29, 36…): let the clock run out once; the next try has 25% more time
+  - something new on every early level, each with its own card the first time: rows (3), bonus coins (4: drive over all three ⭐, the counter and a pop show), reverse in (5), timed (6), side bays (7), night parking (8: only the headlights and the glowing bay show), parallel (9), RUSH HOUR boss (10), van (11), mirror steering (12: left turns right, joystick too), planter lanes (13), pillars (14), lorry (16), "not a scratch" (17: one touch ends the try, the card says so). Touching anything flashes the car and counts a scratch
+  - a timed level (6, every rush hour, and 22, 29, 36…): let the clock run out once; the next try has 25% more time
   - a Hard level (every fifth): three scratches end the try
+  - the level list shows a small icon for each twist (🚨 🌙 🪞 🥚 ⭐), also on locked levels
   - Daily lot: park it, the streak shows, Share opens the phone's share sheet
   - tap the phone-icon button to turn the game sideways and back, on the menu, in a level and in the level list: nothing may overlap, the car park turns with the screen, and steering left still turns the car left. Sideways, the wheel sits on the left and the pedals on the right. With auto-rotate on, tilting the phone must NOT turn the screen
   - lock the phone in the middle of a level, unlock: the clock waited and the car did not move
@@ -44,8 +45,11 @@ Park Pro is a top-down parking challenge. Turn the wheel, ease on the pedals and
 🅿️ 600 PARKING LEVELS
 From an empty car park to tight garages. Every level is parked by our robot test driver before it ships, so each one can be done. The bays get tighter and the manoeuvres trickier as you go, with a Hard level every fifth.
 
-🚗 NEW CHALLENGES AS YOU GO
+🚗 SOMETHING NEW ON EVERY LEVEL
 Rows of parked cars, reversing in, parallel parking along the kerb, planter lanes to zig-zag through, garage pillars, vans and long lorries that swing wide, and timed levels with a fair clock (run out and the next try gets more time).
+
+🌙 CRAZY TWISTS
+Park at night with only your headlights. Drive a car with mirror steering, where left turns right. Grab bonus coins on the way to the bay. Park a brand-new car where a single scratch ends the try. And every 10th level is RUSH HOUR: a packed car park against the clock.
 
 🎮 DRIVE YOUR WAY
 A real steering wheel with accelerator and brake pedals you work at the same time, simple arrow buttons, a joystick where you just point where to go, or tilt the phone to steer. Pick in Settings.

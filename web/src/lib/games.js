@@ -81,7 +81,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.quiltwork',
     tagline: 'Fit fabric pieces into the hoop and stitch rows away in 600 block puzzle levels, endless mode and a daily quilt.',
     ads: false,
-    updated: '20 December 2026',
+    updated: '28 December 2026',
   },
   {
     slug: 'marblewood',
@@ -97,7 +97,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.parkpro',
     tagline: 'Steer, reverse and slide cars, vans and lorries into tight bays in 600 top-down parking levels, plus a daily lot.',
     ads: false,
-    updated: '20 December 2026',
+    updated: '28 December 2026',
   },
   {
     slug: 'leapline',

@@ -69,11 +69,37 @@ test('Hard levels are harder than the levels just before them', () => {
 });
 
 test('every new idea is introduced by a card on its first level', () => {
-  for (const tw of ['rows', 'reverse', 'timed', 'side', 'parallel', 'van', 'lanes', 'truck', 'pillars']) {
+  for (const tw of ['rows', 'reverse', 'timed', 'side', 'parallel', 'van', 'lanes', 'truck', 'pillars', 'coins', 'night', 'mirror', 'careful', 'boss']) {
     const n = m.twistLevel(tw);
-    assert.ok(n > 1 && n < 300, `${tw} at ${n}`);
+    assert.ok(n > 1 && n <= 20, `${tw} at ${n}: every idea arrives in the first 20 levels`);
     assert.equal(m.levelFor(n).news, tw);
   }
+});
+
+test('something new on every early level, bosses every 10th, twists keep mixing later', () => {
+  const sig = (n) => {
+    const l = m.levelFor(n);
+    const e = m.extrasOf(n);
+    return [l.vehicle, l.timed ? 'T' : '', l.boss ? 'B' : '', e.coins ? 'c' : '', e.night ? 'n' : '', e.mirror ? 'm' : '', e.careful ? 'k' : '', l.obstacles.length, l.news ?? ''].join('/');
+  };
+  const early = Array.from({ length: 18 }, (_, i) => sig(i + 3));
+  assert.equal(new Set(early).size, early.length, `levels 3-20 all differ: ${early.join(' | ')}`);
+  for (let n = 3; n <= 20; n++) {
+    const l = m.levelFor(n);
+    const e = m.extrasOf(n);
+    assert.ok(l.news || l.hard || l.boss || e.coins || e.night || e.mirror || e.careful, `level ${n} brings something`);
+  }
+  for (let n = 10; n <= m.LEVELS; n += 10) assert.ok(m.levelFor(n).boss && m.levelFor(n).timed, `level ${n} is a timed boss`);
+  // coins sit on the robot's route, so a clean drive can grab them all
+  for (let n = 1; n <= m.LEVELS; n++) {
+    const l = m.levelFor(n);
+    if (m.extrasOf(n).coins) {
+      assert.equal(l.coins.length, 3, `level ${n}: three coins`);
+      for (const c of l.coins) assert.ok(c.x >= 0 && c.y >= 0 && c.x <= l.w && c.y <= l.h, `level ${n}: coin inside the lot`);
+    } else assert.equal(l.coins.length, 0);
+  }
+  const late = Array.from({ length: 500 }, (_, i) => m.extrasOf(i + 101));
+  for (const k of ['night', 'mirror', 'careful', 'coins']) assert.ok(late.filter((e) => e[k]).length >= 40, `${k} keeps coming after level 100`);
 });
 
 test('physics: rests, drives, reverses, steers', () => {

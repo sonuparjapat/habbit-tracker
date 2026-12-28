@@ -28,6 +28,11 @@ const NEWS: Record<Twist, { title: string; text: string }> = {
   lanes: { title: '🌳 Planter lanes', text: 'Planters split the car park. Zig-zag through the gaps to reach your bay.' },
   truck: { title: '🚚 Lorries', text: 'A long lorry! It turns wide and its back swings out on corners. Take it slowly.' },
   pillars: { title: '🏛 Garage pillars', text: 'Concrete pillars stand between the bays, like in a garage. Mind your corners.' },
+  coins: { title: '⭐ Bonus coins', text: 'Three gold coins lie on the best route. Drive over them on your way to the bay. Grab all three for a perfect run!' },
+  night: { title: '🌙 Night parking', text: 'The lights are out! You only see what your headlights show, plus the glowing bay. Go slowly and remember where the cars are.' },
+  mirror: { title: '🪞 Mirror steering', text: 'This car is wired backwards: steer left and it turns right. Your brain will fight you. Take it slow!' },
+  careful: { title: '🥚 Not a scratch', text: 'A brand-new car! On this level a single scratch ends the try. Gentle on the pedals.' },
+  boss: { title: '🚨 Rush hour', text: 'Every 10th level is rush hour: a packed car park against the clock. Show what you have learned!' },
 };
 
 /** How many times each level was tried this session (timed levels give 25% more time per try). */
@@ -78,6 +83,16 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   const [tip, setTip] = useState(0);
   const [gear, setGear] = useState<'D' | 'R' | 'P'>('P');
   const coachRef = useRef({ tip: 0, moved: 0, routeAt: 0 });
+  // bonus coins picked up this try (the loop marks them; the screen draws what is left)
+  const coinsRef = useRef<boolean[]>([]);
+  const [coinsTaken, setCoinsTaken] = useState<boolean[]>([]);
+  const [pop, setPop] = useState<{ key: number; text: string } | null>(null);
+  const popKey = useRef(0);
+  useEffect(() => {
+    if (!pop) return;
+    const t = setTimeout(() => setPop(null), 1100);
+    return () => clearTimeout(t);
+  }, [pop]);
   const [notice, setNotice] = useState<Twist | null>(() => (mode.kind === 'level' && lot.news && !getSave().stars[String(num)] ? lot.news : null));
 
   const setSteer = useCallback((s: number) => {
@@ -133,8 +148,9 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
           // the lot is shown turned a quarter clockwise when sideways: turn the stick back
           const sx = wideRef.current ? inp.sy : inp.sx;
           const sy = wideRef.current ? -inp.sx : inp.sy;
-          ({ steer, throttle } = stickToDrive(before.pose, sx, sy, before.v));
-        }
+          // mirror steering: the stick's left/right is swapped too
+          ({ steer, throttle } = stickToDrive(before.pose, lot.mirror ? -sx : sx, sy, before.v));
+        } else if (lot.mirror) steer = -steer; // mirror steering: the wheel turns the other way
         if (pilotRef.current) started.current = true;
         if (!started.current && (Math.abs(throttle) > 0.05 || Math.abs(steer) > 0.05)) started.current = true; // the clock starts with the first touch
         if (started.current) {
@@ -173,6 +189,17 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
               setTip(c.tip);
             }
           }
+          // bonus coins: picked up when the car's middle passes within 1.4 m
+          lot.coins.forEach((c, i) => {
+            if (coinsRef.current[i] || Math.hypot(c.x - d.pose.x, c.y - d.pose.y) > 1.4) return;
+            coinsRef.current = lot.coins.map((_, k) => k === i || !!coinsRef.current[k]);
+            const got = coinsRef.current.filter(Boolean).length;
+            setCoinsTaken(coinsRef.current);
+            popKey.current += 1;
+            setPop({ key: popKey.current, text: got === lot.coins.length ? '⭐⭐⭐ All coins!' : `⭐ ${got}/${lot.coins.length}` });
+            play('tick');
+            vibrate.tap();
+          });
           driveRef.current = d;
           if (d.state === 'parked') setEnd('parked');
           else if (d.state === 'wrecked') setEnd('wrecked');
@@ -241,6 +268,9 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     input.current = { steer: 0, throttle: 0, sx: 0, sy: 0 };
     started.current = false;
     finished.current = false;
+    coinsRef.current = [];
+    setCoinsTaken([]);
+    setPop(null);
     cx.set(lot.start.x);
     cy.set(lot.start.y);
     ch.set(lot.start.h);
@@ -287,7 +317,13 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
         <Text style={[T.h2, wide && { fontSize: 19 }]} numberOfLines={1}>
           {title}
         </Text>
-        {lot.hard ? <Text style={[styles.hard, wide && { fontSize: 10, paddingVertical: 0 }]}>HARD</Text> : null}
+        {lot.boss ? (
+          <Text style={[styles.hard, styles.boss, wide && { fontSize: 10, paddingVertical: 0 }]}>🚨 RUSH HOUR</Text>
+        ) : lot.hard ? (
+          <Text style={[styles.hard, wide && { fontSize: 10, paddingVertical: 0 }]}>HARD</Text>
+        ) : null}
+        {lot.mirror ? <Text style={styles.twist}>🪞</Text> : null}
+        {lot.night ? <Text style={styles.twist}>🌙</Text> : null}
       </View>
       <TurnBtn />
     </View>
@@ -308,6 +344,12 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
         💥 {scratches}
         {lot.maxScratches ? <Text style={styles.par}> / {lot.maxScratches}</Text> : null}
       </Text>
+      {lot.coins.length ? (
+        <Text style={styles.infoText} accessibilityLabel={`${coinsTaken.filter(Boolean).length} of ${lot.coins.length} coins`}>
+          ⭐ {coinsTaken.filter(Boolean).length}
+          <Text style={styles.par}>/{lot.coins.length}</Text>
+        </Text>
+      ) : null}
       <View style={styles.gear} accessibilityLabel={gear === 'D' ? 'Driving forwards' : gear === 'R' ? 'Reversing' : 'Stopped'}>
         {(['D', 'P', 'R'] as const).map((g) => (
           <Text key={g} style={[styles.gearText, gear === g && { color: g === 'R' ? '#FF8A7A' : g === 'D' ? '#7CE3A4' : '#FFFFFF' }]}>
@@ -330,8 +372,13 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   const board = (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={shakeStyle}>
-        <LotBoard lot={lot} px={px} wide={wide} car={car} skin={skin} trail={coachOn && tip < TIPS.length ? trail : null} />
+        <LotBoard lot={lot} px={px} wide={wide} car={car} skin={skin} trail={coachOn && tip < TIPS.length ? trail : null} coinsTaken={coinsTaken} />
       </Animated.View>
+      {pop ? (
+        <Animated.Text key={pop.key} entering={ZoomIn.springify()} style={styles.pop} pointerEvents="none">
+          {pop.text}
+        </Animated.Text>
+      ) : null}
       {stick ? <FloatingStick setStick={setStick} active={running} /> : null}
     </View>
   );
@@ -356,7 +403,9 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     );
   } else if (end === 'wrecked') {
     card = (
-      <Card title="💥 Too many scratches" text={`Hard levels allow ${lot.maxScratches - 1} scratches at most. Slow down near the other cars and try again.`}>
+      <Card
+        title={lot.maxScratches === 1 ? '🥚 Scratched!' : '💥 Too many scratches'}
+        text={lot.maxScratches === 1 ? 'Not a single scratch is allowed on this level. Go gently and try again.' : `Hard levels allow ${lot.maxScratches - 1} scratches at most. Slow down near the other cars and try again.`}>
         <Btn title="Try again" onPress={restart} />
         <Btn title="All levels" kind="light" onPress={onLevels} />
       </Card>
@@ -375,7 +424,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
         stars={stars}
         time={time}
         reward={reward}
-        text={`${scratches} scratch${scratches === 1 ? '' : 'es'}${stars < 3 ? `\nFor three stars: no scratches, within ${fmt(lot.par)}.` : ''}`}>
+        text={`${scratches} scratch${scratches === 1 ? '' : 'es'}${lot.coins.length ? ` · ⭐ ${coinsTaken.filter(Boolean).length}/${lot.coins.length} coins` : ''}${stars < 3 ? `\nFor three stars: no scratches, within ${fmt(lot.par)}.` : ''}`}>
         {num < LEVELS ? <Btn title={`Level ${num + 1}`} onPress={() => onLevel(num + 1)} /> : null}
         <Btn title="Play again" kind="light" onPress={restart} />
         <Btn title="All levels" kind="light" onPress={onLevels} />
@@ -551,6 +600,9 @@ function Card({ title, text, children, stars, time, reward }: { title: string; t
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  boss: { backgroundColor: '#E0541E' },
+  twist: { fontSize: 16 },
+  pop: { position: 'absolute', top: '38%', alignSelf: 'center', fontFamily: FONT.bold, fontSize: 26, color: '#FFFFFF', backgroundColor: 'rgba(30,36,48,0.85)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, overflow: 'hidden' },
   hard: { fontFamily: FONT.bold, fontSize: 12, color: '#FFFFFF', backgroundColor: C.bad, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden', flexShrink: 0 },
   info: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: 'rgba(255,255,255,0.8)', borderRadius: 18, paddingLeft: 14, paddingRight: 4, paddingVertical: 2 },
   infoText: { fontFamily: FONT.bold, fontSize: 17, color: C.ink },
