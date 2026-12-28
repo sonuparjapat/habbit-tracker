@@ -45,13 +45,15 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
               const stars = save.stars[String(n)] ?? 0;
               const cleared = !locked && !current && stars > 0;
               const spec = levelSpec(n); // cheap: doesn't build the level
-              const tag = spec.hard ? 'HARD' : spec.timed ? '⏱' : null;
+              // a badge for what makes the level special (the big room and Hard level win; else up to two twist icons)
+              const icons = [spec.timed && '⏱', spec.limit && '🎯', spec.gems && '💎', spec.portals && '🌀', spec.crumbles && '🧱', spec.mirror && '🪞', spec.dark && '🔦'].filter(Boolean).slice(0, 2).join('');
+              const tag = spec.boss ? '👑 BIG' : spec.hard ? 'HARD' : icons || null;
               return (
                 <Pressable
                   key={n}
                   disabled={locked}
                   accessibilityRole="button"
-                  accessibilityLabel={`Level ${n}${spec.hard ? ', hard' : spec.timed ? ', timed' : ''}${locked ? ', locked' : `, ${stars} stars`}`}
+                  accessibilityLabel={`Level ${n}${spec.boss ? ', big room' : spec.hard ? ', hard' : [spec.timed && 'timed', spec.limit && 'turn limit', spec.gems && 'gems', spec.portals && 'portals', spec.crumbles && 'crumbling tiles', spec.mirror && 'mirror', spec.dark && 'lights out'].filter(Boolean).map((x) => `, ${x}`).join('')}${locked ? ', locked' : `, ${stars} stars`}`}
                   onPress={() => {
                     play('tap');
                     vibrate.tap();
@@ -64,8 +66,8 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                   ) : null}
                   {current ? <LinearGradient colors={['#5C9BFF', C.accent, '#1D57C0']} style={[StyleSheet.absoluteFill, { borderRadius: 18 }]} /> : null}
                   {tag ? (
-                    <View style={[styles.tagBox, spec.hard && styles.hardTag]}>
-                      <Text style={[styles.tag, { color: spec.hard ? '#FFFFFF' : cleared ? '#FFFFFF' : C.soft }]}>{tag}</Text>
+                    <View style={[styles.tagBox, spec.boss ? styles.bossTag : spec.hard && styles.hardTag]}>
+                      <Text style={[styles.tag, { color: spec.boss ? '#2A1A05' : spec.hard ? '#FFFFFF' : cleared ? '#FFFFFF' : C.soft }]}>{tag}</Text>
                     </View>
                   ) : null}
                   {locked ? (
@@ -101,6 +103,7 @@ const styles = StyleSheet.create({
   playTag: { fontFamily: FONT.bold, fontSize: 11, color: '#FFFFFF', letterSpacing: 1.5 },
   tagBox: { position: 'absolute', top: 3, right: 4, borderRadius: 6, paddingHorizontal: 4, zIndex: 2 },
   hardTag: { backgroundColor: '#B0172F' },
+  bossTag: { backgroundColor: '#F2B01E' },
   sub: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
   tag: { fontSize: 10, fontFamily: FONT.bold },
 });

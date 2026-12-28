@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeInDown, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
 import { Room, ROLL_MS_PER_CELL, TURN_MS } from '../components/Room';
 import { TurnControls } from '../components/TurnControls';
 import { Btn, IconBtn, Screen, T, Overlay, Sides, TurnBtn } from '../components/ui';
-import { dailyInfo, extendedLimit, levelInfo, prepareLevel, solve, starsFor, turnRoom, type LevelInfo, type State, type Turn } from '../engine/room';
+import { dailyInfo, extendedLimit, levelInfo, prepareLevel, solve, starsFor, turnRoom, type LevelInfo, type News, type State, type Turn } from '../engine/room';
 import { play, vibrate } from '../sound';
-import { finishDaily, finishLevel, getSave, todayKey, totalStars, useSave } from '../store';
+import { finishDaily, finishLevel, getSave, markSeen, todayKey, totalStars, useSave } from '../store';
 import { C, FONT, UNLOCKS } from '../theme';
 
 export type Puzzle = { kind: 'level'; level: number } | { kind: 'daily' };
@@ -31,6 +31,23 @@ export function GameScreen(props: Props) {
   return <Play {...props} info={info} />;
 }
 
+/** The card that introduces a new idea, shown once before the level that brings it. */
+const NEWS: Record<News, { icon: string; title: string; text: string; colors: [string, string] }> = {
+  gems: { icon: '💎', title: 'Gems', text: 'The hole stays shut until the marble has rolled over every gem. Grab them, then go for the hole!', colors: ['#2FC6E8', '#0F86B0'] },
+  spikes: { icon: '💥', title: 'Spikes', text: 'Red spiky mines break the marble. Picture where it will roll before every turn!', colors: ['#FF5A76', '#C8203F'] },
+  portals: { icon: '🌀', title: 'Portals', text: 'Roll into one portal and come out of the other, still rolling the same way.', colors: ['#B06BFF', '#6A2BD6'] },
+  timed: { icon: '⏱', title: 'Beat the clock', text: 'Reach the hole before time runs out. The clock waits for your first turn, so look first!', colors: ['#FF9A3D', '#E0612B'] },
+  crumble: { icon: '🧱', title: 'Crumbling tiles', text: 'Sandy tiles hold the marble once. After it rolls off, they turn to stone and block the way!', colors: ['#D9A45A', '#9C6E35'] },
+  crates: { icon: '📦', title: 'Crates', text: 'Crates fall too. Use them as walls, but don’t get boxed in!', colors: ['#C98A4E', '#8A5426'] },
+  limit: { icon: '🎯', title: 'Turn limit', text: 'Only so many turns allowed. Plan the whole route before you start!', colors: ['#4C8DFF', '#1D57C0'] },
+  boss: { icon: '👑', title: 'BIG ROOM!', text: 'Every 10th level: a bigger room with gems, portals and crumbling tiles, all at once.', colors: ['#F2B01E', '#C97A0B'] },
+  mirror: { icon: '🪞', title: 'Mirror room', text: 'The buttons are swapped! Left turns right and right turns left. Watch out!', colors: ['#7AD3C0', '#2E9A86'] },
+  dark: { icon: '🔦', title: 'Lights out', text: 'You can only see close to the marble. The hole still glows: find your way to it!', colors: ['#3A4470', '#161B36'] },
+};
+
+/** Turns allowed on this try: each try that ran out gives 2 more, so a level never becomes impossible. */
+const turnsAllowed = (cap: number | null, tries: number) => (cap === null ? null : cap + 2 * tries);
+
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
@@ -49,6 +66,20 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   const [broken, setBroken] = useState(false);
   const [bump, setBump] = useState(0); // the room squashes a little when the marble lands
   const [starsBefore] = useState(() => totalStars(getSave())); // for the "new in your jar" line on the win card
+  const spec = info.spec;
+  const mirror = !!spec?.mirror;
+  const [warp, setWarp] = useState<[number, number] | null>(null);
+  const [lightAt, setLightAt] = useState<number | null>(spec?.dark ? info.start.ball : null); // lights out: what the marble lights up
+  const [intro, setIntro] = useState<News | null>(() => (puzzle.kind === 'level' && spec?.news && !getSave().seen.includes(spec.news) ? spec.news : null));
+  const [pop, setPop] = useState<{ text: string; color: string; k: number } | null>(null);
+  const cheers = useRef(0);
+  const cheer = (text: string, color: string) => {
+    cheers.current += 1;
+    setPop({ text, color, k: cheers.current });
+    setTimeout(() => setPop((p) => (p && p.text === text ? null : p)), 1300);
+  };
+  const [outOfTurns, setOutOfTurns] = useState(0);
+  const cap = turnsAllowed(info.turnLimit, outOfTurns);
 
   // Timer (same fair rules as every game): starts on the first turn, pauses in the background, +25% after each time-up
   const [timesUp, setTimesUp] = useState(0);
@@ -57,7 +88,9 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   const leftRef = useRef(limit ?? 0);
   const [running, setRunning] = useState(false);
   const [active, setActive] = useState(true);
-  const lost = limit !== null && left === 0 && won === null;
+  const timeUp = limit !== null && left === 0 && won === null;
+  const turnsUp = cap !== null && moves >= cap && won === null && !busy && outcome !== 'win';
+  const lost = timeUp || turnsUp;
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
@@ -80,7 +113,14 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
   // Levels 1–2 teach the game: the right button glows (never costs a star)
   const tutorial = puzzle.kind === 'level' && puzzle.level <= 2;
   const guide = useMemo(() => (tutorial && won === null && !broken ? (solve(info.room, state)?.[0] ?? null) : null), [tutorial, won, broken, info.room, state]);
-  const glow = hint ?? guide;
+  // on a mirror level the buttons are swapped, so the glowing button is the other one
+  const glowTurn = hint ?? guide;
+  const glow = glowTurn === null ? null : mirror ? (-glowTurn as Turn) : glowTurn;
+
+  // dev web builds only: lets the browser play-test robot read the room (never in a phone build)
+  useEffect(() => {
+    if (__DEV__ && Platform.OS === 'web') (globalThis as Record<string, unknown>).__room = { info, state, moves, busy, won, lost, broken, intro, mirror, solve };
+  });
 
   const finish = (stars: number) => {
     if (puzzle.kind === 'daily') finishDaily();
@@ -91,8 +131,9 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     if (puzzle.kind === 'level') setTimeout(() => prepareLevel(puzzle.level + 1), 400);
   };
 
-  const doTurn = (t: Turn) => {
-    if (busy || won !== null || lost || broken) return;
+  const doTurn = (pressed: Turn) => {
+    if (busy || won !== null || lost || broken || intro) return;
+    const t = mirror ? (-pressed as Turn) : pressed; // a mirror room swaps the buttons
     if (limit && !running) setRunning(true);
     const step = turnRoom(info.room, state, t);
     const nextMoves = moves + 1;
@@ -106,6 +147,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     setState(step.state);
     setRoll(travel);
     setOutcome(step.outcome);
+    setWarp(step.warp);
     setMoves(nextMoves);
     setHint(null);
     setBusy(true);
@@ -115,6 +157,13 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     if (travel > 0) setTimeout(() => play('roll'), TURN_MS);
     setTimeout(() => {
       setBusy(false);
+      if (spec?.dark) setLightAt(step.state.ball);
+      // cheers for the new tiles
+      if (step.state.gems.length < state.gems.length) {
+        play('thud');
+        cheer(step.state.gems.length ? `💎 Gem! ${state.gems.length - step.state.gems.length > 1 ? 'x2 ' : ''}${step.state.gems.length} to go` : '💎 All gems! The hole is open', '#0FA3C4');
+      } else if (step.warp) cheer('🌀 Whoosh!', '#8A3FE0');
+      else if (step.state.crumbled.length > state.crumbled.length) cheer('🧱 Crumble!', '#B88A4A');
       if (step.outcome === 'win') finish(starsFor({ moves: nextMoves, par: info.par, usedHint }));
       else if (step.outcome === 'dead') {
         play('ouch');
@@ -134,6 +183,8 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     setHistory((h) => h.slice(0, -1));
     setState(prev.state);
     setTurns(prev.turns);
+    setWarp(null);
+    if (spec?.dark) setLightAt(prev.state.ball);
     setRoll(0);
     setOutcome('ok');
     setBroken(false);
@@ -145,7 +196,11 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     const nextTimesUp = lost ? timesUp + 1 : timesUp;
     const nextLimit = info.limit === null ? 0 : extendedLimit(info.limit, nextTimesUp);
     setTimesUp(nextTimesUp);
+    if (turnsUp) setOutOfTurns(outOfTurns + 1);
     setState(info.start);
+    setWarp(null);
+    setPop(null);
+    if (spec?.dark) setLightAt(info.start.ball);
     setTurns(0);
     setHistory([]);
     setMoves(0);
@@ -159,6 +214,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     setRunning(false);
   };
   const nextTryLimit = info.limit === null ? 0 : extendedLimit(info.limit, timesUp + 1);
+  const nextTryTurns = turnsAllowed(info.turnLimit, outOfTurns + 1);
 
   const showHint = () => {
     if (busy || lost || broken) return;
@@ -168,7 +224,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
     setHint(path[0]);
   };
 
-  const title = puzzle.kind === 'daily' ? 'Daily room' : `Level ${puzzle.level}`;
+  const title = puzzle.kind === 'daily' ? 'Daily room' : spec?.boss ? `👑 Level ${puzzle.level}` : `Level ${puzzle.level}`;
   const wide = width > height;
   const roomWidth = wide ? Math.min(height - 70, width * 0.48, 440) : Math.min(width - 48, height * 0.46, 440);
   const nextLevel = puzzle.kind === 'level' ? puzzle.level + 1 : Math.max(1, save.unlocked);
@@ -199,7 +255,19 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
       </View>
 
       <View style={styles.badges}>
-        {info.hard ? <Text style={[styles.badge, styles.hard]}>Hard level</Text> : null}
+        {spec?.boss ? <Text style={[styles.badge, styles.boss]}>👑 Big room</Text> : info.hard ? <Text style={[styles.badge, styles.hard]}>Hard level</Text> : null}
+        {mirror ? <Text style={[styles.badge, styles.mirror]}>🪞 Mirror</Text> : null}
+        {spec?.dark ? <Text style={[styles.badge, styles.dark]}>🔦 Lights out</Text> : null}
+        {state.gems.length || info.start.gems.length ? (
+          <Text style={[styles.badge, styles.gemBadge]} accessibilityLabel={`${info.start.gems.length - state.gems.length} of ${info.start.gems.length} gems`}>
+            💎 {info.start.gems.length - state.gems.length}/{info.start.gems.length}
+          </Text>
+        ) : null}
+        {cap !== null ? (
+          <Text style={[styles.badge, cap - moves <= 2 ? styles.low : styles.timer]} accessibilityLabel={`${cap - moves} turns left`}>
+            🎯 {Math.max(0, cap - moves)} left
+          </Text>
+        ) : null}
         {limit !== null ? (
           <Text style={[styles.badge, lowTime ? styles.low : styles.timer]} accessibilityLabel={`Time left ${left} seconds`}>
             ⏱ {clock(left)}
@@ -212,7 +280,12 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
         }
         board={
       <View style={styles.stage}>
-        <Room room={info.room} turns={turns} ball={state.ball} crates={state.crates} rollCells={roll} outcome={outcome} width={roomWidth} bold={save.settings.bold} marble={save.marble} look={save.room} bump={bump} />
+        <Room room={info.room} turns={turns} ball={state.ball} crates={state.crates} rollCells={roll} outcome={outcome} width={roomWidth} bold={save.settings.bold} marble={save.marble} look={save.room} bump={bump} gems={state.gems} crumbled={state.crumbled} warp={warp} lightAt={lightAt} />
+        {pop ? (
+          <Animated.Text key={pop.k} entering={ZoomIn.springify()} exiting={FadeOut.duration(250)} pointerEvents="none" style={[styles.pop, { backgroundColor: pop.color }]}>
+            {pop.text}
+          </Animated.Text>
+        ) : null}
       </View>
 
         }
@@ -220,11 +293,17 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
           <>
       <Text style={[T.body, styles.notice]}>
         {hint !== null
-          ? `Turn the room ${hint === 1 ? 'right' : 'left'}`
+          ? mirror
+            ? 'Press the glowing button (the buttons are swapped!)'
+            : `Turn the room ${hint === 1 ? 'right' : 'left'}`
           : guide !== null
             ? save.settings.controls === 'buttons' ? `Tap the glowing button to turn the room ${guide === 1 ? 'right' : 'left'}` : `${save.settings.controls === 'tilt' ? 'Tilt' : 'Swipe'} ${guide === 1 ? 'right' : 'left'} to turn the room`
             : moves === 0
-              ? `Roll the marble into the hole in ${info.par} turns for 3 stars`
+              ? cap !== null
+                ? `Only ${cap} turns allowed! Par is ${info.par} for 3 stars`
+                : info.start.gems.length
+                  ? `Collect every 💎, then roll into the hole (par ${info.par})`
+                  : `Roll the marble into the hole in ${info.par} turns for 3 stars`
               : ' '}
       </Text>
 
@@ -301,13 +380,35 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
       {lost ? (
         <Overlay>
           <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
-            <Text style={[T.h2, { textAlign: 'center' }]}>Time’s up!</Text>
+            <Text style={[T.h2, { textAlign: 'center' }]}>{timeUp ? 'Time’s up!' : 'Out of turns!'}</Text>
             <Text style={[T.body, { textAlign: 'center', marginVertical: 14 }]}>
-              So close. Study the room first: the clock only starts on your first turn.
-              {nextTryLimit > (limit ?? 0) ? `\nNext try: ${clock(nextTryLimit)} (more time)` : ''}
+              {timeUp
+                ? `So close. Study the room first: the clock only starts on your first turn.${nextTryLimit > (limit ?? 0) ? `\nNext try: ${clock(nextTryLimit)} (more time)` : ''}`
+                : `Plan the whole route before the first turn.\nNext try: ${nextTryTurns} turns (2 more)`}
             </Text>
             <Btn title="Try again" onPress={restart} />
             <Btn title="Menu" kind="light" onPress={onBack} style={{ marginTop: 10 }} />
+          </Animated.View>
+        </Overlay>
+      ) : null}
+      {intro ? (
+        <Overlay>
+          <Animated.View entering={ZoomIn.springify()} style={[styles.card, styles.winCard]}>
+            <View style={[styles.ribbon, { paddingVertical: 18 }]}>
+              <LinearGradient colors={NEWS[intro].colors} style={StyleSheet.absoluteFill} />
+              <Text style={styles.newTag}>NEW!</Text>
+              <Text style={styles.introIcon}>{NEWS[intro].icon}</Text>
+              <Text style={styles.ribbonText}>{NEWS[intro].title}</Text>
+            </View>
+            <Text style={[T.body, { textAlign: 'center', marginVertical: 16, fontSize: 16 }]}>{NEWS[intro].text}</Text>
+            <Btn
+              title="Let’s roll!"
+              onPress={() => {
+                markSeen(intro);
+                setIntro(null);
+                play('tap');
+              }}
+            />
           </Animated.View>
         </Overlay>
       ) : null}
@@ -367,6 +468,13 @@ const styles = StyleSheet.create({
   nextItem: { gap: 6 },
   nextText: { fontFamily: FONT.semi, fontSize: 13, color: C.soft, textAlign: 'center' },
   track: { height: 8, borderRadius: 4, backgroundColor: '#E3EBF6', overflow: 'hidden' },
+  boss: { backgroundColor: '#F2B01E', color: '#2A1A05', fontFamily: FONT.bold },
+  mirror: { backgroundColor: '#2E9A86', color: '#FFFFFF', fontFamily: FONT.bold },
+  dark: { backgroundColor: '#161B36', color: '#FFFFFF', fontFamily: FONT.bold },
+  gemBadge: { backgroundColor: '#0F86B0', color: '#FFFFFF', fontFamily: FONT.bold },
+  pop: { position: 'absolute', top: 6, alignSelf: 'center', zIndex: 5, fontFamily: FONT.bold, fontSize: 17, color: '#FFFFFF', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', boxShadow: '0 4px 10px rgba(0,0,0,0.25)' },
+  newTag: { fontFamily: FONT.bold, fontSize: 12, color: '#2A1A05', backgroundColor: '#FFE35A', paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', marginBottom: 6 },
+  introIcon: { fontSize: 46, marginBottom: 2 },
   movesPill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 3, marginTop: 2, boxShadow: '0 2px 0 rgba(40,70,120,0.15)' },
   movesText: { fontFamily: FONT.bold, fontSize: 16, color: C.ink },
   movesPar: { fontFamily: FONT.body, fontSize: 13, color: C.soft },

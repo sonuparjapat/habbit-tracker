@@ -17,6 +17,7 @@ export type Save = {
   daily: { last: string | null; streak: number; best: number };
   marble: number; // chosen marble (MARBLES in theme.ts)
   room: number; // chosen room style (ROOMS in theme.ts)
+  seen: string[]; // new ideas whose intro card has been shown (gems, portals, …)
   settings: Settings;
 };
 
@@ -27,6 +28,7 @@ const fresh = (): Save => ({
   daily: { last: null, streak: 0, best: 0 },
   marble: 0,
   room: 0,
+  seen: [],
   settings: { music: true, sound: true, vibration: true, bold: false, controls: 'buttons', screen: 'upright' },
 });
 
@@ -110,6 +112,10 @@ export const totalStars = (s: Save) => Object.values(s.stars).reduce((a, b) => a
 export const itemOpen = (save: Save, needStars: number) => totalStars(save) >= needStars;
 export function chooseMarble(i: number) {
   set({ ...state, marble: i });
+}
+/** Remember that a new idea's intro card was shown, so it shows only once. */
+export function markSeen(news: string) {
+  if (!state.seen.includes(news)) set({ ...state, seen: [...state.seen, news] });
 }
 export function chooseRoom(i: number) {
   set({ ...state, room: i });

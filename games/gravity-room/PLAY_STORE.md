@@ -6,7 +6,7 @@ Everything needed to publish **Gravity Room** (`com.ajay84sia.gravityroom`) by *
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/gravity-room/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if Sharbat Sort is up)
 - [ ] Link the game to Expo (one time): `cd games/gravity-room` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all three controls (Settings → Controls; tilt only works on a real phone), play about 10 levels (including a timed and a Hard one), the daily room and settings. Finish a level and check the win card shows the next marble-jar unlock; open **Marble jar** and switch marble and room (the home room, the levels and the sky must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and try all three controls (Settings → Controls; tilt only works on a real phone), play levels 3–13: each shows a NEW card (gems, spikes, portals, timer, crumbling tiles, crates, turn limit, Big Room, mirror, lights out); check the marble jumps through portals, crumbled tiles turn to stone and the mirror swaps the buttons, the daily room and settings. Finish a level and check the win card shows the next marble-jar unlock; open **Marble jar** and switch marble and room (the home room, the levels and the sky must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -31,11 +31,17 @@ Gravity Room is a brain-teasing puzzle where you don't move the marble. You turn
 
 Tap Turn left or Turn right and the room spins a quarter turn. Gravity always pulls down, so the marble and any wooden crates roll until something stops them. Guide the marble into the hole to clear the room.
 
-🌀 TOUGHER EVERY LEVEL
-500+ levels that keep getting harder, and they never run out: bigger rooms, longer routes, sharp spikes and heavy crates that block your way. Every level is checked by a solver to be possible.
+💎 NEW SURPRISES ALL THE TIME
+Collect every gem before the hole opens. Dive through portals and come out the other side still rolling. Cross crumbling tiles that turn to stone behind you. Survive mirror rooms where the buttons swap, and lights-out rooms where you only see close to the marble.
 
-⏱ HARD AND TIMED ROOMS
-Every fifth room from level 10 is a Hard room with extra spikes and crates. Timed rooms give you a fair countdown that only starts on your first turn.
+👑 BIG ROOMS
+Every 10th level is a Big Room: a larger room with gems, portals and crumbling tiles all at once.
+
+🧠 TOUGHER EVERY LEVEL
+500+ levels that keep getting harder, and they never run out: bigger rooms, longer routes, sharp spikes, heavy crates and more twists stacked together. Every level is checked by a solver to be possible.
+
+⏱ HARD, TIMED AND TURN-LIMIT ROOMS
+Hard rooms bring extra spikes and crates. Timed rooms give you a fair countdown that only starts on your first turn. Turn-limit rooms make you plan the whole route.
 
 ⭐ HIT PAR FOR THREE STARS
 Every room has a par: the fewest turns possible. Reach the hole in par, without a hint, for a perfect three stars. Stuck? Undo or ask for a hint.

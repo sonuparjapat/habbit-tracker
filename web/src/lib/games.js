@@ -25,7 +25,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.gravityroom',
     tagline: 'Turn the whole room and let gravity roll the marble into the hole.',
     ads: false,
-    updated: '18 December 2026',
+    updated: '28 December 2026',
   },
   {
     slug: 'chor-sipahi',
