@@ -81,6 +81,8 @@ Calm music, soft sounds and gentle vibration, and you can switch any of them off
 | Data safety | "Does your app collect or share any of the required user data types?" → **No** |
 | Account creation | **My app does not allow users to create an account** |
 | Government apps / Financial / Health / News | No |
+| Health apps form | **Every app must fill this in.** Choose "My app doesn't provide any health features" |
+| Trader status (for the whole account, once) | Play Console → Account details → About you. Declare it **before 1 February 2027**, or updates can be blocked. Read Google's own definition: earning money regularly, also with ads, usually makes you a **trader** (then your contact details are shown, and every app needs a terms link). A hobby without income is usually a non-trader. A false answer can remove all apps, so ask an adviser if you are unsure |
 
 ## 5. Release
 1. **Internal testing:** upload the `.aab` (release name `1.0.0`), add yourself as a tester, install from the Play link, and play.

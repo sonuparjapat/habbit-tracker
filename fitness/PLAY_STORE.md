@@ -89,6 +89,7 @@ Fitoga is not a medical device and does not diagnose, treat, cure, or prevent an
 | Account creation | My app does not allow users to create an account |
 | **Health apps** | **Required.** Tick only **Activity and fitness** and **Nutrition and weight management**. Nothing medical |
 | Government apps · Financial features · News | No / none |
+| Trader status (for the whole account, once) | Play Console → Account details → About you. Declare it **before 1 February 2027**, or updates can be blocked. Read Google's own definition: earning money regularly, also with ads, usually makes you a **trader** (then your contact details are shown, and every app needs a terms link). A hobby without income is usually a non-trader. A false answer can remove all apps, so ask an adviser if you are unsure |
 
 ## 5. Permissions
 Only notifications (asked when the user switches the reminder on), vibration, and starting again after a reboot so that the reminder survives. No Health Connect, no sensors, no location, no microphone.

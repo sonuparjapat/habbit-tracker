@@ -38,6 +38,7 @@ We work **one game at a time**: the next game starts only after the current one 
 - [ ] Undo, restart, and a hint where it fits. There's always a way out of "stuck".
 
 ### Feel
+- [ ] **Realistic light, never flat shapes:** one light from the upper left, round shading on characters and objects, soft shadows on the ground, depth in the background. `fitness/src/trainer/shape.ts` (`shadeOf`) shows how. No blur in moving pictures (too slow on simple phones); a scene that stands still gets its own canvas.
 - [ ] Animations on every important action: pick, move, success, win. Haptics on taps and wins.
 - [ ] Original sound effects and music made by code (`scripts/make-sounds.mjs`). Music loops seamlessly and pauses when the app is in the background.
 - [ ] Settings: music, sound, vibration, plus accessibility (for example symbols for colour-blind players).
@@ -56,6 +57,7 @@ We work **one game at a time**: the next game starts only after the current one 
 - [ ] **No data collected** (unless the game is meant to, and that's declared). Android backup is off, so uninstalling clears everything.
 - [ ] `app.json` → `blockedPermissions` covers microphone, foreground services, storage, overlay and AD_ID. Check the final permission list with `npx expo config --type prebuild`.
 - [ ] Every audio or plugin option checked for hidden permissions (expo-audio adds a microphone permission unless told not to).
+- [ ] **`node games/scripts/check-store.mjs` says OK for the app** (names, texts, pictures, permissions, Android level, live privacy page).
 - [ ] A privacy page exists: one entry in `web/src/lib/games.js` → `/games/<slug>/privacy`.
 - [ ] Screens never promise "no ads". They read `ADS_ENABLED` (see below), so text stays true either way.
 

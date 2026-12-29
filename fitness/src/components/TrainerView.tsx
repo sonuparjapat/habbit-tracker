@@ -113,8 +113,9 @@ export function TrainerView({ move, trainer, width, height, room, playing = true
         }
       }}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {/* the room stands still, so it has its own canvas and is painted only once */}
+        {back ? <Canvas style={StyleSheet.absoluteFill}><Picture picture={back} /></Canvas> : null}
         <Canvas style={StyleSheet.absoluteFill}>
-          {back ? <Picture picture={back} /> : null}
           <Picture picture={picture} />
         </Canvas>
       </View>

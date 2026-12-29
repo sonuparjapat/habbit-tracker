@@ -81,8 +81,9 @@ Light music, chit-flip sounds and gentle vibration, and you can switch any of th
 | Data safety | "Does your app collect or share any of the required user data types?" → **No**. Player names typed for the Family game stay on the phone and are never sent anywhere, so the answer stays "No data collected" |
 | Account creation | **My app does not allow users to create an account** |
 | Government apps | No |
+| Health apps form | **Every app must fill this in.** Choose "My app doesn't provide any health features" |
+| Trader status (for the whole account, once) | Play Console → Account details → About you. Declare it **before 1 February 2027**, or updates can be blocked. Read Google's own definition: earning money regularly, also with ads, usually makes you a **trader** (then your contact details are shown, and every app needs a terms link). A hobby without income is usually a non-trader. A false answer can remove all apps, so ask an adviser if you are unsure |
 | Financial features | My app doesn't provide any financial features |
-| Health | No health features |
 | News app | No |
 
 ## 5. Release

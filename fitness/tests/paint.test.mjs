@@ -28,6 +28,7 @@ function makePaint() {
     setStrokeWidth(w) { num('setStrokeWidth', [w]); },
     setAlphaf(a) { num('setAlphaf', [a]); if (a < 0 || a > 1.0001) fail('setAlphaf range', [a]); },
     setColor(c) { if (!c || c[COLOR] !== true) fail('setColor', [c]); },
+    setMaskFilter(m) { if (!(m && m.__mask)) fail('setMaskFilter', [m]); },
     setShader(s) { if (s !== null && !(s && s.__shader)) fail('setShader', [s]); },
   };
 }
@@ -66,14 +67,16 @@ const Skia = {
   XYWHRect(x, y, w, h) { num('XYWHRect', [x, y, w, h]); return { __rect: true }; },
   RRectXY(r, rx, ry) { if (!isRect(r)) fail('RRectXY', [r]); num('RRectXY', [rx, ry]); return { __rrect: true }; },
   PathBuilder: { Make: makeBuilder },
+  MaskFilter: { MakeBlur(style, sigma, ctm) { num('blur', [style, sigma]); if (sigma <= 0 || typeof ctm !== 'boolean') fail('blur', [sigma, ctm]); return { __mask: true }; } },
   Shader: {
     MakeRadialGradient(a, rad, cols, pos) {
       num('radial', [a.x, a.y, rad, ...pos]);
       for (const c of cols) if (!c || c[COLOR] !== true) fail('gradient colour', [c]);
       return { __shader: true };
     },
-    MakeLinearGradient(a, b, cols) {
-      num('gradient', [a.x, a.y, b.x, b.y]);
+    MakeLinearGradient(a, b, cols, pos, mode) {
+      num('gradient', [a.x, a.y, b.x, b.y, mode, ...pos]);
+      if (pos.length !== cols.length) fail('gradient places', [pos.length, cols.length]);
       for (const c of cols) if (!c || c[COLOR] !== true) fail('gradient colour', [c]);
       return { __shader: true };
     },
@@ -82,6 +85,8 @@ const Skia = {
 mock.module('@shopify/react-native-skia', {
   namedExports: {
     Skia,
+    BlurStyle: { Normal: 0 },
+    TileMode: { Clamp: 0 },
     PaintStyle: { Fill: 0, Stroke: 1 },
     FillType: { Winding: 0, EvenOdd: 1 },
     ClipOp: { Difference: 0, Intersect: 1 },

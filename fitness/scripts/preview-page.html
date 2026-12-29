@@ -79,7 +79,7 @@ function frame(now) {
     g.globalAlpha = 0.2; g.fillStyle = '#0B1020'; g.beginPath();
     for (const s of shapes) if (s.shadow) { g.moveTo(s.pts[0], s.pts[1]); for (let i = 2; i < s.pts.length; i += 2) g.lineTo(s.pts[i], s.pts[i + 1]); g.closePath(); }
     g.fill();
-    for (const s of shapes) if (!s.shadow) { g.globalAlpha = s.alpha; g.fillStyle = s.color; poly(s.pts); }
+    for (const s of shapes) if (!s.shadow) { g.globalAlpha = s.alpha; if (s.shade) { const q = g.createLinearGradient(...s.shade.a, ...s.shade.b); s.shade.colors.forEach((x, i) => q.addColorStop(STOPS[i], x)); g.fillStyle = q; } else g.fillStyle = s.color; poly(s.pts); }
     g.globalAlpha = 1;
   }
   const n = m.hold ? 30 - Math.floor(time % 31) : Math.floor(time / (total() / (m.sides ? 2 : 1))) % 12 + 1;
