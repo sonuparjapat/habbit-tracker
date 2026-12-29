@@ -57,7 +57,7 @@ export function Tile({
           <Text style={[styles.letter, { color: k.ink, fontSize: size * (shown.length > 1 ? 0.4 : 0.52) }]}>{shown}</Text>
           <Text style={[styles.value, { color: fx === 'bomb' ? '#FFFFFF' : k.value, fontSize: Math.max(9, size * 0.2) }]}>{value}</Text>
           {fx === 'ice' ? <View style={[StyleSheet.absoluteFill, styles.ice, { borderRadius: r - 2 }]} /> : null}
-          {fx ? <Text style={[styles.badge, { fontSize: Math.max(10, size * 0.24) }]}>{fx === 'gold' ? '⭐' : fx === 'bomb' ? '💣' : fx === 'ice' ? '🧊' : '🪙'}</Text> : null}
+          {fx ? <Text style={[styles.badge, { fontSize: Math.max(10, size * 0.24) }]}>{fx === 'gold' ? '⭐' : fx === 'bomb' ? '💣' : fx === 'ice' ? '🧊' : '💰'}</Text> : null}
           {fx === 'bomb' && n !== undefined ? (
             <View style={[styles.fuse, n <= 1 && { backgroundColor: '#B3261E' }]}>
               <Text style={[styles.fuseText, { fontSize: Math.max(9, size * 0.2) }]}>{n}</Text>

@@ -46,7 +46,7 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
               const cleared = !locked && !current && stars > 0;
               const spec = levelSpec(n); // cheap: doesn't build the level
               // a badge for what makes the level special (the big room and Hard level win; else up to two twist icons)
-              const icons = [spec.timed && '⏱', spec.limit && '🎯', spec.gems && '💎', spec.portals && '🌀', spec.crumbles && '🧱', spec.mirror && '🪞', spec.dark && '🔦'].filter(Boolean).slice(0, 2).join('');
+              const icons = [spec.timed && '⏱', spec.limit && '🎯', spec.gems && '💎', spec.portals && '🌀', spec.crumbles && '🧱', spec.mirror && '🔀', spec.dark && '🔦'].filter(Boolean).slice(0, 2).join('');
               const tag = spec.boss ? '👑 BIG' : spec.hard ? 'HARD' : icons || null;
               return (
                 <Pressable

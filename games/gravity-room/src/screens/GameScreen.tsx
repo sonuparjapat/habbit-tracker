@@ -41,7 +41,7 @@ const NEWS: Record<News, { icon: string; title: string; text: string; colors: [s
   crates: { icon: '📦', title: 'Crates', text: 'Crates fall too. Use them as walls, but don’t get boxed in!', colors: ['#C98A4E', '#8A5426'] },
   limit: { icon: '🎯', title: 'Turn limit', text: 'Only so many turns allowed. Plan the whole route before you start!', colors: ['#4C8DFF', '#1D57C0'] },
   boss: { icon: '👑', title: 'BIG ROOM!', text: 'Every 10th level: a bigger room with gems, portals and crumbling tiles, all at once.', colors: ['#F2B01E', '#C97A0B'] },
-  mirror: { icon: '🪞', title: 'Mirror room', text: 'The buttons are swapped! Left turns right and right turns left. Watch out!', colors: ['#7AD3C0', '#2E9A86'] },
+  mirror: { icon: '🔀', title: 'Mirror room', text: 'The buttons are swapped! Left turns right and right turns left. Watch out!', colors: ['#7AD3C0', '#2E9A86'] },
   dark: { icon: '🔦', title: 'Lights out', text: 'You can only see close to the marble. The hole still glows: find your way to it!', colors: ['#3A4470', '#161B36'] },
 };
 
@@ -256,7 +256,7 @@ function Play({ puzzle, onBack, onNext, info }: Props & { info: LevelInfo }) {
 
       <View style={styles.badges}>
         {spec?.boss ? <Text style={[styles.badge, styles.boss]}>👑 Big room</Text> : info.hard ? <Text style={[styles.badge, styles.hard]}>Hard level</Text> : null}
-        {mirror ? <Text style={[styles.badge, styles.mirror]}>🪞 Mirror</Text> : null}
+        {mirror ? <Text style={[styles.badge, styles.mirror]}>🔀 Mirror</Text> : null}
         {spec?.dark ? <Text style={[styles.badge, styles.dark]}>🔦 Lights out</Text> : null}
         {state.gems.length || info.start.gems.length ? (
           <Text style={[styles.badge, styles.gemBadge]} accessibilityLabel={`${info.start.gems.length - state.gems.length} of ${info.start.gems.length} gems`}>

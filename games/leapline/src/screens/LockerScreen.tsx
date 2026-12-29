@@ -89,7 +89,7 @@ export function LockerScreen({ onBack }: { onBack: () => void }) {
           </Suspense>
           <Text style={styles.previewText}>{look ? '👀 Trying it on · collect more stars to keep it' : `${OUTFITS[shown.outfit].name} · ${TRAILS[shown.trail].name} trail`}</Text>
           <Text style={styles.stats}>
-            🦘 {t.jumps} jumps · ⤵️ {t.slides} slides · 🪙 {t.coins} coins · 🏃 {(t.metres / 1000).toFixed(1)} km
+            🦘 {t.jumps} jumps · ⤵️ {t.slides} slides · 💰 {t.coins} coins · 🏃 {(t.metres / 1000).toFixed(1)} km
           </Text>
         </View>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12, gap: 10 }}>

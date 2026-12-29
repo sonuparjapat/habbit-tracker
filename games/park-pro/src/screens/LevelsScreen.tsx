@@ -67,7 +67,7 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                     const timed = isTimed(n);
                     // the level's twist as a small icon (on locked tiles too, as a teaser)
                     const ex = extrasOf(n);
-                    const icon = isBoss(n) ? '🚨' : ex.night ? '🌙' : ex.mirror ? '🪞' : ex.careful ? '🥚' : ex.coins ? '⭐' : '';
+                    const icon = isBoss(n) ? '🚨' : ex.night ? '🌙' : ex.mirror ? '🔀' : ex.careful ? '🥚' : ex.coins ? '⭐' : '';
                                         return (
                       <Pressable
                         key={n}

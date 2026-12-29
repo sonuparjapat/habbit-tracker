@@ -75,7 +75,7 @@ export const TWISTS: Record<FloorTwist, { name: string; icon: string; text: stri
   ice: { name: 'Frozen tiles', icon: '🧊', text: 'Two tiles are frozen solid. You can’t use or swap them until your next word thaws them.' },
   lucky: { name: 'Lucky letter', icon: '🍀', text: 'One letter is lucky on this floor: every lucky tile scores double.' },
   hurry: { name: 'Hurry', icon: '⏱️', text: 'A clock on every word! If it runs out, you lose that play. Think fast!' },
-  jackpot: { name: 'Jackpot', icon: '🪙', text: 'A bigger target, but coin tiles pay +3 coins each, and clearing pays 50% more!' },
+  jackpot: { name: 'Jackpot', icon: '💰', text: 'A bigger target, but coin tiles pay +3 coins each, and clearing pays 50% more!' },
   boss: { name: 'Boss floor', icon: '👑', text: 'TWO guardians at once, and a bomb on top. Beat this and the run is yours!' },
 };
 const EARLY_FLOORS: Record<number, FloorTwist[]> = { 2: ['gold'], 4: ['bomb'], 5: ['ice'], 6: ['gold'], 7: ['lucky'], 8: ['hurry'], 9: ['bomb'], 10: ['jackpot'], 11: ['ice', 'bomb'], 12: ['boss', 'bomb'] };

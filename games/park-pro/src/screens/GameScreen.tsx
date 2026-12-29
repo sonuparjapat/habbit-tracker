@@ -30,7 +30,7 @@ const NEWS: Record<Twist, { title: string; text: string }> = {
   pillars: { title: '🏛 Garage pillars', text: 'Concrete pillars stand between the bays, like in a garage. Mind your corners.' },
   coins: { title: '⭐ Bonus coins', text: 'Three gold coins lie on the best route. Drive over them on your way to the bay. Grab all three for a perfect run!' },
   night: { title: '🌙 Night parking', text: 'The lights are out! You only see what your headlights show, plus the glowing bay. Go slowly and remember where the cars are.' },
-  mirror: { title: '🪞 Mirror steering', text: 'This car is wired backwards: steer left and it turns right. Your brain will fight you. Take it slow!' },
+  mirror: { title: '🔀 Mirror steering', text: 'This car is wired backwards: steer left and it turns right. Your brain will fight you. Take it slow!' },
   careful: { title: '🥚 Not a scratch', text: 'A brand-new car! On this level a single scratch ends the try. Gentle on the pedals.' },
   boss: { title: '🚨 Rush hour', text: 'Every 10th level is rush hour: a packed car park against the clock. Show what you have learned!' },
 };
@@ -322,7 +322,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
         ) : lot.hard ? (
           <Text style={[styles.hard, wide && { fontSize: 10, paddingVertical: 0 }]}>HARD</Text>
         ) : null}
-        {lot.mirror ? <Text style={styles.twist}>🪞</Text> : null}
+        {lot.mirror ? <Text style={styles.twist}>🔀</Text> : null}
         {lot.night ? <Text style={styles.twist}>🌙</Text> : null}
       </View>
       <TurnBtn />
