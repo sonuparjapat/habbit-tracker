@@ -7,12 +7,12 @@ import { Btn, Card, Chip, Icon, Page, Row, T } from '../components/ui';
 import { pointsOf, type Badge, type Log } from '../engine/progress';
 import type { Level } from '../engine/workouts';
 import { play, say, vibrate } from '../sound';
-import { update, useSave } from '../store';
+import { nudge, update, useSave } from '../store';
 import { C, KIND } from '../theme';
 import { moveOf } from '../trainer/library';
 
 /** The party after a workout. */
-export function DoneScreen({ log, streak, won, onHome }: { log: Log; streak: number; won: Badge[]; onHome: () => void }) {
+export function DoneScreen({ log, streak, won, onHome, onBuild }: { log: Log; streak: number; won: Badge[]; onHome: () => void; onBuild: () => void }) {
   const s = useSave(), { width } = useWindowDimensions(), W = Math.min(width, 720) - 32, calm = useReducedMotion(), k = KIND[log.section];
   const [felt, setFelt] = useState<string | null>(null);
   useEffect(() => {
@@ -22,9 +22,11 @@ export function DoneScreen({ log, streak, won, onHome }: { log: Log; streak: num
     const id = won.length ? setTimeout(() => play('badge'), 1500) : undefined;
     return () => clearTimeout(id);
   }, [log, won]);
+  const mine = log.id.includes('mine-');
   const feel = (word: string, by: number) => {
     setFelt(word);
-    if (by) update({ level: Math.max(1, Math.min(3, s.level + by)) as Level });
+    if (by && mine) nudge(by);
+    else if (by) update({ level: Math.max(1, Math.min(3, s.level + by)) as Level });
   };
   const inn = (i: number) => (calm ? undefined : FadeInDown.delay(250 + i * 140).springify());
   return (
@@ -34,7 +36,7 @@ export function DoneScreen({ log, streak, won, onHome }: { log: Log; streak: num
         <Animated.View entering={inn(0)}><Text style={[T.big, { textAlign: 'center' }]}>{log.full ? 'You did it!' : 'Good work!'}</Text><Text style={[T.body, { textAlign: 'center' }]}>{log.name}</Text></Animated.View>
         <Animated.View entering={inn(1)}>
           <Row>
-            {[['clock-outline', `${log.mins}`, log.mins === 1 ? 'minute' : 'minutes'], ['check-bold', `${log.moves}`, 'exercises'], ['fire', `${streak}`, streak === 1 ? 'day' : 'days in a row'], ['star', `+${pointsOf(log)}`, 'points']].map(([icon, n, text]) => (
+            {[['clock-outline', `${log.mins}`, log.mins === 1 ? 'minute' : 'minutes'], ['check-bold', `${log.moves}`, 'exercises'], ['fire', `${streak}`, 'streak'], ['star', `+${pointsOf(log)}`, 'points']].map(([icon, n, text]) => (
               <View key={icon} style={{ flex: 1, backgroundColor: C.card, borderRadius: 20, paddingVertical: 12, alignItems: 'center' }}>
                 <Icon name={icon} color={k.from} />
                 <Text style={T.h2} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
@@ -52,14 +54,14 @@ export function DoneScreen({ log, streak, won, onHome }: { log: Log; streak: num
           </Animated.View>
         ))}
         {log.id === 'first' ? (
-          <Card><Text style={T.h3}>That is all there is to it.</Text><Text style={T.body}>Next, choose a 30-day plan, or let the app make a workout for you.</Text></Card>
+          <Card><Text style={T.h3}>That is all there is to it.</Text><Text style={T.body}>Now tell us your goal and your free days, and get a week made for you. It takes half a minute.</Text><Btn title="Build my plan" icon="target" onPress={onBuild} /></Card>
         ) : (
           <Card>
-            <Text style={T.h3}>{felt ? (felt === 'Just right' ? 'Perfect. We keep it like this.' : felt === 'Too easy' ? 'Got it. The next plan workouts will ask more.' : 'Got it. The next plan workouts will be gentler.') : 'How did it feel?'}</Text>
+            <Text style={T.h3}>{felt ? (felt === 'Just right' ? 'Perfect. We keep it like this.' : felt === 'Too easy' ? log.section === 'gym' ? 'Got it. A little more next time, and take the next heavier weight.' : 'Got it. The next plan workouts will ask more.' : 'Got it. The next plan workouts will be gentler.') : 'How did it feel?'}</Text>
             {felt ? null : <Row style={{ flexWrap: 'wrap' }}><Chip text="Too easy" on={false} onPress={() => feel('Too easy', 1)} /><Chip text="Just right" on={false} onPress={() => feel('Just right', 0)} /><Chip text="Too hard" on={false} onPress={() => feel('Too hard', -1)} /></Row>}
           </Card>
         )}
-        <Btn title="Done" icon="check-bold" from={k.from} to={k.to} onPress={onHome} />
+        <Btn quiet={log.id === 'first'} title="Done" icon="check-bold" from={k.from} to={k.to} onPress={onHome} />
       </Page>
       {calm ? null : <Confetti />}
     </View>

@@ -6,24 +6,30 @@ import { TrainerView } from '../components/TrainerView';
 import { Btn, Card, Icon, IconBtn, Page, Row, T, Tap } from '../components/ui';
 import { dayKey, streakOf, week, weekday } from '../engine/progress';
 import { GLASSES, TIPS } from '../engine/food';
+import { GOALS, isEasyWeek, myWorkout, WEEKS, weekOf, weekState } from '../engine/myplan';
 import { FIRST, minutesOf, newOn, planDay, planOf, PLAN_DAYS, WORKOUTS } from '../engine/workouts';
 import type { Go, Tab } from '../nav';
-import { drink, foodToday, nextDay, useSave } from '../store';
+import { drink, foodToday, nextDay, trainDays, useSave } from '../store';
 import { C, FONT, KIND } from '../theme';
-import { moveOf } from '../trainer/library';
+import { MOVES, moveOf } from '../trainer/library';
+import { HabitRow } from './HabitScreens';
 
 export function TodayScreen({ go, onTab }: { go: Go; onTab: (t: Tab) => void }) {
   const s = useSave(), { width } = useWindowDimensions(), today = dayKey();
   const w = Math.min(width, 720) - 32, h = Math.round(Math.min(330, w * 0.86));
   const plan = s.plan ? planOf(s.plan.id) : null, day = s.plan ? nextDay(s.plan) : 1;
   const finished = !!s.plan && s.plan.done.length >= PLAN_DAYS;
-  const workout = useMemo(() => (!s.coached ? FIRST : plan && !finished ? planDay(plan, day, s.level) : WORKOUTS[(weekday(today) * 5 + 1) % 10]), [s.coached, plan, finished, day, s.level, today]);
-  const k = KIND[workout.section], news = s.coached && plan && !finished ? newOn(plan, day) : null;
+  // my own plan comes first, then the 30-day plan, then the workout of the day
+  const my = s.coached ? s.my : null, wk = my ? weekOf(my, today) : 1, state = my ? weekState(my, s.log, today) : null;
+  const due = state?.due ?? null, mine = my && due !== null ? myWorkout(my, due, wk, s.level) : null, late = due !== null && due !== weekday(today);
+  const other = !s.coached ? FIRST : plan && !finished ? planDay(plan, day, s.level) : WORKOUTS[(weekday(today) * 5 + 1) % 10];
+  const workout = mine ?? other;
+  const k = KIND[workout.section], news = !mine && s.coached && plan && !finished ? newOn(plan, day) : null;
   const hero = news ?? moveOf(workout.steps[Math.floor(workout.steps.length / 2)].id);
   const days = useMemo(() => new Set(s.log.map((l) => l.day)), [s.log]);
-  const streak = streakOf(days, today), mins = week(s.log, today), done = mins.filter((x) => x > 0).length, didToday = days.has(today);
+  const streak = streakOf(days, today, trainDays(s)), mins = week(s.log, today), done = mins.filter((x) => x > 0).length, didToday = days.has(today);
   const food = foodToday(s), hour = new Date().getHours();
-  const open = () => (s.coached ? go({ name: 'workout', workout, day: plan && !finished ? { id: plan.id, day } : undefined }) : go({ name: 'player', workout: FIRST, coach: true }));
+  const open = () => (s.coached ? go({ name: 'workout', workout, day: !mine && plan && !finished ? { id: plan.id, day } : undefined }) : go({ name: 'player', workout: FIRST, coach: true }));
 
   return (
     <Page bottom={110}>
@@ -32,7 +38,7 @@ export function TodayScreen({ go, onTab }: { go: Go; onTab: (t: Tab) => void }) 
           <Text style={T.small}>{hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}</Text>
           <Text style={T.h1}>{didToday ? 'Done for today!' : 'Ready to move?'}</Text>
         </View>
-        <Tap onPress={() => onTab('progress')} label={`${streak.now} days in a row`} style={st.flame}>
+        <Tap onPress={() => onTab('progress')} label={`Streak: ${streak.now}`} style={st.flame}>
           <Icon name="fire" size={26} color={streak.now ? C.accent : C.soft} />
           <Text style={T.h2}>{streak.now}</Text>
         </Tap>
@@ -43,14 +49,34 @@ export function TodayScreen({ go, onTab }: { go: Go; onTab: (t: Tab) => void }) 
         <TrainerView move={hero} trainer={s.trainer} width={w} height={h} room={workout.section} bottom={98} />
         <LinearGradient colors={['transparent', 'rgba(13,17,40,0.94)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.55 }} />
         <View style={st.heroText}>
-          <Text style={{ fontFamily: FONT.bold, fontSize: 14, color: k.to }}>{!s.coached ? 'Start here' : plan && !finished ? plan.name : 'Workout of the day'}</Text>
+          <Text style={{ fontFamily: FONT.bold, fontSize: 14, color: k.to }}>{!s.coached ? 'Start here' : mine ? (late ? `My plan, still open from ${DAYS[due!]}` : `My plan, week ${wk}`) : plan && !finished ? plan.name : 'Workout of the day'}</Text>
           <Text style={T.big} numberOfLines={1} adjustsFontSizeToFit>{workout.name}</Text>
           <Text style={[T.body, { color: C.ink }]} numberOfLines={1}>{workout.sub}</Text>
         </View>
       </Tap>
       <Btn title={!s.coached ? 'Try it, 2 minutes' : `${didToday ? 'One more' : 'Start'}, ${minutesOf(workout)} min`} icon="play" from={k.from} to={k.to} onPress={open} />
 
-      {!plan || finished ? (
+      {my && state ? (
+        <Tap onPress={() => go({ name: 'my' })} label="My plan" style={st.wide}>
+          <Icon name={GOALS.find((g) => g.id === my.goal)!.icon} size={32} color={C.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={T.h3}>{mine ? 'My plan' : state.planned.includes(weekday(today)) ? 'Today’s training is done' : 'Rest day in your plan'}</Text>
+            <Text style={T.small}>{state.done.size} of {state.planned.length} this week{state.next !== null ? `, next on ${DAYS[state.next]}` : ''}{wk <= WEEKS && isEasyWeek(wk) ? '. Lighter week' : ''}</Text>
+          </View>
+          <Icon name="chevron-right" color={C.soft} />
+        </Tap>
+      ) : s.coached ? (
+        <Tap onPress={() => go({ name: 'build' })} label="Build my plan" style={[st.wide, { borderWidth: 2, borderColor: C.accent }]}>
+          <Icon name="target" size={32} color={C.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={T.h3}>Build my plan</Text>
+            <Text style={T.small}>Your goal, your days, your exercises. Change anything</Text>
+          </View>
+          <Icon name="chevron-right" color={C.soft} />
+        </Tap>
+      ) : null}
+      {s.coached ? <HabitRow onMore={() => go({ name: 'habits' })} /> : null}
+      {my ? null : !plan || finished ? (
         <Tap onPress={() => go({ name: 'plans' })} label="Choose a 30-day plan" style={st.wide}>
           <Icon name="calendar-star" size={32} color={C.gold} />
           <View style={{ flex: 1 }}>
@@ -70,7 +96,7 @@ export function TodayScreen({ go, onTab }: { go: Go; onTab: (t: Tab) => void }) 
           {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => {
             const now = i === weekday(today);
             return (
-              <View key={i} style={{ alignItems: 'center', gap: 5 }} accessible accessibilityLabel={`${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][i]}: ${mins[i] ? `${mins[i]} minutes` : 'nothing yet'}`}>
+              <View key={i} style={{ alignItems: 'center', gap: 5 }} accessible accessibilityLabel={`${DAYS[i]}: ${mins[i] ? `${mins[i]} minutes` : 'nothing yet'}`}>
                 <View style={[st.dot, mins[i] > 0 && { backgroundColor: C.accent }, now && { borderWidth: 2, borderColor: C.ink }]}>{mins[i] > 0 ? <Icon name="check-bold" size={20} color={C.dark} /> : null}</View>
                 <Text style={[T.small, now && { color: C.ink, fontFamily: FONT.bold }]}>{d}</Text>
               </View>
@@ -84,7 +110,7 @@ export function TodayScreen({ go, onTab }: { go: Go; onTab: (t: Tab) => void }) 
         <Tile w={(w - 12) / 2} title="Make me one" sub="Your time, your body part" kind="home" icon="dice-multiple" onPress={() => go({ name: 'maker' })} />
         <Tile w={(w - 12) / 2} title="Breathe" sub="Slow down for a minute" kind="breathe" onPress={() => go({ name: 'breathe' })} />
         <Tile w={(w - 12) / 2} title="Eat well" sub="Ideas for every meal" kind="food" onPress={() => onTab('food')} />
-        <Tile w={(w - 12) / 2} title="Learn a move" sub="84 exercises in 3D" kind="gym" icon="human" onPress={() => onTab('train')} />
+        <Tile w={(w - 12) / 2} title="Learn a move" sub={`${MOVES.length} exercises in 3D`} kind="gym" icon="human" onPress={() => onTab('train')} />
       </View>
 
       <Card>
@@ -110,6 +136,7 @@ export function TodayScreen({ go, onTab }: { go: Go; onTab: (t: Tab) => void }) 
     </Page>
   );
 }
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 function Tile({ w, title, sub, kind, icon, onPress }: { w: number; title: string; sub: string; kind: keyof typeof KIND; icon?: string; onPress: () => void }) {
   const k = KIND[kind];
   return (

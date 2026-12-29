@@ -14,7 +14,7 @@ export async function generateMetadata({ params }) {
 }
 
 const APP_TEXT = {
-  'Your game progress': 'Your finished workouts, plans, weights, food choices, water and settings are saved only on your own device. They are never sent to us, and they are deleted when you uninstall the app or press "Delete my data" in Settings. Your answers to the safety questions are not saved at all. The trainer’s voice is your phone’s own reading voice, and the daily reminder is made by your phone.',
+  'Your game progress': 'Your finished workouts, plans, habits, strength tests, body weight and waist (if you write them down), weights, food choices, water and settings are saved only on your own device. They are never sent to us, and they are deleted when you uninstall the app or press "Delete my data" in Settings. Your answers to the safety questions are not saved at all. The trainer’s voice is your phone’s own reading voice, and the daily reminder is made by your phone.',
   Children: 'The app is made for adults (18 and older). Because it collects no data at all, it collects no data from children either.',
 };
 

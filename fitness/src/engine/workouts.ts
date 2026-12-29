@@ -20,7 +20,7 @@ export const repSecs = (m: Move) => m.keys.reduce((a, k) => a + k.s, 0) / (m.sid
 /** What an exercise needs. */
 export function toolsOf(m: Move): Tools {
   if (m.section !== 'gym') return 'none';
-  return m.gear?.hold === 'barbell' || m.gear?.bench ? 'gym' : 'dumbbells';
+  return m.gear?.hold === 'barbell' || m.gear?.bench || m.gear?.bar || m.gear?.cable ? 'gym' : 'dumbbells';
 }
 const RANK: Record<Tools, number> = { none: 0, dumbbells: 1, gym: 2 };
 export const canDo = (m: Move, tools: Tools) => RANK[toolsOf(m)] <= RANK[tools];
@@ -50,7 +50,7 @@ export const musclesOf = (w: Workout): Muscle[] => [...new Set(w.steps.flatMap((
 export const amountOf = (s: Step) => (s.secs ? `${s.secs} sec` : `${s.reps} reps`);
 
 /** Turns a list of exercises into steps; one-sided ones are added twice, and paired ones get an even count. */
-function build(items: { id: string; n: number; secs?: boolean }[], rest: number, rounds = 1): Step[] {
+export function build(items: { id: string; n: number; secs?: boolean }[], rest: number, rounds = 1): Step[] {
   const out: Step[] = [];
   for (let r = 0; r < rounds; r++)
     for (const it of items) {
@@ -62,7 +62,7 @@ function build(items: { id: string; n: number; secs?: boolean }[], rest: number,
   return out;
 }
 /** Short way to write a workout: "squat:12 plank:30s" */
-const read = (text: string) => text.trim().split(/\s+/).map((x) => {
+export const read = (text: string) => text.trim().split(/\s+/).map((x) => {
   const [id, n] = x.split(':');
   return { id, n: parseInt(n, 10), secs: n.endsWith('s') };
 });
@@ -70,8 +70,8 @@ const w = (id: string, name: string, sub: string, section: Section, level: Level
   id, name, sub, section, level,
   steps: [...(warm ? build(read(warm), 5) : []), ...build(read(list), rest, rounds), ...(cool ? build(read(cool), 5) : [])],
 });
-const WARM = 'march:30s armcircles:20s torsotwist:20s';
-const COOL = 'quad:20s crossarm:20s fold:30s';
+export const WARM = 'march:30s armcircles:20s torsotwist:20s';
+export const COOL = 'quad:20s crossarm:20s fold:30s';
 const FLOOR_COOL = 'kneechest:20s cobra:20s child:30s';
 
 export const WORKOUTS: Workout[] = [
@@ -86,6 +86,10 @@ export const WORKOUTS: Workout[] = [
   w('hiit', 'HIIT storm', 'Short, fast, breathless', 'home', 3, 'jack:30s squatjump:8 highknees:30s burpee:6 skater:16 climber:30s', 15, 3, WARM, COOL),
   w('kicks', 'Cardio kick', 'Punch and run on the spot', 'home', 2, 'punches:30 buttkick:30s jack:30s highknees:25s kneetoelbow:16 skater:14', 15, 3, WARM, COOL),
 
+  w('allinone', 'All in one', 'Every move trains many muscles', 'home', 2, 'squatreach:12 inchworm:6 lungetwist:10 shouldertap:16 squatkick:12 slrdl:10', 25, 2, WARM, FLOOR_COOL),
+  w('pullhome', 'Strong back at home', 'All you need is a backpack', 'home', 1, 'bagrow:12 snowangel:8 superman:10 revplank:20s birddog:10', 20, 3, WARM, 'child:30s fold:30s'),
+  w('easy', 'Gentle start', 'Wall and mat, for a careful beginning', 'home', 1, 'wallpush:8 squatreach:6 bridge:10 wallsit:15s birddog:8', 25, 2, WARM, FLOOR_COOL),
+
   w('dbfull', 'Dumbbell full body', 'One pair, whole body', 'gym', 1, 'goblet:10 press:10 row:12 curl:10 swing:12', 40, 3, WARM, COOL),
   w('arms', 'Arm builder', 'Biceps and triceps', 'gym', 1, 'curl:12 triceps:10 kickback:12 curl:10', 40, 3, WARM, 'crossarm:20s chestopen:20s'),
   w('delts', 'Shoulder builder', 'Three angles, round shoulders', 'gym', 2, 'press:10 lateral:12 front:10 shrug:14', 40, 3, WARM, 'crossarm:20s necknod:20s'),
@@ -95,6 +99,10 @@ export const WORKOUTS: Workout[] = [
   w('barbell', 'Barbell basics', 'The big lifts, light to start', 'gym', 3, 'backsquat:6 ohp:6 deadlift:5 barrow:8', 90, 4, WARM, 'quad:20s hipflexor:20s child:30s'),
   w('power', 'Power legs', 'Heavy hips and thighs', 'gym', 3, 'backsquat:8 thrust:10 bulgarian:8 stepup:10', 75, 3, WARM, 'quad:20s hipflexor:20s fold:30s'),
 
+  w('total', 'Total body power', 'Four lifts, the whole body', 'gym', 2, 'thruster:10 lungecurl:10 swing:12 woodchop:10', 50, 3, WARM, COOL),
+  w('pullday', 'Pull day', 'Bar and cables for a wide back', 'gym', 3, 'pullup:5 cablerow:12 pulldown:10 facepull:12 hammer:12 kneeraise:10', 60, 3, WARM, 'hang:20s child:30s'),
+  w('machines', 'First day at the gym', 'Easy machines and light weights', 'gym', 1, 'pulldown:10 goblet:10 cablerow:10 press:10 pushdown:12 farmer:20', 45, 2, WARM, COOL),
+
   w('sunrise', 'Morning flow', 'Greet the day', 'yoga', 1, 'mountain:20s salute:20s fold:25s dog:30s cobra:20s dog:25s child:30s mountain:20s', 5),
   w('warrior', 'Strong warrior', 'Power, focus and heat', 'yoga', 2, 'mountain:20s chair:25s warrior1:25s warrior2:25s triangle:25s warrior3:15s dog:30s child:30s', 6),
   w('balance', 'Balance flow', 'Steady feet, steady mind', 'yoga', 2, 'mountain:25s tree:30s chair:20s warrior3:15s tree:30s fold:30s easyseat:40s', 6),
@@ -102,11 +110,14 @@ export const WORKOUTS: Workout[] = [
   w('evening', 'Evening calm', 'Leave the day behind', 'yoga', 1, 'easyseat:40s necknod:4 seatedfold:40s butterfly:40s kneechest:30s bridgepose:25s rest:90s', 5),
   w('coreyoga', 'Yoga for a strong middle', 'Boats, planks and breath', 'yoga', 3, 'dog:30s plank:30s boat:25s sideplank:20s boat:25s warrior3:20s bridgepose:30s child:40s', 8, 2),
 
+  w('sunflow', 'Sun salutations', 'One flow for the whole body', 'yoga', 2, 'mountain:20s sunsal:4 sideangle:20s sunsal:2 goddess:25s child:40s', 6),
+  w('hips', 'Open hips', 'Slow and deep, on the mat', 'yoga', 2, 'lowlunge:30s garland:30s pigeon:40s happybaby:40s legsup:60s', 6),
+
   w('desk', 'Desk break', 'Unstick yourself in 3 minutes', 'stretch', 1, 'necknod:4 crossarm:20s chestopen:25s sidebend:6 torsotwist:8', 4),
   w('after', 'After-workout stretch', 'Slow everything down', 'stretch', 1, 'quad:25s hipflexor:25s fold:30s crossarm:20s chestopen:20s child:40s', 5),
   w('full', 'Head-to-toe stretch', 'All the big muscles', 'stretch', 1, 'necknod:5 crossarm:25s sidebend:6 torsotwist:8 quad:25s hipflexor:25s seatedfold:40s butterfly:40s kneechest:25s', 5),
   w('bed', 'Before-bed stretch', 'On the mat, lights low', 'stretch', 1, 'seatedfold:40s butterfly:40s kneechest:30s child:45s rest:60s', 5),
-  w('runner', 'Runner’s legs', 'For tired thighs and hips', 'stretch', 1, 'calf:12 quad:30s hipflexor:30s sidelunge:8 fold:35s butterfly:40s', 5),
+  w('runner', 'Runner’s legs', 'For tired thighs and hips', 'stretch', 1, 'calfstretch:30s hamstring:30s figure4:30s quad:30s hipflexor:30s sidelunge:8 fold:35s butterfly:40s', 5),
 ];
 export const workoutOf = (id: string) => WORKOUTS.find((x) => x.id === id) ?? WORKOUTS[0];
 
@@ -115,9 +126,10 @@ export const FIRST: Workout = { id: 'first', name: 'Your first workout', sub: 'T
 
 /* ---------- the workout maker ---------- */
 
-export type Focus = 'full' | 'core' | 'legs' | 'upper' | 'cardio' | 'yoga' | 'stretch';
+export type Focus = 'many' | 'full' | 'core' | 'legs' | 'upper' | 'cardio' | 'yoga' | 'stretch';
 export const FOCUS: { id: Focus; name: string; sub: string }[] = [
   { id: 'full', name: 'Full body', sub: 'A bit of everything' },
+  { id: 'many', name: 'Many muscles', sub: 'Each move trains three or more' },
   { id: 'core', name: 'Core', sub: 'Strong middle' },
   { id: 'legs', name: 'Legs and glutes', sub: 'Lower body' },
   { id: 'upper', name: 'Upper body', sub: 'Chest, back, arms' },
@@ -126,6 +138,8 @@ export const FOCUS: { id: Focus; name: string; sub: string }[] = [
   { id: 'stretch', name: 'Stretch', sub: 'Loosen up' },
 ];
 export const CARDIO = ['jack', 'march', 'highknees', 'buttkick', 'skater', 'punches', 'climber', 'kneetoelbow', 'squatjump', 'burpee'];
+/** True when one exercise trains at least three muscle groups. */
+export const isMany = (m: Move) => m.muscles.length > 2;
 const WARMUPS = ['march', 'armcircles', 'torsotwist', 'kneetoelbow'];
 function fits(m: Move, focus: Focus): boolean {
   if (focus === 'yoga') return m.section === 'yoga' && m.id !== 'rest';
@@ -133,6 +147,7 @@ function fits(m: Move, focus: Focus): boolean {
   if (m.section === 'yoga' || m.section === 'stretch') return false;
   if (focus === 'cardio') return CARDIO.includes(m.id);
   if (WARMUPS.includes(m.id)) return false;
+  if (focus === 'many') return isMany(m);
   const has = (...l: Muscle[]) => l.includes(m.muscles[0]);
   if (focus === 'core') return m.muscles.includes('core') && !CARDIO.includes(m.id);
   if (focus === 'legs') return has('legs', 'glutes');
@@ -159,11 +174,13 @@ const shuffle = <T,>(list: T[], rnd: () => number) => {
   return a;
 };
 /** How much of an exercise suits a person of this level (seconds or repetitions). */
+/** No set is longer than about 75 seconds: slow exercises get fewer repetitions. */
+export const mostReps = (m: Move) => Math.max(2, Math.floor(75 / repSecs(m) / 2) * 2);
 export function dose(m: Move, level: Level, grow = 1): number {
   const soft = m.section === 'yoga' || m.section === 'stretch';
   if (m.hold) return Math.round((soft ? 26 : [18, 28, 38][level - 1] - (m.level - 1) * 4) * grow);
   const base = [9, 12, 15][level - 1] - (m.level - 1) * 2 + (repSecs(m) < 1.1 ? 8 : 0);
-  return Math.max(4, Math.round(base * grow));
+  return Math.min(mostReps(m), Math.max(4, Math.round(base * grow)));
 }
 /** Makes a new workout that lasts about `minutes`. */
 export function makeWorkout(minutes: number, focus: Focus, tools: Tools, level: Level, seed: number): Workout {
@@ -203,6 +220,7 @@ export type Plan = { id: string; name: string; sub: string; section: Section; to
 /** The exercises go from easy to hard: a new one joins on most days. */
 export const PLANS: Plan[] = [
   { id: 'reset', name: 'Full body reset', sub: 'From zero to strong', section: 'home', tools: 'none', why: 'The best place to begin. Every big muscle, a little more each day.', pool: 'squat kneepushup bridge birddog crunch plank lunge jack donkey superman calf sidelunge pushup climber bicycle sideplank dips highknees legraise squatjump burpee'.split(' ') },
+  { id: 'many30', name: 'Everything at once', sub: 'Many muscles, less time', section: 'home', tools: 'none', why: 'Every move works several body parts together, so a short workout does a lot.', pool: 'squatreach kneetoelbow plank bridge inchworm plankjack bear shouldertap lungetwist squatkick slbridge slrdl revplank burpee'.split(' ') },
   { id: 'core30', name: 'Solid core', sub: 'A strong middle', section: 'home', tools: 'none', why: 'Your middle holds up everything else you do.', pool: 'crunch plank bridge birddog superman forearmplank kneetoelbow bicycle flutter legraise climber sideplank twist hollow'.split(' ') },
   { id: 'lower30', name: 'Legs and glutes', sub: 'Climb any stairs', section: 'home', tools: 'none', why: 'The biggest muscles you have, trained kindly.', pool: 'squat bridge calf donkey hydrant lunge sumo buttkick sidelunge highknees skater squatjump'.split(' ') },
   { id: 'dumbbell30', name: 'Dumbbell strong', sub: 'One pair is enough', section: 'gym', tools: 'dumbbells', why: 'Learn every classic dumbbell lift, then add weight.', pool: 'goblet curl press shrug row lateral triceps rdl front kickback dblunge swing'.split(' ') },

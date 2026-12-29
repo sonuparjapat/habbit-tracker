@@ -17,11 +17,13 @@ export const weekday = (day: string) => {
 };
 /**
  * The streak: days in a row with a workout. One missed day in seven is forgiven (a rest day keeps you going),
- * and today never breaks it before it is over.
+ * and today never breaks it before it is over. With a plan (`train` = its weekdays), planned rest days never break it.
  */
-export function streakOf(days: Set<string>, today: string): { now: number; rest: boolean } {
+export function streakOf(days: Set<string>, today: string, train?: number[]): { now: number; rest: boolean } {
   let day = days.has(today) ? today : shift(today, -1), now = 0, since = 7, rest = false;
+  const free = (d: string) => !!train?.length && !days.has(d) && !train.includes(weekday(d));
   for (;;) {
+    while (free(day)) day = shift(day, -1);
     if (days.has(day)) {
       now++;
       since++;
@@ -33,9 +35,9 @@ export function streakOf(days: Set<string>, today: string): { now: number; rest:
   }
   return { now, rest };
 }
-export function bestStreak(days: Set<string>): number {
+export function bestStreak(days: Set<string>, train?: number[]): number {
   let best = 0;
-  for (const d of days) best = Math.max(best, streakOf(days, d).now);
+  for (const d of days) best = Math.max(best, streakOf(days, d, train).now);
   return best;
 }
 /** Minutes for each day of this week, Monday first. */
@@ -63,8 +65,8 @@ export function rank(points: number) {
 const TITLES = ['Mover', 'Steady', 'Strong', 'Fearless', 'Unstoppable', 'Titan', 'Legend'];
 
 export type Badge = { id: string; name: string; what: string; icon: string; goal: number; have: number };
-export function badges(log: Log[], today: string, extra: { water: number; meals: number; breaths: number; plans: number }): Badge[] {
-  const days = new Set(log.map((l) => l.day)), best = bestStreak(days), mins = log.reduce((a, l) => a + l.mins, 0);
+export function badges(log: Log[], today: string, extra: { water: number; meals: number; breaths: number; plans: number; train?: number[]; habits?: number; tests?: number }): Badge[] {
+  const days = new Set(log.map((l) => l.day)), best = bestStreak(days, extra.train), mins = log.reduce((a, l) => a + l.mins, 0);
   const of = (s: Section) => log.filter((l) => l.section === s).length;
   const kinds = new Set(log.map((l) => l.section)).size, muscles = muscleWeek(log, today).length;
   const list: [string, string, string, string, number, number][] = [
@@ -83,6 +85,9 @@ export function badges(log: Log[], today: string, extra: { water: number; meals:
     ['mix', 'All-rounder', 'Try home, gym, yoga and stretch', '✦', 4, kinds],
     ['whole', 'Whole body', 'Train all 7 muscle groups in a week', '✚', 7, muscles],
     ['plan', 'Thirty for thirty', 'Finish a 30-day plan', '♛', 1, extra.plans],
+    ['habit', 'New habit', 'Keep one habit 21 days in a row', '21', 21, extra.habits ?? 0],
+    ['proof', 'Proof', 'Do the fitness test twice', '✓', 2, extra.tests ?? 0],
+    ['three', 'Three months', 'Train 36 times', '36', 36, log.length],
     ['calm', 'Deep breath', 'Finish 10 breathing sessions', '○', 10, extra.breaths],
     ['water', 'Well watered', 'Drink 8 glasses on 7 days', '♦', 7, extra.water],
     ['plate', 'Good plate', 'Tick 30 balanced meals', '♥', 30, extra.meals],

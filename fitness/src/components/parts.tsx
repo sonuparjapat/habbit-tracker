@@ -39,17 +39,17 @@ export function WorkoutRow({ w, onPress }: { w: Workout; onPress: () => void }) 
     </Tap>
   );
 }
-export function MoveRow({ m, note, onPress }: { m: Move; note?: string; onPress: () => void }) {
+export function MoveRow({ m, note, onPress, on }: { m: Move; note?: string; onPress: () => void; on?: boolean }) {
   const s = useSave();
   return (
-    <Tap onPress={onPress} label={m.name} style={st.row}>
+    <Tap onPress={onPress} label={m.name} on={on} style={[st.row, on && { borderColor: C.good }]}>
       <Thumb id={m.id} trainer={s.trainer} size={64} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={T.h3}>{m.name}</Text>
         <Text style={T.small}>{note ?? m.muscles.map((x) => MUSCLE[x]).join(', ')}</Text>
       </View>
       {s.liked.includes(m.id) ? <Icon name="heart" size={20} color={C.accent} /> : null}
-      <Icon name="chevron-right" color={C.soft} />
+      <Icon name={on === undefined ? 'chevron-right' : on ? 'check-circle' : 'plus-circle-outline'} color={on ? C.good : C.soft} />
     </Tap>
   );
 }

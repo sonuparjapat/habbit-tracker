@@ -4,7 +4,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Btn, Chip, Choice, Page, T, Wrap } from '../components/ui';
 import { hush, play, playSong, say, vibrate } from '../sound';
-import { getSave, update } from '../store';
+import { breathed } from '../store';
 import { C, KIND } from '../theme';
 
 type Beat = { say: 'Breathe in' | 'Hold' | 'Breathe out'; secs: number };
@@ -18,7 +18,7 @@ export function BreatheScreen({ back }: { back: () => void }) {
   const [min, setMin] = useState(2);
   const [on, setOn] = useState<'off' | 'on' | 'done'>('off');
   const k = KIND.breathe;
-  if (on === 'on') return <Session beats={way.beats} minutes={min} onEnd={(finished) => { if (finished) update({ breaths: getSave().breaths + 1 }); setOn(finished ? 'done' : 'off'); }} />;
+  if (on === 'on') return <Session beats={way.beats} minutes={min} onEnd={(finished) => { if (finished) breathed(); setOn(finished ? 'done' : 'off'); }} />;
   return (
     <Page title="Breathe" onBack={back}>
       <Text style={T.body}>{on === 'done' ? 'Well done. Notice how you feel now.' : 'Sit or lie down, let your shoulders drop, and follow the circle.'}</Text>

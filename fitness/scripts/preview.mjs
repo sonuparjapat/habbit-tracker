@@ -1,10 +1,10 @@
-// Look at the trainer without the app: node scripts/preview.mjs out.html [turn]
+// Look at the trainer without the app: node scripts/preview.mjs out.html [turn] [sections or exercise ids]
 import { writeFileSync } from 'node:fs';
 import { poseAt } from '../src/trainer/moves.ts';
 import { MOVES as ALL } from '../src/trainer/library.ts';
 import { drawTrainer, frameFor, project, TRAINERS } from '../src/trainer/shape.ts';
 import { skeleton } from '../src/trainer/body.ts';
-const MOVES = ALL.filter((m) => !process.argv[4] || process.argv[4].split(',').includes(m.section));
+const MOVES = ALL.filter((m) => !process.argv[4] || process.argv[4].split(',').some((x) => x === m.section || x === m.id));
 const W = 250, H = 250, extra = Number(process.argv[3] ?? 0);
 let html = '<body style="margin:0;background:#151B33;color:#fff;font:14px sans-serif;display:grid;grid-template-columns:repeat(8,250px);gap:6px">';
 for (const m of MOVES) {

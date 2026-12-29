@@ -3,8 +3,9 @@
 Everything needed to publish **Fitoga** (`com.ajay84sia.fitoga`) by **Ajay84sia Studio**.
 
 ## 1. Before you start
-- [ ] Decide on the name. "Fitoga" had no matching app or brand in our web search on 29 December 2026. Search it once more in the Play Store and in a trademark register before you publish
-- [ ] **Let a real trainer or physiotherapist look at all 84 exercises** (Train → Exercises). The app checks that every position is possible for a body, but only a person can judge good coaching
+- [x] The name is Fitoga (confirmed). It had no matching app or brand in our web search on 29 December 2026
+- [ ] Search it once more in the Play Store and in a trademark register before you publish
+- [ ] **Let a real trainer or physiotherapist look at all 133 exercises** (Train → Exercises). The app checks that every position is possible for a body, but only a person can judge good coaching
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/fitoga/privacy`
 - [ ] Link the app to Expo (one time): `cd fitness` → `npx eas-cli@latest init`
 - [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check:
@@ -15,6 +16,8 @@ Everything needed to publish **Fitoga** (`com.ajay84sia.fitoga`) by **Ajay84sia 
   - lock the phone during a workout, unlock: the workout is paused
   - the turn button turns only the workout. Phone auto-rotate alone must NOT turn it
   - Settings → Daily reminder: the phone asks for permission only now, and the reminder arrives at that time
+  - Build my plan: make one, change a day, add an exercise, and start today's training from the Today page
+  - tick a habit and write down a test in Progress
   - airplane mode: everything still works
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
@@ -35,11 +38,14 @@ A 3D trainer for home, gym and yoga. Plans, voice counting and food ideas.
 ```
 Meet Maya and Leo, your 3D trainers. They show every exercise, count with you, and tell you when to rest. Turn them with your finger to see the move from every side.
 
-84 EXERCISES IN 3D
-Squats, push-ups, dumbbell and barbell lifts, yoga poses and stretches. Every one has three clear steps, the most common mistake, and glowing muscles that show what you train.
+A PLAN MADE FOR YOU
+Choose your goal (lose weight, build muscle, get fit, move freely), your days, your time and your equipment. You get a 12-week plan that trains every big muscle at least twice a week and asks a little more every week. Change anything: add, swap, move or remove exercises and days.
+
+133 EXERCISES IN 3D
+Squats, push-ups, pull-ups, dumbbell, barbell and cable lifts, moves for many muscles at once, yoga poses and stretches. Every one has three clear steps, the most common mistake, and glowing muscles that show what you train.
 
 30-DAY PLANS
-Seven plans for home, gym, yoga and stretching. They start easy, bring new exercises, include recovery days, and end every ten days with a challenge.
+Eight plans for home, gym, yoga and stretching. They start easy, bring new exercises, include recovery days, and end every ten days with a challenge.
 
 MAKE ME A WORKOUT
 Choose 5 to 45 minutes, a body part and your equipment. Shuffle until you like it.
@@ -53,8 +59,11 @@ Ideas for breakfast, lunch, snack and dinner, Indian and worldwide: vegetarian, 
 BREATHE
 Three calm breathing rhythms with a circle to follow.
 
-SEE HOW FAR YOU CAME
-Streaks that forgive a rest day, a muscle map, a calendar, levels and 18 badges.
+HABITS THAT STAY
+Tick small daily habits like water, vegetables, sleep and walking, and watch your weeks fill up.
+
+SEE THE CHANGE
+Three short strength tests every four weeks, body numbers if you want them, a muscle map, a calendar, streaks that respect your rest days, levels and 21 badges.
 
 PRIVATE AND OFFLINE
 No account and no internet needed. Your data stays on your phone.
@@ -62,7 +71,7 @@ No account and no internet needed. Your data stays on your phone.
 Fitoga is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. It gives general fitness and food ideas for healthy adults. Please talk to a doctor or another healthcare professional before you start, above all if you are ill, injured or pregnant. Stop if you feel pain or dizziness.
 ```
 > The listing never promises "no ads" or "free forever", so adding ads later needs no rewrite.
-> Never add claims about losing a certain weight, healing or curing: Google Play rejects them.
+> Never add claims about results, about losing a certain weight, healing or curing: Google Play rejects them.
 
 **Graphics** (in `fitness/store-assets/`): `play-icon-512.png`, `feature-graphic-1024x500.png`, and the 8 pictures in `screenshots/` in their order.
 
@@ -93,6 +102,6 @@ Only notifications (asked when the user switches the reminder on), vibration, an
 - Honest listing: every feature above exists. No medical claims, the required "not a medical device" text is in the listing and in the app.
 
 ## 8. Updating later
-- Exercises: `src/trainer/library.ts`. Workouts and plans: `src/engine/workouts.ts`. Meals: `src/engine/food.ts`. Then `npm test`.
+- Exercises: `src/trainer/library.ts`. Workouts and 30-day plans: `src/engine/workouts.ts`. The goal plans: `src/engine/myplan.ts`. Habits and tests: `src/engine/habits.ts`. Meals: `src/engine/food.ts`. Then `npm test`.
 - Look at every pose: `node scripts/preview.mjs out.html 0 yoga` and open `out.html`.
 - Adding ads later: follow `games/README.md` → "Adding ads later". **Never show an ad during a workout.**

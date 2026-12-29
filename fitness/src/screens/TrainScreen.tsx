@@ -1,23 +1,20 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { MoveRow, MUSCLE, WorkoutRow } from '../components/parts';
-import { Btn, Chip, Icon, Page, Row, T, Tap, Wrap } from '../components/ui';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MoveFinder } from '../components/MoveFinder';
+import { WorkoutRow } from '../components/parts';
+import { Btn, Chip, Icon, Page, Row, T, Tap } from '../components/ui';
 import { PLANS, TOOLS, WORKOUTS, type Plan } from '../engine/workouts';
 import type { Go } from '../nav';
 import { useSave } from '../store';
 import { C, FONT, KIND } from '../theme';
-import { MOVES } from '../trainer/library';
-import type { Muscle, Section } from '../trainer/moves';
+import type { Section } from '../trainer/moves';
 
 const SECTIONS: (Section | 'all')[] = ['all', 'home', 'gym', 'yoga', 'stretch'];
 export function TrainScreen({ go }: { go: Go }) {
   const s = useSave();
   const [view, setView] = useState<'workouts' | 'moves'>('workouts');
   const [kind, setKind] = useState<Section | 'all'>('all');
-  const [muscle, setMuscle] = useState<Muscle | 'liked' | null>(null);
-  const [text, setText] = useState('');
-  const moves = MOVES.filter((m) => (kind === 'all' || m.section === kind) && (!muscle || (muscle === 'liked' ? s.liked.includes(m.id) : m.muscles.includes(muscle))) && m.name.toLowerCase().includes(text.trim().toLowerCase()));
   return (
     <Page bottom={110}>
       <Text style={T.h1} accessibilityRole="header">Train</Text>
@@ -35,7 +32,8 @@ export function TrainScreen({ go }: { go: Go }) {
       </ScrollView>
       {view === 'workouts' ? (
         <>
-          <Btn title="Make me a workout" icon="dice-multiple" onPress={() => go({ name: 'maker' })} />
+          <Btn title={s.my ? 'My plan' : 'Build my plan'} icon="target" onPress={() => go({ name: s.my ? 'my' : 'build' })} />
+          <Btn quiet title="Make me a workout" icon="dice-multiple" onPress={() => go({ name: 'maker' })} />
           <Text style={T.h2}>30-day plans</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}>
             {PLANS.filter((p) => kind === 'all' || p.section === kind).map((p) => (
@@ -53,21 +51,7 @@ export function TrainScreen({ go }: { go: Go }) {
         </>
       ) : (
         <>
-          <View style={st.search}>
-            <Icon name="magnify" color={C.soft} />
-            <TextInput value={text} onChangeText={setText} placeholder="Find an exercise" placeholderTextColor={C.soft} style={st.input} accessibilityLabel="Find an exercise" />
-          </View>
-          <Wrap>
-            {(Object.keys(MUSCLE) as Muscle[]).map((m) => (
-              <Chip key={m} text={MUSCLE[m]} on={muscle === m} onPress={() => setMuscle(muscle === m ? null : m)} />
-            ))}
-            <Chip text="Favourites" icon="heart" on={muscle === 'liked'} onPress={() => setMuscle(muscle === 'liked' ? null : 'liked')} />
-          </Wrap>
-          <Text style={T.small}>{moves.length} {moves.length === 1 ? 'exercise' : 'exercises'}</Text>
-          {moves.map((m) => (
-            <MoveRow key={m.id} m={m} onPress={() => go({ name: 'move', id: m.id })} />
-          ))}
-          {moves.length ? null : <Text style={T.body}>{muscle === 'liked' ? 'Press the heart on an exercise to keep it here.' : 'Nothing found. Try another word.'}</Text>}
+          <MoveFinder kind={kind} onMove={(id) => go({ name: 'move', id })} />
         </>
       )}
     </Page>
@@ -102,7 +86,5 @@ export function PlansScreen({ go, back }: { go: Go; back: () => void }) {
   );
 }
 const st = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.card, borderRadius: 20, paddingHorizontal: 14, height: 52 },
-  input: { flex: 1, fontFamily: FONT.body, fontSize: 17, color: C.ink, height: 52 },
   mine: { fontFamily: FONT.bold, fontSize: 14, color: C.ink, backgroundColor: C.dark, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
 });

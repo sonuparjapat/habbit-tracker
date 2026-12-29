@@ -18,8 +18,15 @@ export const flip = (p: Pose): Pose => {
 
 export type Muscle = 'legs' | 'glutes' | 'core' | 'chest' | 'shoulders' | 'arms' | 'back';
 export type Section = 'home' | 'gym' | 'yoga' | 'stretch';
-/** `bench` is a box: middle x, middle z, width, length, height. */
-export type Gear = { hold?: 'dumbbells' | 'one' | 'barbell'; bench?: [number, number, number, number, number] };
+/**
+ * What stands in the room or lies in the hands.
+ * `bench` is a box: middle x, middle z, width, length, height. `bar` is a pull-up bar: height, z.
+ * `cable` is where the cable of a gym machine comes from. `wall` is the z of a wall. `along`: dumbbells point forward.
+ */
+export type Gear = {
+  hold?: 'dumbbells' | 'one' | 'barbell' | 'handle' | 'bag'; along?: boolean;
+  bench?: [number, number, number, number, number]; bar?: [number, number]; cable?: P3; wall?: number;
+};
 export type Key = { p: Pose; s: number }; // go to this pose in s seconds (from the one before)
 export type Move = {
   id: string; name: string; section: Section;

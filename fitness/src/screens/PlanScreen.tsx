@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AddToPlan } from '../components/AddToPlan';
 import { MoveRow, MUSCLE, StepList } from '../components/parts';
 import { TrainerView } from '../components/TrainerView';
 import { Btn, Card, Chip, Icon, IconBtn, Page, Row, T, Tap, Wrap } from '../components/ui';
+import { amount, itemsOf } from '../engine/myplan';
 import { dayKind, FOCUS, makeWorkout, minutesOf, musclesOf, newOn, planDay, PLAN_DAYS, planOf, TOOLS, type Focus, type Workout } from '../engine/workouts';
 import type { Go } from '../nav';
 import { nextDay, setKg, startPlan, toggleLike, update, useSave } from '../store';
@@ -76,6 +78,7 @@ export function WorkoutScreen({ workout: w, day, go, back }: { workout: Workout;
       <Text style={T.small}>Trains: {musclesOf(w).map((m) => MUSCLE[m].toLowerCase()).join(', ')}</Text>
       {w.level === 3 && w.section === 'gym' ? <Text style={[T.small, { color: C.gold }]}>Start with a light weight and learn the movement first. Ask someone to help with heavy lifts.</Text> : null}
       <StepList steps={w.steps} onMove={(id) => go({ name: 'move', id })} />
+      {w.id.startsWith('mine-') ? null : <AddToPlan key={w.id} name={w.name.slice(0, 24)} items={itemsOf(w, s.my?.goal ?? 'fit', s.level).filter((x) => !WARM_IDS.includes(x.id))} />}
     </Page>
   );
 }
@@ -121,6 +124,7 @@ export function MoveScreen({ id, back }: { id: string; back: () => void }) {
           <IconBtn icon="plus" label="More weight" onPress={() => setKg(id, (s.kg[id] ?? 0) + 1)} />
         </Card>
       ) : null}
+      <AddToPlan name="My workout" items={[{ id, sets: m.section === 'yoga' || m.section === 'stretch' ? 1 : 3, n: amount(id, s.my?.goal ?? 'fit', s.level) }]} />
       <Text style={T.h3}>Works on</Text>
       <Wrap>{m.muscles.map((x) => <View key={x} style={st.tag}><Text style={{ fontFamily: FONT.bold, fontSize: 15, color: C.dark }}>{MUSCLE[x]}</Text></View>)}</Wrap>
       <Text style={T.small}>These muscles glow on the trainer.</Text>
@@ -145,13 +149,16 @@ export function MakerScreen({ go, back }: { go: Go; back: () => void }) {
       <Wrap>{TOOLS.map((t) => <Chip key={t.id} text={t.name} on={s.tools === t.id} onPress={() => update({ tools: t.id })} />)}</Wrap>
       <Row>
         <View style={{ flex: 1 }}><Btn quiet title="Shuffle" icon="dice-multiple" onPress={() => setSeed(seed + 1)} /></View>
-        <View style={{ flex: 1.4 }}><Btn title="Start" icon="play" from={k.from} to={k.to} onPress={() => go({ name: 'player', workout: w })} /></View>
+        <View style={{ flex: 1 }}><Btn title="Start" icon="play" from={k.from} to={k.to} onPress={() => go({ name: 'player', workout: w })} /></View>
       </Row>
       <Text style={T.h2}>{w.name}</Text>
       <StepList steps={w.steps} onMove={(id) => go({ name: 'move', id })} />
+      {w.id.startsWith('mine-') ? null : <AddToPlan key={w.id} name={w.name.slice(0, 24)} items={itemsOf(w, s.my?.goal ?? 'fit', s.level).filter((x) => !WARM_IDS.includes(x.id))} />}
     </Page>
   );
 }
+/** My plan brings its own warm-up and cool-down. */
+const WARM_IDS = ['march', 'armcircles', 'torsotwist', 'child', 'rest'];
 const st = StyleSheet.create({
   day: { width: 50, height: 50, borderRadius: 25, borderWidth: 2, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.05)' },
   tag: { backgroundColor: C.accent, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 7 },

@@ -8,6 +8,12 @@ export type Place =
   | { name: 'workout'; workout: Workout; day?: { id: string; day: number } }
   | { name: 'move'; id: string }
   | { name: 'maker' }
+  | { name: 'build' }
+  | { name: 'my' }
+  | { name: 'day'; d: number }
+  | { name: 'pick'; d: number }
+  | { name: 'habits' }
+  | { name: 'body' }
   | { name: 'breathe' }
   | { name: 'settings' }
   | { name: 'player'; workout: Workout; day?: { id: string; day: number }; coach?: boolean };

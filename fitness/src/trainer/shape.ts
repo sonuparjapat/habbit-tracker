@@ -3,7 +3,7 @@
  * tight band around those balls as the camera sees them. That gives a solid-looking body from every side.
  * It only returns shapes and colours, so the app (Skia) and the tests can both use it.
  */
-import { add, dot, skeleton, sub, unit, type P3, type Pose } from './body.ts';
+import { add, dot, len, skeleton, sub, unit, type P3, type Pose } from './body.ts';
 import type { Gear, Muscle } from './moves.ts';
 
 export type Look = { skin: string; hair: string; top: string; bottom: string; shoe: string; man?: boolean };
@@ -80,7 +80,7 @@ export function drawTrainer(p: Pose, cam: Camera, look: Look = LOOK, muscles: Mu
     parts.push({ balls: [[s.elbow[k], 0.037 * arm], [mid(s.elbow[k], s.wrist[k], 0.3), 0.039 * arm], [s.wrist[k], 0.025 * arm]], color: look.skin });
     parts.push({ balls: [[s.wrist[k], 0.026 * arm], [mid(s.wrist[k], s.fist[k], 0.7), 0.036]], color: look.skin });
     if (gear?.hold === 'dumbbells') {
-      const bar = Math.abs(dot(unit(sub(s.wrist[k], s.elbow[k])), side)) > 0.8 ? s.chestFwd : side, g = s.fist[k];
+      const bar = gear.along || Math.abs(dot(unit(sub(s.wrist[k], s.elbow[k])), side)) > 0.8 ? s.chestFwd : side, g = s.fist[k];
       const e = (q: number): P3 => add(g, bar, q);
       parts.push({ balls: [[e(-0.1), 0.014], [e(0.1), 0.014]], color: '#C9D2E0' });
       for (const q of [-1, 1]) parts.push({ balls: [[e(q * 0.085), 0.052], [e(q * 0.14), 0.052]], color: '#3B4460', near: 0.01 });
@@ -101,6 +101,15 @@ export function drawTrainer(p: Pose, cam: Camera, look: Look = LOOK, muscles: Mu
       for (const q of [-1, 1]) parts.push({ balls: [[e(q * 0.08), 0.065], [e(q * 0.13), 0.065]], color: '#3B4460', near: 0.02 });
     }
   }
+  if (gear?.hold === 'handle') {
+    const m = mid(s.fist.l, s.fist.r), way = unit(sub(s.fist.l, s.fist.r)), half = len(sub(s.fist.l, s.fist.r)) / 2 + 0.07;
+    parts.push({ balls: [[add(m, way, -half), 0.016], [add(m, way, half), 0.016]], color: '#D5DCE8', near: 0.02 });
+  }
+  if (gear?.hold === 'bag') {
+    const m = add(mid(s.fist.l, s.fist.r), [0, 1, 0], -0.16);
+    parts.push({ balls: [[add(m, side, 0.1), 0.1], [add(m, side, -0.1), 0.1], [add(add(m, side, 0.08), [0, 1, 0], -0.12), 0.1], [add(add(m, side, -0.08), [0, 1, 0], -0.12), 0.1]], color: '#8C5BD6', near: 0.02 });
+  }
+  if (gear?.cable) parts.push({ balls: [[mid(s.fist.l, s.fist.r), 0.006], [gear.cable, 0.006]], color: '#C9D2E0' });
   const f = s.chestFwd, hf = s.hipFwd;
   parts.push({ balls: [[add(s.hipJ.l, hf, -0.01), 0.088], [add(s.hipJ.r, hf, -0.01), 0.088], [add(s.hip, unit(sub(s.waist, s.hip)), 0.08), 0.1], [add(add(s.hip, hf, -0.05), hipSide, 0.05), 0.085], [add(add(s.hip, hf, -0.05), hipSide, -0.05), 0.085]], color: look.bottom, glow: on('glutes') });
   parts.push({ balls: [[add(s.waist, hipSide, 0.055), 0.092], [add(s.waist, hipSide, -0.055), 0.092], [add(add(s.hip, unit(sub(s.waist, s.hip)), 0.07), hipSide, 0.06), 0.092], [add(add(s.hip, unit(sub(s.waist, s.hip)), 0.07), hipSide, -0.06), 0.092]], color: look.top, glow: on('core'), near: 0.01 });
@@ -114,13 +123,24 @@ export function drawTrainer(p: Pose, cam: Camera, look: Look = LOOK, muscles: Mu
   const floor = parts.map((q) => ({ pts: hull(q.balls.map(([c, r]) => { const [x, y, k] = project(cam, [c[0], 0, c[2]]); return [x, y, r * k * 0.8] as [number, number, number]; })), color: '#0B1020', alpha: 0.2, shadow: true }));
   out.push(...floor);
 
-  if (gear?.bench) {
-    const [bx, bz, w, l, h] = gear.bench;
+    // furniture stands behind or under the trainer, so it is drawn first
     const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string) => {
       const c = (x: number, y: number, z: number): [number, number, number] => { const [a, b] = project(cam, [x, y, z]); return [a, b, 1]; };
       out.push({ pts: corners([x0, x1].flatMap((x) => [y0, y1].flatMap((y) => [z0, z1].map((z) => c(x, y, z))))), color: mix(color, '#0E1230', 0.3), alpha: 1 });
       out.push({ pts: corners([c(x0, y1, z0), c(x1, y1, z0), c(x1, y1, z1), c(x0, y1, z1)]), color, alpha: 1 });
     };
+  if (gear?.wall !== undefined) box(-0.75, 0.75, 0, 1.95, gear.wall - 0.03, gear.wall + 0.03, '#56639C');
+  if (gear?.bar) {
+    const [y, z] = gear.bar;
+    for (const x of [-0.78, 0.78]) box(x - 0.03, x + 0.03, 0, y, z - 0.03, z + 0.03, '#7C88B4');
+    box(-0.8, 0.8, y - 0.02, y + 0.02, z - 0.02, z + 0.02, '#D5DCE8');
+  }
+  if (gear?.cable) {
+    const [x, y, z] = gear.cable;
+    box(x - 0.09, x + 0.09, 0, Math.max(1.5, y + 0.06), z - 0.06, z + 0.06, '#4A5790');
+  }
+  if (gear?.bench) {
+    const [bx, bz, w, l, h] = gear.bench;
     out.push({ pts: corners([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const [x, y] = project(cam, [bx + (a * w) / 2, 0, bz + (b * l) / 2]); return [x, y, 4]; })), color: '#0B1020', alpha: 0.2, shadow: true });
     for (const a of [-1, 1]) for (const b of [-1, 1]) box(bx + a * (w / 2 - 0.05) - 0.02, bx + a * (w / 2 - 0.05) + 0.02, 0, h - 0.05, bz + b * (l / 2 - 0.05) - 0.02, bz + b * (l / 2 - 0.05) + 0.02, '#8D97B5');
     box(bx - w / 2, bx + w / 2, h - 0.08, h, bz - l / 2, bz + l / 2, '#3F4B7A');

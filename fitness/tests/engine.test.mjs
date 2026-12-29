@@ -102,7 +102,11 @@ test('streaks forgive one rest day a week', () => {
   assert.equal(weekday('2026-12-28'), 0);
   assert.deepEqual(week([{ day: '2026-12-28', mins: 5 }, { day: T, mins: 7 }, { day: '2026-12-27', mins: 9 }], T), [5, 7, 0, 0, 0, 0, 0]);
   assert.equal(rank(0).level, 1); assert.equal(rank(150).level, 2); assert.ok(rank(20000).level > 10);
-  assert.equal(new Set(badges([], T, { water: 0, meals: 0, breaths: 0, plans: 0 }).map((b) => b.id)).size, 18);
+  assert.equal(new Set(badges([], T, { water: 0, meals: 0, breaths: 0, plans: 0 }).map((b) => b.id)).size, 21);
+  // with a plan on Monday, Wednesday and Friday, its rest days never break the streak, a missed training does
+  const plan = new Set(['2026-12-14', '2026-12-16', '2026-12-18', '2026-12-21', '2026-12-23', '2026-12-25', '2026-12-28']);
+  assert.equal(streakOf(plan, '2026-12-29', [0, 2, 4]).now, 7); assert.ok(streakOf(plan, '2026-12-29').now < 7);
+  assert.equal(streakOf(new Set(['2026-12-14', '2026-12-28']), '2026-12-29', [0, 2, 4]).now, 1);
 });
 test('everyone gets enough different meals, and only ones they eat', () => {
   assert.equal(new Set(MEALS.map((x) => x.id)).size, MEALS.length);

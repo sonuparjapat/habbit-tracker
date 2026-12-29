@@ -40,7 +40,7 @@ export function SettingsScreen({ go, back }: { go: Go; back: () => void }) {
   const [refused, setRefused] = useState(false);
   const [sure, setSure] = useState(false);
   const remind = async (time: string | null) => {
-    const ok = await setReminder(time);
+    const ok = await setReminder(time, [0, 1, 2, 3, 4, 5, 6].map((d) => s.my?.days[d]?.name ?? ''));
     setRefused(!ok);
     updateSettings({ reminder: ok ? time : null });
   };
@@ -89,12 +89,12 @@ export function SettingsScreen({ go, back }: { go: Go; back: () => void }) {
         <Text style={T.h3}>Your safety</Text>
         <Text style={T.small}>{SAFETY}</Text>
         <Text style={T.h3}>Your data</Text>
-        <Text style={T.small}>Everything stays on this phone. No account, nothing is sent anywhere. If you remove the app, your data is gone too.</Text>
+        <Text style={T.small}>Everything stays on this phone, also your habits and body numbers. No account, nothing is sent anywhere. If you remove the app, your data is gone too.</Text>
         <Tap onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} label="Privacy policy"><Text style={[T.body, { color: C.water, textDecorationLine: 'underline' }]}>Privacy policy</Text></Tap>
       </Card>
       {sure ? (
         <Card>
-          <Text style={T.body}>This removes your workouts, plan, badges and food choices from this phone. It cannot be undone.</Text>
+          <Text style={T.body}>This removes your workouts, plans, habits, numbers, badges and food choices from this phone. It cannot be undone.</Text>
           <Btn title="Yes, delete everything" onPress={() => { setReminder(null); resetAll(); updateSettings({ reminder: null }); back(); }} />
           <Btn quiet title="Keep it" onPress={() => setSure(false)} />
         </Card>

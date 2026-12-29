@@ -2,21 +2,24 @@ import { useMemo } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 import { MUSCLE } from '../components/parts';
 import { Ring, TrainerView } from '../components/TrainerView';
-import { Card, Icon, Page, Row, T } from '../components/ui';
+import { Btn, Card, Icon, Page, Row, T } from '../components/ui';
 import { badges, bestStreak, dayKey, muscleWeek, pointsOf, rank, shift, streakOf, week, weekday } from '../engine/progress';
-import { useSave } from '../store';
+import { change, MEASURES, testDue, unitOf } from '../engine/habits';
+import type { Go } from '../nav';
+import { badgeExtras, trainDays, useSave } from '../store';
+import { HabitRow } from './HabitScreens';
 import { C, FONT, KIND } from '../theme';
 import { moveOf } from '../trainer/library';
 import type { Muscle } from '../trainer/moves';
 
 const STAND = moveOf('mountain');
-export function ProgressScreen() {
+export function ProgressScreen({ go }: { go: Go }) {
   const s = useSave(), { width } = useWindowDimensions(), W = Math.min(width, 720) - 32, today = dayKey();
   const days = useMemo(() => new Set(s.log.map((l) => l.day)), [s.log]);
   const level = rank(s.log.reduce((a, l) => a + pointsOf(l), 0)), mins = week(s.log, today), top = Math.max(20, ...mins);
   const worked = muscleWeek(s.log, today), glow = worked.map((x) => x.m);
   const missing = (Object.keys(MUSCLE) as Muscle[]).filter((m) => !glow.includes(m));
-  const list = badges(s.log, today, { water: s.waterDays, meals: s.meals, breaths: s.breaths, plans: s.plansDone });
+  const list = badges(s.log, today, badgeExtras(s));
   const start = shift(today, -weekday(today) - 28);
   return (
     <Page bottom={110}>
@@ -33,11 +36,21 @@ export function ProgressScreen() {
         </View>
       </Card>
       <Row>
-        <Num icon="fire" color={C.accent} n={streakOf(days, today).now} text="day streak" />
-        <Num icon="trophy" color={C.gold} n={bestStreak(days)} text="best streak" />
+        <Num icon="fire" color={C.accent} n={streakOf(days, today, trainDays(s)).now} text="streak" />
+        <Num icon="trophy" color={C.gold} n={bestStreak(days, trainDays(s))} text="best streak" />
         <Num icon="check-bold" color={C.good} n={s.log.length} text="workouts" />
         <Num icon="clock-outline" color={C.water} n={s.log.reduce((a, l) => a + l.mins, 0)} text="minutes" />
       </Row>
+      <Card>
+        <Text style={T.h2}>Is it working?</Text>
+        {MEASURES.filter((m) => m.test).map((m) => {
+          const c = change(s.body[m.id]);
+          return <Row key={m.id}><Icon name={m.icon} color={C.accent} /><Text style={[T.body, { flex: 1 }]}>{m.name}</Text><Text style={T.h3}>{c ? `${c.first.v}${c.by ? ` → ${c.last.v}` : ''} ${unitOf(m.id, 'metric')}` : '…'}</Text></Row>;
+        })}
+        <Text style={T.small}>{testDue(s.body, today) ? 'Three short tests show how strong you are today. Repeat them every four weeks and see the change.' : 'Test again four weeks after the last one.'}</Text>
+        <Btn quiet={!testDue(s.body, today)} title={testDue(s.body, today) ? 'Test myself' : 'My numbers'} icon="chart-line-variant" onPress={() => go({ name: 'body' })} />
+      </Card>
+      <HabitRow onMore={() => go({ name: 'habits' })} />
       <Card>
         <Row style={{ justifyContent: 'space-between' }}><Text style={T.h2}>This week</Text><Text style={T.small}>{mins.reduce((a, b) => a + b, 0)} minutes</Text></Row>
         <Row style={{ alignItems: 'flex-end', gap: 8, height: 136 }}>
