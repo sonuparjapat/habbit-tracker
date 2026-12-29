@@ -33,7 +33,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.chorsipahi',
     tagline: 'The classic Raja, Mantri, Sipahi, Chor chit game: play the computer or your family.',
     ads: false,
-    updated: '18 December 2026',
+    updated: '29 December 2026',
   },
   {
     slug: 'echo-loop',
@@ -49,7 +49,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.glowsurvivors',
     tagline: 'Steer your glowing hero, dodge the swarm and level up to survive the night.',
     ads: false,
-    updated: '19 December 2026',
+    updated: '29 December 2026',
   },
   {
     slug: 'hill-rush',
@@ -57,7 +57,7 @@ export const GAMES = [
     packageName: 'com.ajay84sia.hillrush',
     tagline: 'Climb wild hills, grab coins and fuel, and fly off ramps in your upgraded car.',
     ads: false,
-    updated: '19 December 2026',
+    updated: '29 December 2026',
   },
   {
     slug: 'lexicon-run',
