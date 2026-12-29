@@ -115,6 +115,14 @@ export const GAMES = [
     ads: false,
     updated: '29 December 2026',
   },
+  {
+    slug: 'snip',
+    name: 'Snip',
+    packageName: 'com.ajay84sia.snip',
+    tagline: 'Fold paper, punch a hole, and work out how it opens: 600 paper puzzles with origami bosses, daily papers and a 60-second rush.',
+    ads: false,
+    updated: '29 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);
