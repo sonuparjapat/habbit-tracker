@@ -6,7 +6,7 @@ Everything needed to publish **Hill Rush** (`com.ajay84sia.hillrush`) by **Ajay8
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/hill-rush/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/hill-rush` → `npx eas-cli@latest init`
-- [ ] **Phone test is important for this game** (it was only tested in a desktop browser; it always runs sideways; check it flips the right way up when you turn the phone over with pedals, and that with tilt steering it stays put and tilting right means gas): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth driving (if it stutters, turn on Settings → Smooth mode), the three controls (pedals, slide, tilt; tilt only works on a real phone, so check that tilting right means gas), car feel on hills and in the air, flips, fuel cans, every place, the garage, the daily drive and settings
+- [ ] **Phone test is important for this game** (it was only tested in a desktop browser; it always runs sideways; check it flips the right way up when you turn the phone over with pedals, and that with tilt steering it stays put and tilting right means gas): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth driving (if it stutters, turn on Settings → Smooth mode), the three controls (pedals, slide, tilt; tilt only works on a real phone, so check that tilting right means gas), car feel on hills and in the air, flips, fuel cans, the road events (a glowing gate and a banner about every 100 m; new ones start in slow motion: check that you can read the banner and that it never hides the car; the dark one should show only your headlights), the rival race at about 1000 m, every place, the garage, the daily drive and settings
 - [ ] On the phone, also check the new look: the menu (car bouncing on the hill, missions, big Drive button, three tiles all visible sideways), the place postcards (locked ones show a progress bar), the garage showroom (turntable, power/speed/grip bars, drawn cars), the end card (count-up distance, NEW RECORD badge, next-place bar) and both pedals pressed together
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
@@ -42,7 +42,10 @@ Backflips and long jumps earn bonus coins. On the moon, low gravity means giant 
 🌍 EIGHT WILD PLACES
 Green hills, a muddy jungle, a sunny desert, icy snowy peaks, red Mars, a fire volcano, the moon and a comet trail. Each place opens when you reach a distance in the one before, and each one drives differently: mud, ice, low gravity and more.
 
-🪨 ROCKS, LOGS AND BOOST PADS
+🌪️ ROAD EVENTS: EXPECT ANYTHING
+Every 100 metres something crazy happens. A giant boulder chases you, gravity drops, the lights go out, the ground shakes, a storm blows, coins rain down. Drive on to find all nine, and beat the rival monster truck to the flag!
+
+⛰️ ROCKS, LOGS AND BOOST PADS
 Slow down for rocks and logs, or you will pay for it. Hit the green pads for a burst of speed.
 
 🎯 MISSIONS

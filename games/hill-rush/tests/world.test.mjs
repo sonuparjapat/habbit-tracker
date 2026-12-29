@@ -49,6 +49,7 @@ const canvas = {
   save() {},
   restore() {},
   rotate(deg, x, y) { num('rotate', [deg, x, y]); },
+  scale(x, y) { num('scale', [x, y]); },
   translate(x, y) { num('translate', [x, y]); },
 };
 const Skia = {
@@ -63,6 +64,11 @@ const Skia = {
   RRectXY(r, rx, ry) { if (!isRect(r)) fail('RRectXY', [r]); num('RRectXY', [rx, ry]); return { __rrect: true }; },
   PathBuilder: { Make: makeBuilder },
   Shader: {
+    MakeRadialGradient(p, r, cols, pos) {
+      num('radial', [p.x, p.y, r, ...pos]);
+      for (const c of cols) if (!c || c[COLOR] !== true) fail('radial colour', [c]);
+      return { __shader: true };
+    },
     MakeLinearGradient(a, b, cols) {
       num('gradient', [a.x, a.y, b.x, b.y]);
       for (const c of cols) if (!c || c[COLOR] !== true) fail('gradient colour', [c]);
@@ -123,5 +129,23 @@ test('a crashed car and the end of a drive still draw', () => {
     run.over = 'crash';
     const p = run.chassis.getPosition();
     assert.doesNotThrow(() => drawWorld(run, { w: 844, h: 390, k: 48, camX: p.x, camY: p.y, lowFx: false }));
+  }
+});
+
+test('every road event draws in every place, with the chaser, the rival, the gates and the best flag', async () => {
+  const { COMMON } = await import('../src/engine/events.ts');
+  for (const stage of STAGE_KEYS) {
+    for (const key of [...COMMON, 'rival']) {
+      const run = createRun({ seed: 7, stage, vehicle: 'jeep', levels: noLevels(), mode: 'free', events: Array(8).fill(key === 'rival' ? 'gold' : key) });
+      for (let f = 0; f < 240; f++) {
+        run.dist = Math.max(run.dist, (key === 'rival' ? 1020 : 75) + 1); // jump straight into the zone
+        step(run, 1, 1 / 60);
+        if (f % 30) continue;
+        const p = run.chassis.getPosition();
+        for (const [w, h] of SCREENS)
+          for (const dx of [0, 70]) for (const lowFx of [false, true]) assert.doesNotThrow(() => drawWorld(run, { w, h, k: Math.min(w / 13, h / 8), camX: p.x + dx, camY: p.y, lowFx, best: 60 }), `${stage} / ${key}`);
+      }
+      assert.equal(run.zone?.key, key);
+    }
   }
 });

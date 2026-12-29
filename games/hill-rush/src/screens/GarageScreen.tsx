@@ -8,7 +8,7 @@ import { play, vibrate } from '../sound';
 import { buyUpgrade, chooseVehicle, useSave } from '../store';
 import { C, FONT } from '../theme';
 
-const UP_ICON: Record<string, string> = { engine: '⚙️', tyres: '🛞', suspension: '🌀', tank: '⛽' };
+const UP_ICON: Record<string, string> = { engine: '⚙️', tyres: '⭕', suspension: '🌀', tank: '⛽' };
 
 /** One stat bar in the showroom (power, speed, grip), filled out of the best car's value. */
 function Stat({ label, value, max }: { label: string; value: number; max: number }) {

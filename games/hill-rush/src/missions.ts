@@ -2,10 +2,10 @@
 // Pure TypeScript (no React), so it is tested in Node. Missions are made from a counter, so they are the same on every phone.
 import { STAGES, STAGE_KEYS, isStageOpen, makeRng, type StageKey } from './engine/hill.ts';
 
-export type MissionKind = 'dist' | 'coins' | 'flips' | 'air' | 'fuels' | 'boosts' | 'stage' | 'total';
+export type MissionKind = 'dist' | 'coins' | 'flips' | 'air' | 'fuels' | 'boosts' | 'stage' | 'total' | 'events';
 export type Mission = { kind: MissionKind; target: number; stage?: StageKey; reward: number; progress: number };
 /** What one finished drive adds up to. */
-export type RunStats = { stage: StageKey; metres: number; coins: number; flips: number; bestAir: number; fuels: number; boosts: number; daily: boolean };
+export type RunStats = { stage: StageKey; metres: number; coins: number; flips: number; bestAir: number; fuels: number; boosts: number; daily: boolean; events?: number };
 export type MissionState = { slots: Mission[]; done: number };
 
 const round = (n: number, to: number) => Math.max(to, Math.round(n / to) * to);
@@ -20,6 +20,7 @@ export function describe(m: Mission): string {
     case 'boosts': return `Hit ${m.target} boost pads in one drive`;
     case 'stage': return `Reach ${m.target} m in ${STAGES[m.stage ?? 'hills'].name}`;
     case 'total': return `Drive ${m.target} m in total`;
+    case 'events': return `Meet ${m.target} road events in one drive`;
   }
 }
 
@@ -27,7 +28,7 @@ export function describe(m: Mission): string {
 export function makeMission(n: number, taken: MissionKind[], best: Partial<Record<StageKey, number>>): Mission {
   const rng = makeRng(n * 7919 + 13);
   const tier = Math.floor(n / 3); // gets harder every three missions
-  const kinds: MissionKind[] = ['dist', 'coins', 'flips', 'air', 'fuels', 'boosts', 'stage', 'total'];
+  const kinds: MissionKind[] = ['dist', 'coins', 'flips', 'air', 'fuels', 'boosts', 'stage', 'total', 'events'];
   let kind = kinds[Math.floor(rng() * kinds.length)];
   for (let i = 0; i < 8 && taken.includes(kind); i++) kind = kinds[(kinds.indexOf(kind) + 1) % kinds.length];
   const reward = (base: number) => Math.round(base * (1 + 0.35 * tier) / 5) * 5;
@@ -43,6 +44,7 @@ export function makeMission(n: number, taken: MissionKind[], best: Partial<Recor
       const stage = open[Math.floor(rng() * open.length)];
       return { kind, stage, target: round(STAGES[stage].unlockAt * 0.6 + 200 + 100 * tier, 50), reward: reward(60 * STAGES[stage].mul), progress: 0 };
     }
+    case 'events': return { kind, target: Math.min(9, 2 + Math.floor(tier / 2)), reward: reward(45), progress: 0 };
     case 'total': return { kind, target: round(1200 + 700 * tier, 100), reward: reward(60), progress: 0 };
   }
 }
@@ -64,6 +66,7 @@ function value(m: Mission, s: RunStats): number {
     case 'boosts': return s.boosts;
     case 'stage': return s.stage === m.stage && !s.daily ? s.metres : 0;
     case 'total': return s.metres;
+    case 'events': return s.events ?? 0;
   }
 }
 

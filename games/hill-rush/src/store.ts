@@ -20,6 +20,8 @@ export type Save = {
   totalMetres: number;
   daily: { last: string | null; streak: number; best: number; score: number }; // score = best metres today
   seenIntro: boolean;
+  seenEv: string[]; // road events met so far (new ones come first in a drive)
+  races: number; // rival races won
   missions: MissionState;
   settings: Settings;
 };
@@ -34,6 +36,8 @@ const fresh = (): Save => ({
   totalMetres: 0,
   daily: { last: null, streak: 0, best: 0, score: 0 },
   seenIntro: false,
+  seenEv: [],
+  races: 0,
   missions: freshMissions(),
   settings: { music: true, sound: true, vibration: true, lowFx: false, controls: 'pedals' },
 });
@@ -62,6 +66,7 @@ export async function loadSave() {
         daily: { ...fresh().daily, ...saved.daily },
         levels: { ...noLevels(), ...saved.levels },
         missions: saved.missions && Array.isArray(saved.missions.slots) && saved.missions.slots.length === 3 ? saved.missions : freshMissions(saved.best),
+        seenEv: Array.isArray(saved.seenEv) ? saved.seenEv : [],
         owned: Array.isArray(saved.owned) && saved.owned.includes('jeep') ? saved.owned.filter((v) => VEHICLE_KEYS.includes(v)) : ['jeep'],
       };
     }
@@ -139,6 +144,11 @@ export function chooseVehicle(v: VehicleKey): boolean {
   return true;
 }
 
+/** A road event was met for the first time. */
+export const markEventSeen = (key: string) => {
+  if (!state.seenEv.includes(key)) set({ ...state, seenEv: [...state.seenEv, key] });
+};
+export const addRaceWin = () => set({ ...state, races: state.races + 1 });
 export const markIntroSeen = () => set({ ...state, seenIntro: true });
 export function updateSettings(patch: Partial<Settings>) {
   set({ ...state, settings: { ...state.settings, ...patch } });

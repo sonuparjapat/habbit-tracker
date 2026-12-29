@@ -2,6 +2,8 @@
 // Pure TypeScript with no React, so it can be tested in Node. Everything is deterministic for a given seed.
 import { Box, Circle, Edge, Polygon, Vec2, World, WheelJoint, type Body, type Fixture, type WheelJoint as WheelJointT } from 'planck';
 
+import { eventOrder, zoneAt, zoneNo, type EventKey, type Zone } from './events.ts';
+
 export type StageKey = 'hills' | 'jungle' | 'desert' | 'snow' | 'mars' | 'volcano' | 'moon' | 'comet';
 export type VehicleKey = 'jeep' | 'buggy' | 'monster' | 'rover';
 export type UpgradeKey = 'engine' | 'tyres' | 'suspension' | 'tank';
@@ -57,7 +59,7 @@ export function dailySeed(key: string) {
 }
 
 /* ------------------------------ terrain ------------------------------ */
-export type Pickup = { x: number; y: number; kind: 'coin' | 'gold' | 'fuel' | 'boost'; taken: boolean };
+export type Pickup = { x: number; y: number; kind: 'coin' | 'gold' | 'fuel' | 'boost'; taken: boolean; lift?: number };
 export type Obstacle = { x: number; w: number; h: number; kind: 'rock' | 'log'; built: boolean };
 const STEP = 0.8; // metres between terrain points
 const FLAT_START = 22;
@@ -80,7 +82,10 @@ export class Terrain {
   private nextBoost = 110;
   private nextObstacle = 150;
   private phase: number;
-  constructor(seed: number, stage: StageDef) {
+  private order: readonly EventKey[];
+  private rained = 0; // coin-rain zones filled so far
+  constructor(seed: number, stage: StageDef, order: readonly EventKey[] = []) {
+    this.order = order;
     this.rng = makeRng(seed);
     this.stage = stage;
     this.phase = this.rng() * 100;
@@ -136,6 +141,13 @@ export class Terrain {
     const rough = x < FLAT_START ? 0 : this.stage.rough * Math.min(1, 0.4 + x / 600);
     const bump = rough * (Math.sin(x * 1.9 + this.phase) * 0.5 + Math.sin(x * 0.83 + this.phase * 2) * 0.5) * STEP * 0.9;
     this.ys.push(y0 + this.slope * STEP + bump);
+    // coin rain: arcs of coins all along that zone (once per zone, no random draws, so the hill itself stays the same)
+    while (this.order.length) {
+      const z = zoneNo(this.order, this.rained);
+      if (x < z.from + startX) break;
+      this.rained++;
+      if (z.key === 'gold') for (let d = 4; d < z.to - z.from; d += 1.7) this.pickups.push({ x: z.from + startX + d, y: 0, kind: Math.floor(d / 1.7) % 9 === 8 ? 'gold' : 'coin', taken: false, lift: 1.1 * Math.abs(Math.sin(d * 0.22)) });
+    }
     // coins and fuel along the new stretch
     while (this.nextCoin <= x) this.placeCoins();
     if (this.nextFuel <= x) this.placeFuel();
@@ -180,13 +192,13 @@ export class Terrain {
   }
   /** Pickups need their height, which is known once the terrain ahead exists. */
   settle(upToX: number) {
-    for (const p of this.pickups) if (p.y === 0 && p.x <= upToX) p.y = this.heightAt(p.x) + (p.kind === 'fuel' ? 1.1 : p.kind === 'boost' ? 0.08 : 1.0);
+    for (const p of this.pickups) if (p.y === 0 && p.x <= upToX) p.y = this.heightAt(p.x) + (p.kind === 'fuel' ? 1.1 : p.kind === 'boost' ? 0.08 : 1.0) + (p.lift ?? 0);
   }
 }
 
 /* ------------------------------ the run ------------------------------ */
-export type RunConfig = { seed: number; stage: StageKey; vehicle: VehicleKey; levels: Levels; mode: 'free' | 'daily' };
-export type RunEvent = { type: 'coin' | 'gold' | 'fuel' | 'boost' | 'flip' | 'air' | 'land' | 'crash' | 'over' | 'low'; n?: number };
+export type RunConfig = { seed: number; stage: StageKey; vehicle: VehicleKey; levels: Levels; mode: 'free' | 'daily'; events?: readonly EventKey[] };
+export type RunEvent = { type: 'zone' | 'zone-end' | 'caught' | 'escaped' | 'won' | 'lost' | 'shake' | 'coin' | 'gold' | 'fuel' | 'boost' | 'flip' | 'air' | 'land' | 'crash' | 'over' | 'low'; n?: number };
 export type Run = {
   cfg: RunConfig;
   world: World;
@@ -218,6 +230,15 @@ export type Run = {
   fuelWarned: boolean;
   fuels: number; // fuel cans picked up
   boosts: number; // boost pads hit
+  // ----- road events (none when the config has no events) -----
+  order: readonly EventKey[];
+  zone: Zone | null; // the event going on now
+  zoneT: number; // seconds since it began
+  met: EventKey[]; // events met in this drive
+  boulder: number | null; // where the boulder is (x in the world)
+  rival: { x: number; v: number } | null;
+  races: number; // rival races won
+  gust: number; // wind right now, -1 (against you) .. 1
 };
 
 const DT = 1 / 60;
@@ -228,7 +249,8 @@ export function createRun(cfg: RunConfig): Run {
   const stage = STAGES[cfg.stage];
   const lv = cfg.levels;
   const world = new World({ gravity: new Vec2(0, -stage.gravity) });
-  const terrain = new Terrain(cfg.seed, stage);
+  const order = cfg.events ?? [];
+  const terrain = new Terrain(cfg.seed, stage, order);
   terrain.extend(60);
   terrain.settle(60);
   const ground = world.createBody({ type: 'static' });
@@ -236,6 +258,7 @@ export function createRun(cfg: RunConfig): Run {
     cfg, world, terrain, ground, grounded: [] as Fixture[], def, stage,
     t: 0, fuel: 0, maxFuel: 100 * (1 + 0.15 * lv.tank), dist: 0, coins: 0, flips: 0, bestAir: 0, over: null as EndReason | null, overAt: 0,
     events: [] as RunEvent[], contacts: [0, 0], headHit: false, air: 0, airAngle: 0, lastAngle: 0, stuckT: 0, stuckX: startX, fuelWarned: false, fuels: 0, boosts: 0,
+    order, zone: null, zoneT: 0, met: [] as EventKey[], boulder: null, rival: null, races: 0, gust: 0,
   } as unknown as Run;
   run.fuel = run.maxFuel;
   // ground edges (a fixture per segment, created ahead of the car and removed behind it)
@@ -313,6 +336,84 @@ function addGround(run: Run, fromX: number, toX: number) {
 export const isAirborne = (r: Run) => r.contacts[0] <= 0 && r.contacts[1] <= 0;
 export const speedOf = (r: Run) => r.chassis.getLinearVelocity().x;
 
+const EVENT_PAY = { boulder: 25, rival: 100 };
+export const BOULDER_R = 1.5;
+/** Is this event going on right now? */
+export const inZone = (r: Run, key: EventKey) => r.zone?.key === key;
+
+/** Road events: what each one does to the car in one step. */
+function eventStep(run: Run, dt: number) {
+  if (!run.order.length) return;
+  const x = run.chassis.getPosition().x;
+  const z = zoneAt(run.order, run.dist); // the furthest point reached, so rolling back never replays (or re-pays) an event
+  if (z?.i !== run.zone?.i) {
+    const old = run.zone;
+    if (old) {
+      if (old.key === 'chase' && run.boulder !== null) {
+        run.coins += EVENT_PAY.boulder;
+        run.events.push({ type: 'escaped', n: EVENT_PAY.boulder });
+      }
+      if (old.key === 'rival' && run.rival) {
+        const won = run.rival.x < x;
+        if (won) {
+          run.coins += EVENT_PAY.rival;
+          run.races++;
+        }
+        run.events.push({ type: won ? 'won' : 'lost', n: won ? EVENT_PAY.rival : 0 });
+      }
+    }
+    if (old) run.events.push({ type: 'zone-end' });
+    run.boulder = null;
+    run.rival = null;
+    run.gust = 0;
+    run.zone = z;
+    run.zoneT = 0;
+    run.world.setGravity(new Vec2(0, -run.stage.gravity * (z?.key === 'moon' ? 0.42 : 1)));
+    if (z) {
+      if (!run.met.includes(z.key)) run.met.push(z.key);
+      if (z.key === 'chase') run.boulder = x - 11;
+      if (z.key === 'rival') run.rival = { x: x + 2, v: 4 };
+      run.events.push({ type: 'zone' });
+    }
+  }
+  if (!z) return;
+  run.zoneT += dt;
+  const t = run.zoneT;
+  if (z.key === 'chase' && run.boulder !== null) {
+    // always on your tail: close by it rolls a bit slower than a car on full gas, so you can escape;
+    // when you pull far ahead it speeds up to match you, so it never drops out of sight
+    const own = Math.min(6.4, 2.5 + t * 0.9);
+    run.boulder += (x - run.boulder > 8 ? Math.max(own, run.chassis.getLinearVelocity().x) : own) * dt;
+    if (run.boulder > x - BOULDER_R - 0.4) {
+      run.boulder = null; // it hits, bounces over the car and is gone: fuel lost and a hard shove, not the end
+      run.fuel = Math.max(run.maxFuel * 0.08, run.fuel - run.maxFuel * 0.22);
+      for (const b of [run.chassis, ...run.wheels]) {
+        const v = b.getLinearVelocity();
+        b.setLinearVelocity(new Vec2(v.x + 4, v.y + 2));
+      }
+      run.events.push({ type: 'caught' });
+    }
+  } else if (z.key === 'rival' && run.rival) {
+    // the monster truck: slower uphill, faster downhill, just like you
+    const k = run.terrain.heightAt(run.rival.x + 1) - run.terrain.heightAt(run.rival.x);
+    const want = Math.max(4.5, 8.6 - k * 7) + (x - run.rival.x > 5 ? 1.5 : 0); // it pushes harder when you lead
+    run.rival.v += (want - run.rival.v) * Math.min(1, dt * 1.5);
+    run.rival.x += run.rival.v * dt;
+  } else if (z.key === 'wind') {
+    run.gust = Math.sin(t * 1.3 - 1.6); // starts by pushing back, then turns into a tail wind
+    run.chassis.applyForceToCenter(new Vec2(run.gust * 3.2 * run.chassis.getMass(), 0), true);
+  } else if (z.key === 'quake') {
+    const beat = 1.15;
+    if (Math.floor(t / beat) !== Math.floor((t - dt) / beat) && !isAirborne(run)) {
+      for (const b of [run.chassis, ...run.wheels]) {
+        const v = b.getLinearVelocity();
+        b.setLinearVelocity(new Vec2(v.x, v.y + 2.3 * Math.sqrt(run.stage.gravity / 10)));
+      }
+      run.events.push({ type: 'shake' });
+    }
+  }
+}
+
 /** One physics step. `pedal` is -1 (brake/reverse, lean forward) .. +1 (gas, lean back). */
 export function step(run: Run, pedalIn: number, dt = DT): void {
   const pedal = Math.max(-1, Math.min(1, pedalIn));
@@ -337,10 +438,12 @@ export function step(run: Run, pedalIn: number, dt = DT): void {
     addGround(run, builtTo, builtTo + 30);
     while (run.grounded.length > 120) run.ground.destroyFixture(run.grounded.shift()!);
   }
+  eventStep(run, dt);
   // drive
+  const turbo = inZone(run, 'turbo');
   const hasFuel = run.fuel > 0;
   const vx = run.chassis.getLinearVelocity().x;
-  const power = 1 + 0.12 * lv.engine;
+  const power = (1 + 0.12 * lv.engine) * (turbo ? 1.6 : 1);
   const maxSpeed = def.speed * (1 + 0.04 * lv.engine);
   for (let i = 0; i < 2; i++) {
     const j = run.joints[i];
@@ -384,7 +487,7 @@ export function step(run: Run, pedalIn: number, dt = DT): void {
   }
   // fuel
   if (hasFuel) {
-    const use = (pedal > 0.05 ? 2.1 : 0.8) * dt;
+    const use = turbo ? 0 : (pedal > 0.05 ? 2.1 : 0.8) * dt;
     run.fuel = Math.max(0, run.fuel - use);
     if (run.fuel < 25 && !run.fuelWarned) {
       run.fuelWarned = true;
@@ -402,13 +505,14 @@ export function step(run: Run, pedalIn: number, dt = DT): void {
     run.airAngle += d;
     if (Math.abs(run.airAngle) >= Math.PI * 1.8) {
       run.flips++;
-      run.coins += 25;
+      const pay = inZone(run, 'frenzy') ? 75 : 25;
+      run.coins += pay;
       run.airAngle = 0;
-      run.events.push({ type: 'flip', n: 25 });
+      run.events.push({ type: 'flip', n: pay });
     }
   } else if (run.air > 0) {
     if (run.air > 1.1) {
-      const bonus = Math.min(40, Math.round((run.air - 1) * 10));
+      const bonus = Math.min(40, Math.round((run.air - 1) * 10)) * (inZone(run, 'frenzy') ? 3 : 1);
       run.coins += bonus;
       run.events.push({ type: 'air', n: bonus });
     }
@@ -481,6 +585,8 @@ export function resultOf(run: Run) {
   const coins = Math.round((run.coins + Math.floor(metres / 20)) * run.stage.mul);
   return { metres, coins, flips: run.flips, bestAir: Math.round(run.bestAir * 10) / 10, why: run.over };
 }
+/** The events of a drive: the player's never-met ones first. The daily drive is the same for everyone, so it ignores that. */
+export const eventsFor = (seed: number, mode: 'free' | 'daily', seen: readonly string[]) => eventOrder(seed, mode === 'daily' ? ['gold', 'chase', 'moon', 'night', 'wind', 'quake', 'turbo', 'frenzy'] : seen);
 export function isStageOpen(stage: StageKey, best: Partial<Record<StageKey, number>>) {
   const i = STAGE_KEYS.indexOf(stage);
   if (i === 0) return true;

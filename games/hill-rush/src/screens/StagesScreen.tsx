@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T } from '../components/ui';
+import { COMMON, EVENTS, EVENT_COLOR, type EventKey } from '../engine/events';
 import { STAGES, STAGE_KEYS, isStageOpen, type StageKey } from '../engine/hill';
 import { play, vibrate } from '../sound';
 import { useSave } from '../store';
@@ -17,6 +18,23 @@ export function StagesScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (
         <View style={{ width: 52 }} />
       </View>
       <ScrollView contentContainerStyle={styles.grid}>
+        {/* the road events collection: met ones in colour, the rest a mystery */}
+        <View style={styles.events} accessible accessibilityLabel={`Road events found: ${ALL_EVENTS.filter((e) => save.seenEv.includes(e)).length} of ${ALL_EVENTS.length}`}>
+          <Text style={styles.evTitle}>
+            Road events {ALL_EVENTS.filter((e) => save.seenEv.includes(e)).length}/{ALL_EVENTS.length}
+          </Text>
+          <View style={styles.evRow}>
+            {ALL_EVENTS.map((e) => {
+              const met = save.seenEv.includes(e);
+              return (
+                <View key={e} style={[styles.ev, met && { borderColor: EVENT_COLOR[e], backgroundColor: 'rgba(255,255,255,0.12)' }]}>
+                  <Text style={met ? styles.evIcon : styles.evQ}>{met ? EVENTS[e].icon : '?'}</Text>
+                </View>
+              );
+            })}
+          </View>
+          {save.races > 0 ? <Text style={styles.evWins}>👑 {save.races} won</Text> : null}
+        </View>
         {STAGE_KEYS.map((k, i) => {
           const st = STAGES[k];
           const open = isStageOpen(k, save.best);
@@ -74,9 +92,18 @@ export function StagesScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (
   );
 }
 
+const ALL_EVENTS: EventKey[] = [...COMMON, 'rival'];
+
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grid: { paddingVertical: 12, gap: 12, flexDirection: 'row', flexWrap: 'wrap' },
+  events: { flexBasis: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, backgroundColor: 'rgba(8,12,35,0.45)', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 },
+  evTitle: { fontFamily: FONT.bold, fontSize: 15, color: '#FFFFFF' },
+  evRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  ev: { width: 34, height: 34, borderRadius: 11, borderWidth: 2, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  evIcon: { fontSize: 17 },
+  evQ: { fontFamily: FONT.bold, fontSize: 16, color: C.soft },
+  evWins: { fontFamily: FONT.semi, fontSize: 13, color: C.gold },
   card: { flexGrow: 1, flexBasis: 260, height: 132, borderRadius: 22, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.22)', boxShadow: '0 6px 14px rgba(0,0,0,0.35)' },
   locked: { opacity: 0.75, borderColor: 'rgba(255,255,255,0.08)' },
   sun: { position: 'absolute', right: 26, top: 14, width: 30, height: 30, borderRadius: 15 },

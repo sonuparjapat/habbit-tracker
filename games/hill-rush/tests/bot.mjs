@@ -1,7 +1,7 @@
 // A simple automatic driver for tuning: gas always, and in the air it levels the car out.
 import { createRun, step, isAirborne, noLevels } from '../src/engine/hill.ts';
-export function drive({ seed = 1, stage = 'hills', vehicle = 'jeep', levels = noLevels(), maxSec = 600, skill = 1 } = {}) {
-  const run = createRun({ seed, stage, vehicle, levels, mode: 'free' });
+export function drive({ seed = 1, stage = 'hills', vehicle = 'jeep', levels = noLevels(), maxSec = 600, skill = 1, events } = {}) {
+  const run = createRun({ seed, stage, vehicle, levels, mode: 'free', events });
   const dt = 1 / 60;
   while (!run.over && run.t < maxSec) {
     let pedal = 1;

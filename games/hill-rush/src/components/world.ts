@@ -3,11 +3,12 @@
  * Plain TypeScript (no JSX), so tests/world.test.mjs can draw every place with a strict fake Skia.
  */
 import { createPicture, PaintStyle, Skia, TileMode, type SkCanvas, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
-import { obstacleShape, type Run, type StageDef } from '../engine/hill.ts';
+import { CHASER, EVENT_COLOR, EVENT_FROM, zoneNo } from '../engine/events.ts';
+import { BOULDER_R, inZone, obstacleShape, startX, type Run, type StageDef } from '../engine/hill.ts';
 import { birds, midProps, mountains, nearProps, planet } from './scenery.ts';
 
 /** What the camera sees: screen size in pixels, pixels per metre, the world point at the screen centre, and the clock. */
-export type View2 = { w: number; h: number; k: number; camX: number; camY: number; lowFx: boolean };
+export type View2 = { w: number; h: number; k: number; camX: number; camY: number; lowFx: boolean; best?: number };
 
 // Paints are made once and reused every frame (making them 60 times a second would be slow)
 let fillP: SkPaint | null = null;
@@ -161,6 +162,97 @@ function hills(c: SkCanvas, v: View2, parallax: number, amp: number, base: numbe
   c.drawPath(pb.build(), grad(`hill${hex}${Math.round(v.h)}`, 0, v.h * 0.35, 0, v.h, [mix(hex, '#FFFFFF', 0.18), hex, mix(hex, '#000000', 0.22)], alpha));
 }
 
+/** A chequered or coloured gate over the road: an event starts (or a race ends) here. */
+function gate(c: SkCanvas, x: number, y: number, k: number, hex: string, t: number, flag: boolean) {
+  const w = 1.7 * k, h = 2.9 * k;
+  for (const sx of [-w, w]) {
+    c.drawLine(x + sx, y + 0.3 * k, x + sx, y - h, stroke('#20242C', Math.max(3, 0.24 * k)));
+    c.drawLine(x + sx, y + 0.3 * k, x + sx, y - h, stroke(hex, Math.max(2, 0.14 * k)));
+  }
+  c.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - w - 0.2 * k, y - h - 0.35 * k, 2 * w + 0.4 * k, 0.8 * k), 0.15 * k, 0.15 * k), fill(flag ? '#FFFFFF' : '#20242C', 0.95));
+  const n = 8, cw = (2 * w) / n;
+  for (let i = 0; i < n; i++) {
+    if (flag) c.drawRect(Skia.XYWHRect(x - w + i * cw, y - h - 0.25 * k + (i % 2) * 0.3 * k, cw, 0.3 * k), fill('#20242C'));
+    else c.drawCircle(x - w + (i + 0.5) * cw, y - h + 0.05 * k, 0.13 * k, fill(hex, (i + Math.floor(t * 6)) % 2 ? 1 : 0.35)); // running lights
+  }
+}
+
+/** The thing that rolls after you. */
+function chaser(c: SkCanvas, x: number, y: number, k: number, roll: number, stage: string) {
+  const look = CHASER[stage] ?? CHASER.hills;
+  const r = BOULDER_R * k;
+  if (stage === 'volcano' || stage === 'comet') for (let i = 4; i >= 1; i--) c.drawCircle(x - i * 0.35 * k, y - i * 0.12 * k, r * (1.15 - i * 0.12), fill(look.hex, 0.16));
+  c.drawCircle(x, y, r * 1.05, fill(mix(look.hex, '#000000', 0.45)));
+  c.drawCircle(x, y, r, fill(look.hex));
+  for (let i = 0; i < 7; i++) {
+    const a = roll + i * 2.4, d = r * (0.25 + (i % 3) * 0.24);
+    c.drawCircle(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.1 + (i % 2) * 0.07), fill(look.spot, 0.85));
+  }
+  c.drawCircle(x - r * 0.3, y - r * 0.38, r * 0.3, fill('#FFFFFF', 0.22));
+  // angry eyes, always looking at you
+  for (const e of [0.28, 0.72]) {
+    c.drawCircle(x + r * e, y - r * 0.12, r * 0.19, fill('#FFFFFF'));
+    c.drawCircle(x + r * (e + 0.06), y - r * 0.1, r * 0.09, fill('#C01020'));
+  }
+  c.drawLine(x + r * 0.05, y - r * 0.5, x + r * 0.42, y - r * 0.28, stroke('#20242C', Math.max(2, r * 0.1)));
+  c.drawLine(x + r * 0.95, y - r * 0.45, x + r * 0.6, y - r * 0.28, stroke('#20242C', Math.max(2, r * 0.1)));
+}
+
+/** The rival: a purple monster truck with a crown. */
+function rivalTruck(c: SkCanvas, x: number, y: number, k: number, slope: number, t: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate((-Math.atan(slope) * 180) / Math.PI, 0, 0);
+  c.drawRRect(Skia.RRectXY(Skia.XYWHRect(-1.2 * k, -1.65 * k, 2.4 * k, 0.7 * k), 0.2 * k, 0.2 * k), fill('#7A2BE0'));
+  c.drawRRect(Skia.RRectXY(Skia.XYWHRect(-0.7 * k, -2.15 * k, 1.2 * k, 0.6 * k), 0.15 * k, 0.15 * k), fill('#4B1494'));
+  c.drawRRect(Skia.RRectXY(Skia.XYWHRect(-0.1 * k, -2.05 * k, 0.5 * k, 0.36 * k), 0.08 * k, 0.08 * k), fill('#BDF0FF'));
+  c.drawRect(Skia.XYWHRect(-1.1 * k, -1.35 * k, 2.2 * k, 0.12 * k), fill('#FFD23D'));
+  const crown = Skia.PathBuilder.Make();
+  crown.moveTo(-0.45 * k, -2.2 * k);
+  for (const [cx, cy] of [[-0.55, -2.75], [-0.3, -2.5], [-0.1, -2.85], [0.1, -2.5], [0.35, -2.75], [0.25, -2.2]]) crown.lineTo(cx * k, cy * k);
+  crown.close();
+  c.drawPath(crown.build(), fill('#FFD23D'));
+  for (const wx of [-0.8, 0.8]) {
+    c.drawCircle(wx * k, -0.62 * k, 0.62 * k, fill('#17171D'));
+    c.drawCircle(wx * k, -0.62 * k, 0.34 * k, fill('#FFD23D'));
+    for (let i = 0; i < 3; i++) {
+      const a = t * 9 + (i * Math.PI * 2) / 3;
+      c.drawLine(wx * k, -0.62 * k, wx * k + Math.cos(a) * 0.3 * k, -0.62 * k + Math.sin(a) * 0.3 * k, stroke('#4B1494', Math.max(1.5, 0.08 * k)));
+    }
+  }
+  c.restore();
+}
+
+/** Blackout: everything goes dark except a soft pool of light around the car and ahead of it, plus the headlight beam. */
+let darkP: SkPaint | null = null;
+let darkFor = 0;
+function blackout(c: SkCanvas, v: View2, x: number, y: number, ang: number, a: number) {
+  const k = v.k;
+  const r = 4.2 * k; // pool radius before it is stretched forward
+  if (!darkP || darkFor !== r) {
+    darkP = Skia.Paint();
+    darkFor = r;
+    // made once per screen size; the pool is moved by moving the canvas, never by building a new shader
+    darkP.setShader(Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, r, ['#03040E00', '#03040E22', '#03040EB0', '#03040EFF'].map(col), [0, 0.45, 0.8, 1], TileMode.Clamp));
+  }
+  darkP.setAlphaf(a);
+  c.save();
+  c.translate(x + 3 * k, y);
+  c.scale(1.7, 1);
+  const far = v.w + v.h;
+  c.drawRect(Skia.XYWHRect(-far, -far, 2 * far, 2 * far), darkP);
+  c.restore();
+  const bx = x + Math.cos(ang) * 1.1 * k, by = y - Math.sin(ang) * 1.1 * k;
+  for (const [len, spread, al] of [[8.5, 0.2, 0.1], [7, 0.13, 0.12]]) {
+    const beam = Skia.PathBuilder.Make();
+    beam.moveTo(bx, by);
+    beam.lineTo(bx + Math.cos(ang - spread) * len * k, by - Math.sin(ang - spread) * len * k);
+    beam.lineTo(bx + Math.cos(ang + spread) * len * k, by - Math.sin(ang + spread) * len * k);
+    beam.close();
+    c.drawPath(beam.build(), fill('#FFF3B0', al * a));
+  }
+}
+
 export function drawWorld(run: Run, v: View2): SkPicture {
   setup();
   const st = run.stage;
@@ -294,6 +386,39 @@ export function drawWorld(run: Run, v: View2): SkPicture {
       if (o.kind === 'log') c.drawCircle(X(sh[1].x + 0.15), Y(sh[1].y - 0.08), 0.1 * k, stroke('#C98A4B', Math.max(1.2, 0.04 * k), 0.8));
     }
 
+    // your best distance so far: a flag to chase
+    if (v.best && v.best > 40) {
+      const bx = v.best + startX, by = groundAt(bx);
+      if (by !== null && bx > x0 && bx < x1) {
+        c.drawLine(X(bx), Y(by), X(bx), Y(by + 3), stroke('#FFFFFF', Math.max(2, 0.1 * k)));
+        const pb = Skia.PathBuilder.Make();
+        pb.moveTo(X(bx), Y(by + 3));
+        pb.lineTo(X(bx + 1.4), Y(by + 2.55 + 0.1 * Math.sin(run.t * 6)));
+        pb.lineTo(X(bx), Y(by + 2.1));
+        pb.close();
+        c.drawPath(pb.build(), fill('#FFC83D'));
+      }
+    }
+    // gates where the road events begin (and the flag of a race)
+    if (run.order.length) {
+      const near = Math.max(0, Math.floor((v.camX - startX - EVENT_FROM) / 105) - 1);
+      for (let i = near; i < near + 4; i++) {
+        const z = zoneNo(run.order, i);
+        const gx = z.from + startX, g0 = groundAt(gx);
+        if (g0 !== null && gx > x0 && gx < x1) gate(c, X(gx), Y(g0), k, EVENT_COLOR[z.key], run.t, false);
+        const fx = z.to + startX, f0 = z.key === 'rival' ? groundAt(fx) : null;
+        if (f0 !== null && fx > x0 && fx < x1) gate(c, X(fx), Y(f0), k, '#FFFFFF', run.t, true);
+      }
+    }
+    if (run.boulder !== null) {
+      const b0 = groundAt(run.boulder);
+      if (b0 !== null) chaser(c, X(run.boulder), Y(b0 + BOULDER_R * 0.95 + Math.abs(Math.sin(run.t * 5)) * 0.25), k, run.boulder / BOULDER_R, run.cfg.stage);
+    }
+    if (run.rival) {
+      const r0 = groundAt(run.rival.x);
+      if (r0 !== null) rivalTruck(c, X(run.rival.x), Y(r0), k, slopeAt(run.rival.x), run.t);
+    }
+
     // pickups
     for (const p of t.pickups) {
       if (p.taken || p.y === 0 || p.x < x0 || p.x > x1) continue;
@@ -345,6 +470,14 @@ export function drawWorld(run: Run, v: View2): SkPicture {
     if (!v.lowFx) {
       updatePuffs(run, st.night ? '#9A93B8' : st.ground);
       for (const q of puffs) c.drawCircle(X(q.x), Y(q.y), Math.max(1, q.r * k), fill(q.hex, Math.max(0, 0.55 * (1 - q.life / q.max))));
+    }
+    // turbo: flames out of the back
+    if (inZone(run, 'turbo') && !run.over) {
+      const bx = cp.x - Math.cos(ang) * def.hw, by = cp.y - Math.sin(ang) * def.hw;
+      for (let i = 0; i < 6; i++) {
+        const d = i * 0.28 + 0.1 * Math.sin(run.t * 40 + i);
+        c.drawCircle(X(bx - Math.cos(ang) * d), Y(by - Math.sin(ang) * d), Math.max(1, (0.34 - i * 0.045) * k), fill(i < 2 ? '#FFF3B0' : i < 4 ? '#FF9F1C' : '#FF4F2B', 0.9 - i * 0.12));
+      }
     }
     // wheels and suspension first (they sit behind the body)
     for (const w of run.wheels) {
@@ -437,6 +570,34 @@ export function drawWorld(run: Run, v: View2): SkPicture {
           const lx = ((((i * 211 - run.t * 900) % (v.w + 300)) + v.w + 300) % (v.w + 300)) - 150;
           c.drawLine(lx, ly, lx + 60 + hash(i + 2) * 80, ly, stroke('#FFFFFF', 2, a));
         }
+      }
+    }
+
+    // the mood of the road event, fading in and out
+    if (run.zone && !run.over) {
+      const ease = Math.min(1, run.zoneT * 2);
+      const full = Skia.XYWHRect(0, 0, v.w, v.h);
+      if (run.zone.key === 'moon') {
+        c.drawRect(full, fill('#5A2BD0', 0.2 * ease));
+        for (let i = 0; i < 18; i++) c.drawCircle((hash(i) * v.w + Math.sin(run.t + i) * 10 + v.w) % v.w, v.h - ((hash(i + 5) * v.h + run.t * (18 + (i % 4) * 9)) % v.h), 1.5 + (i % 3), fill('#E9DDFF', 0.75 * ease));
+      } else if (run.zone.key === 'wind') {
+        const dir = run.gust >= 0 ? 1 : -1;
+        const a = Math.min(1, Math.abs(run.gust)) * 0.55 * ease;
+        for (let i = 0; i < 12; i++) {
+          const wx = ((((hash(i) * (v.w + 200) + dir * run.t * (420 + (i % 4) * 90)) % (v.w + 200)) + v.w + 200) % (v.w + 200)) - 100;
+          const wy = v.h * (0.12 + hash(i + 9) * 0.75);
+          c.drawLine(wx, wy, wx + 70 + (i % 3) * 30, wy + 4, stroke('#FFFFFF', 2 + (i % 2), a));
+        }
+      } else if (run.zone.key === 'frenzy') {
+        for (let i = 0; i < 14; i++) c.drawCircle(hash(i) * v.w, (hash(i + 3) * v.h + run.t * (40 + (i % 5) * 14)) % v.h, 3 + (i % 3), fill(['#FF4F7B', '#FFC83D', '#4FE3FF', '#5CF2A6'][i % 4], 0.6 * ease));
+      } else if (run.zone.key === 'night') {
+        blackout(c, v, X(cp.x), Y(cp.y), ang, 0.93 * ease);
+      } else if (run.zone.key === 'chase' && run.boulder !== null) {
+        // red edges that beat faster the closer it is
+        const near = Math.max(0, Math.min(1, 1 - (cp.x - run.boulder - 2) / 10));
+        const a = Math.max(0, near * (0.3 + 0.2 * Math.sin(run.t * (6 + near * 10))));
+        c.drawRect(Skia.XYWHRect(0, 0, v.w * 0.05, v.h), fill('#FF1F3D', a));
+        c.drawRect(Skia.XYWHRect(v.w * 0.95, 0, v.w * 0.05, v.h), fill('#FF1F3D', a));
       }
     }
 
