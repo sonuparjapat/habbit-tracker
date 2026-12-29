@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { createPicture, Skia, type SkPicture } from '@shopify/react-native-skia';
 import Animated, { FadeIn, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,11 +10,12 @@ import { Controls, type MoveInput } from '../components/Controls';
 import { COACH, coachDone, coachTrack, fresh } from '../coach';
 import { Btn, T, Overlay, TurnBtn } from '../components/ui';
 import {
-  setView, NIGHTS, PASSIVES, PASSIVE_MAX, WEAPONS, WEAPON_MAX, chooseUpgrade, createRun, dailySeed, isHard, nightLength, resultOf, step, toughness, worldOf,
+  setView, NIGHTS, PASSIVES, PASSIVE_MAX, WEAPONS, WEAPON_MAX, chooseUpgrade, createRun, dailySeed, isHard, lengthWith, resultOf, runTwists, step, toughness, worldOf,
   type PassiveId, type Result, type UpgradeId, type WeaponId, type World,
 } from '../engine/glow';
+import { BOSSES, TWISTS, type Twist } from '../engine/twists';
 import { play, vibrate } from '../sound';
-import { finishDaily, finishEndless, finishNight, markIntroSeen, todayKey, useSave } from '../store';
+import { finishDaily, finishEndless, finishNight, markIntroSeen, markTwistSeen, todayKey, useSave } from '../store';
 import { C, FONT, WORLDS, worldTheme } from '../theme';
 
 export type Puzzle = { kind: 'night'; night: number } | { kind: 'endless' } | { kind: 'daily' };
@@ -42,6 +43,21 @@ const viewScale = (screenH: number) => screenH / VIEW_H;
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+/** What to shout when something happens in the night. */
+const SHOUT: Record<string, string> = {
+  'power-star': '⭐ UNSTOPPABLE! Run them over!',
+  'power-freeze': '❄️ Everyone is frozen!',
+  'power-nova': '💥 NOVA!',
+  'power-magnet': '🧲 All gems to you!',
+  'power-heart': '❤️ +25 health',
+  imp: '💰 A gold imp! Catch it!',
+  gold: '💰 Got it! +10 coins',
+  stampede: '🐂 STAMPEDE! Find the gap!',
+  'flip-on': '🔄 Controls are flipped!',
+  'flip-off': '✅ Back to normal',
+  burn: '⭕ Get back into the ring!',
+};
+
 /** What kind of run is this, as engine settings. The daily run is the same for everyone on a date. */
 export function configFor(puzzle: Puzzle, meta: ReturnType<typeof useSave>['meta']) {
   if (puzzle.kind === 'night') return { mode: 'night' as const, night: puzzle.night, seed: (Date.now() & 0xffffff) + puzzle.night, meta };
@@ -67,11 +83,14 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
   // the coached first night: tips appear one by one and move on when you have done them (-1 = no coach)
   const [tip, setTip] = useState(save.seenIntro && !coach ? -1 : 0);
   const world = useRef<World | null>(null);
+  // the night's twists, and a NEW card for the first one the player has never met (the run waits for it)
+  const tw = puzzle.kind === 'night' ? runTwists({ mode: 'night', night: puzzle.night, seed: 0 }) : puzzle.kind === 'daily' ? runTwists({ mode: 'daily', night: 1, seed: dailySeed(todayKey()) }) : [];
+  const news: Twist | undefined = tw.find((t) => !save.seenTw.includes(t));
   // values the game loop reads (the loop outlives a single render, so it reads them from here)
-  const live = useRef({ paused: false, tip: save.seenIntro && !coach ? -1 : 0, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: save.meta, glow: WORLDS[save.glow]?.glow ?? C.hero });
+  const live = useRef({ news: !!news, paused: false, tip: save.seenIntro && !coach ? -1 : 0, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: save.meta, glow: WORLDS[save.glow]?.glow ?? C.hero });
   useEffect(() => {
-    live.current = { paused, tip, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: live.current.meta, glow: WORLDS[save.glow]?.glow ?? C.hero };
-  }, [paused, tip, width, height, save.settings.controls, save.settings.lowFx, save.glow]);
+    live.current = { news: !!news, paused, tip, width, height, controls: save.settings.controls, lowFx: save.settings.lowFx, meta: live.current.meta, glow: WORLDS[save.glow]?.glow ?? C.hero };
+  }, [news, paused, tip, width, height, save.settings.controls, save.settings.lowFx, save.glow]);
 
   // ---- the game loop ----
   useEffect(() => {
@@ -79,7 +98,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
     world.current = w;
     if (process.env.EXPO_PUBLIC_DEMO) {
       // test builds only (set while exporting the browser preview): jump near the boss with a strong, tough hero
-      w.t = Math.max(0, nightLength(toughness(w.cfg.night)) - 3);
+      w.t = Math.max(0, lengthWith(toughness(w.cfg.night), w.tw) - 3);
       w.player.maxHp = w.player.hp = 2000;
       w.weapons.spark = 6;
       w.passives.might = 5;
@@ -92,6 +111,11 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
     let finished = false;
     let msgUntil = 0;
     let msg = '';
+    const shout = (text: string, now: number, ms = 1900) => {
+      msg = text;
+      msgUntil = now + ms;
+    };
+    if (__DEV__ && Platform.OS === 'web') (globalThis as unknown as { __glow: unknown }).__glow = { w, input: input.current }; // for the browser test robot
     let lastState: World['state'] = w.state;
     let seen = fresh(); // what the player did since the current coach tip appeared
     const loop = (now: number) => {
@@ -101,7 +125,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
       const L = live.current;
       setView(w, L.width / viewScale(L.height) / 2, VIEW_H / 2); // the phone may have been turned
       let stepped = 0;
-      if (!L.paused && w.state === 'play') {
+      if (!L.paused && !L.news && w.state === 'play') {
         acc += dtReal;
         let n = 0;
         while (acc >= STEP && n < 4 && w.state === 'play') {
@@ -132,9 +156,21 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
           vibrate.hit();
         }
         if (ev === 'boss') {
-          msg = 'The boss is here!';
-          msgUntil = now + 2500;
+          const b = w.enemies.filter((e) => e.kind === 'boss').map((e) => BOSSES[e.boss]);
+          shout(b.length > 1 ? `👑 ${b.map((x) => x.name).join(' and ')}!` : `👑 ${b[0]?.name}! ${b[0]?.hint}`, now, 3200);
         }
+        if (SHOUT[ev]) shout(SHOUT[ev], now);
+        if (ev === 'combo' && now >= msgUntil) shout(`🔥 ${w.combo} in a row!`, now, 1300);
+        if (ev === 'twist') shout(w.tw.map((t) => `${TWISTS[t].icon} ${TWISTS[t].name}`).join('  '), now, 2500);
+        if (ev === 'power-star' || ev === 'gold') {
+          play('levelup');
+          vibrate.win();
+        } else if (ev.startsWith('power-') || ev === 'boom') play('pulse');
+        if (ev === 'stampede' || ev === 'flip-on') {
+          play('zap');
+          vibrate.hit();
+        }
+        if (ev === 'burn') vibrate.hit();
         if (ev === 'win') vibrate.win();
         if (ev === 'lose') vibrate.lose();
       }
@@ -198,7 +234,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
     play('tap');
   };
 
-  const playing = hud.state === 'play' && !paused;
+  const playing = hud.state === 'play' && !paused && !news;
   const skipCoach = () => {
     markIntroSeen();
     live.current.tip = -1;
@@ -206,7 +242,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
   };
   const tipKey = tip >= 0 ? COACH[tip].key : null;
   const title = puzzle.kind === 'night' ? `${worldTheme(worldOf(puzzle.night)).name} · Night ${puzzle.night}` : puzzle.kind === 'endless' ? 'Endless' : 'Daily run';
-  const nightLen = puzzle.kind === 'night' ? nightLength(toughness(puzzle.night)) : puzzle.kind === 'daily' ? nightLength(configFor(puzzle, save.meta).night) : 0;
+  const nightLen = puzzle.kind === 'endless' ? 0 : lengthWith(toughness(puzzle.kind === 'night' ? puzzle.night : configFor(puzzle, save.meta).night), tw);
   const untilBoss = Math.max(0, nightLen - hud.time);
   const hard = puzzle.kind === 'night' && isHard(puzzle.night);
   const low = hud.hp / hud.maxHp < 0.3;
@@ -243,6 +279,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
             </Text>
             <Text style={styles.sub}>
               {title}
+              {tw.length ? ` ${tw.map((t) => TWISTS[t].icon).join('')}` : ''}
               {hard ? <Text style={{ color: C.bad }}> · HARD</Text> : null}
               {nightLen > 0 && hud.boss === null && hud.state === 'play' ? ` · boss in ${fmt(untilBoss)}` : ''}
             </Text>
@@ -311,7 +348,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
       ) : null}
 
       {/* level up: pick 1 of 3 */}
-      {hud.state === 'levelup' && !result ? (
+      {hud.state === 'levelup' && !result && !news ? (
         <Overlay back="rgba(5,4,20,0.72)">
           <Animated.View entering={ZoomIn.duration(200)} style={styles.card}>
             <LinearGradient colors={['#2C2670', '#15123A']} style={StyleSheet.absoluteFill} />
@@ -322,6 +359,20 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
             {hud.options.map((id, i) => (
               <UpgradeCard key={`${id}${i}`} id={id} owned={hud.levels[id] ?? 0} onPress={() => pick(i)} />
             ))}
+          </Animated.View>
+        </Overlay>
+      ) : null}
+
+      {/* a new twist: explained once, before the night starts */}
+      {news && !result ? (
+        <Overlay back="rgba(5,4,20,0.8)">
+          <Animated.View key={news} entering={ZoomIn.duration(260)} style={styles.card}>
+            <LinearGradient colors={['#2C2670', '#15123A']} style={StyleSheet.absoluteFill} />
+            <Text style={styles.newTag}>NEW!</Text>
+            <Text style={styles.newsIcon}>{TWISTS[news].icon}</Text>
+            <Text style={[T.h2, { textAlign: 'center' }]}>{TWISTS[news].name}</Text>
+            <Text style={[T.body, styles.para]}>{TWISTS[news].text}</Text>
+            <Btn title="Bring it on!" onPress={() => markTwistSeen(news)} />
           </Animated.View>
         </Overlay>
       ) : null}
@@ -355,6 +406,13 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
               <Stat icon="✕" label="defeated" value={<CountUp to={result.kills} style={styles.statValue} />} />
               <Stat icon="⬆" label="level" value={String(result.level)} />
             </View>
+            {result.combo >= 25 || result.bonus > 0 ? (
+              <Text style={styles.extra}>
+                {result.combo >= 25 ? `🔥 Best streak ${result.combo}` : ''}
+                {result.combo >= 25 && result.bonus > 0 ? '   ' : ''}
+                {result.bonus > 0 ? `💰 ${result.bonus} bonus coins` : ''}
+              </Text>
+            ) : null}
             {puzzle.kind === 'night' && result.won && result.stars < 3 ? <Text style={[T.body, { textAlign: 'center' }]}>Finish with more health for more stars</Text> : null}
             {puzzle.kind === 'endless' && save.bestEndless > 0 ? <Text style={[T.body, { textAlign: 'center' }]}>Best: {fmt(save.bestEndless)}</Text> : null}
             {newGlow ? (
@@ -461,6 +519,9 @@ function HandHint() {
 }
 
 const styles = StyleSheet.create({
+  newTag: { alignSelf: 'center', fontFamily: FONT.bold, fontSize: 13, letterSpacing: 2, color: '#06261A', backgroundColor: '#3DFFB0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 3, overflow: 'hidden' },
+  newsIcon: { fontSize: 54, textAlign: 'center', marginVertical: 4 },
+  extra: { fontFamily: FONT.bold, fontSize: 15, color: C.gold, textAlign: 'center', marginBottom: 4 },
   coach: { marginTop: 8, alignSelf: 'center', maxWidth: 560, backgroundColor: 'rgba(20,18,60,0.92)', borderColor: '#7CF5FF', borderWidth: 2, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   coachText: { flex: 1, fontFamily: FONT.semi, fontSize: 15, color: '#FFFFFF', lineHeight: 20 },
   coachSkip: { fontFamily: FONT.semi, fontSize: 13, color: '#B9B4FF', textDecorationLine: 'underline', paddingVertical: 6 },

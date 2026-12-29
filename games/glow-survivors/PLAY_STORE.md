@@ -6,7 +6,7 @@ Everything needed to publish **Glow Survivors** (`com.ajay84sia.glowsurvivors`) 
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/glow-survivors/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/glow-survivors` → `npx eas-cli@latest init`
-- [ ] **Phone test is important for this game** (it was only tested in a browser): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth movement (if it stutters, turn on Settings → Smooth mode), the three controls (joystick, buttons, tilt; tilt only works on a real phone, so check the direction feels right), night 1, a boss fight, pause, the level-up cards, the shop, the daily run and endless mode. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] **Phone test is important for this game** (it was only tested in a browser): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth movement (if it stutters, turn on Settings → Smooth mode), the three controls (joystick, buttons, tilt; tilt only works on a real phone, so check the direction feels right), night 1, then nights 2 to 13 (each brings a new event with a NEW card: orbs, gold imp, stampede, meteors, darkness, giants, ice, ring of light, rush, flipped controls, twin bosses, tiny hero), a boss fight, pause, the level-up cards, the shop, the daily run and endless mode. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Also check the new look on the phone: the menu (world pill, big Play button, five tiles), the night map (arrows between worlds, Hard boss night), Upgrades (hero glows, locked ones show a lock), the HUD (level badge, health number), the result card, and the new direction pad: hold between ▲ and ▶ with ONE thumb and the hero must go diagonally
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
@@ -39,13 +39,16 @@ Sparks, a ring of orbiting orbs, a shock pulse and chain lightning, plus might, 
 🌙 600 NIGHTS IN 50 WORLDS
 Every night ends with a boss. Each world has its own colours and climbs to a Hard boss night, with dashers, tanks, splitters and shooters. Clear the night for up to three stars.
 
+🌪️ EVERY NIGHT IS A SURPRISE
+Meteor showers, stampedes, icy floors, total darkness, giant enemies, a shrinking ring of light, upside-down controls... The first nights each bring something new, and later nights mix them. Four different bosses charge, spin and call their swarm. Grab power orbs to freeze time or turn unstoppable!
+
 ✨ EARN NEW GLOWS
 Clear a world to earn its glow colour for your hero.
 
 ♾️ ENDLESS MODE AND DAILY RUN
 Unlock Endless mode and see how long you can last. Take on a new daily run, the same for everyone, and keep your streak.
 
-🪙 GROW STRONGER FOREVER
+💰 GROW STRONGER FOREVER
 Spend the coins you earn on permanent upgrades: health, damage, speed, gem magnet and a head start.
 
 🎮 YOUR CONTROLS

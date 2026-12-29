@@ -51,6 +51,28 @@ export function playBot(cfg, { skill = 0.8, maxSeconds = 400, dt = 1 / 30, onFra
         my += (s.vx / 95) * 1.2 * skill * (1 - d / 70);
       }
     }
+    // step out of meteor circles, stay inside the ring of light, and grab power orbs
+    for (const m of w.meteors) {
+      const d = Math.hypot(p.x - m.x, p.y - m.y);
+      if (d < 62) {
+        mx += ((p.x - m.x) / (d || 1) + (d < 1 ? 1 : 0)) * 1.6 * skill;
+        my += ((p.y - m.y) / (d || 1)) * 1.6 * skill;
+      }
+    }
+    if (w.tw.includes('ring')) {
+      const d = Math.hypot(p.x - w.ring.x, p.y - w.ring.y);
+      if (d > w.ring.r - 45) {
+        mx += ((w.ring.x - p.x) / d) * 2.5;
+        my += ((w.ring.y - p.y) / d) * 2.5;
+      }
+    }
+    for (const o of w.drops) {
+      const d = Math.hypot(o.x - p.x, o.y - p.y);
+      if (d < 170) {
+        mx += ((o.x - p.x) / d) * 0.8;
+        my += ((o.y - p.y) / d) * 0.8;
+      }
+    }
     // always lean towards the nearest gem (a real player collects while dodging)
     let g = null;
     let gd = 200 * 200;
@@ -70,7 +92,8 @@ export function playBot(cfg, { skill = 0.8, maxSeconds = 400, dt = 1 / 30, onFra
       mx = Math.cos(wander.a);
       my = Math.sin(wander.a);
     }
-    step(w, { mx, my }, dt);
+    // under the mirror spell a player soon learns to push the other way (the bot does it at once)
+    step(w, w.flipped ? { mx: -mx, my: -my } : { mx, my }, dt);
     if (onFrame) onFrame(w);
     w.events.length = 0;
   }

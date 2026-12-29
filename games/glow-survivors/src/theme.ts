@@ -24,6 +24,8 @@ export const ENEMY = {
   splitter: '#FFE14F',
   mini: '#FFE14F',
   shooter: '#4F8BFF',
+  imp: '#FFC83D',
+  runner: '#FF6A3D',
   boss: '#FF2E63',
 };
 

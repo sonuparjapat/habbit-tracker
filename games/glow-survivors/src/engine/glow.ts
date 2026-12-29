@@ -2,11 +2,13 @@
  * Glow Survivors: the whole game, with no graphics and no phone APIs, so it can be tested in plain Node.
  *
  * You steer a glowing hero through endless night. Weapons fire by themselves; XP gems level you up and
- * every level you pick 1 of 3 upgrades. Each "Night" ends with a boss.
+ * every level you pick 1 of 3 upgrades. Each "Night" ends with a boss, and has its own twist (twists.ts).
  *
  * Everything is deterministic: the same seed + the same inputs always give the same run.
  * Units: world units (the screen shows about 380 units across), seconds.
  */
+
+import { bossOf, dailyTwists, endlessTwists, twistsOf, type Twist } from './twists.ts';
 
 // ---------- random numbers (seeded, so runs and tests are repeatable) ----------
 export function makeRng(seed: number) {
@@ -21,7 +23,7 @@ export function makeRng(seed: number) {
 }
 
 // ---------- types ----------
-export type EnemyKind = 'drifter' | 'dasher' | 'tank' | 'splitter' | 'mini' | 'shooter' | 'boss';
+export type EnemyKind = 'drifter' | 'dasher' | 'tank' | 'splitter' | 'mini' | 'shooter' | 'imp' | 'runner' | 'boss';
 export type WeaponId = 'spark' | 'orbit' | 'pulse' | 'chain';
 export type PassiveId = 'might' | 'haste' | 'swift' | 'vitality' | 'magnet';
 export type UpgradeId = WeaponId | PassiveId | 'heal';
@@ -42,11 +44,15 @@ export type Enemy = {
   timer: number; // kind-specific clock (dash windup, shoot reload)
   state: number; // 0 walk, 1 windup, 2 dash
   orbHit: number; // seconds until an orbit can hit it again
+  boss: number; // which boss it is (index into BOSSES), 0 for the others
 };
+export type PowerKind = 'star' | 'freeze' | 'nova' | 'magnet' | 'heart';
+export type Drop = { x: number; y: number; kind: PowerKind; life: number };
+export type Meteor = { x: number; y: number; t: number }; // t: seconds until it lands
 export type Shot = { x: number; y: number; vx: number; vy: number; life: number; dmg: number; pierce: number; hit: number[] };
 export type EShot = { x: number; y: number; vx: number; vy: number; life: number; dmg: number };
 export type Gem = { x: number; y: number; v: number };
-export type Fx = { x: number; y: number; r: number; t: number; max: number; kind: 'ring' | 'pop' | 'bolt'; x2?: number; y2?: number };
+export type Fx = { x: number; y: number; r: number; t: number; max: number; kind: 'ring' | 'pop' | 'bolt' | 'boom'; x2?: number; y2?: number };
 
 export type Meta = { health: number; damage: number; speed: number; magnet: number; head: number }; // permanent upgrade levels 0..5 (head 0..3)
 export type RunMode = 'night' | 'endless' | 'daily';
@@ -88,6 +94,26 @@ export type World = {
   options: UpgradeId[]; // the 3 current choices (when pending > 0)
   view: { hx: number; hy: number }; // half the visible area in world units; enemies appear just outside it
   state: 'play' | 'levelup' | 'won' | 'lost';
+  // ----- night twists -----
+  tw: Twist[];
+  drops: Drop[]; // power orbs lying on the ground
+  dropIn: number; // seconds until the next one
+  star: number; // seconds of being unstoppable left
+  freeze: number; // seconds the enemies stay frozen
+  pull: number; // seconds every gem flies to the hero
+  meteors: Meteor[];
+  meteorIn: number;
+  impIn: number;
+  herd: { in: number; side: 1 | -1; warn: number }; // the stampede: seconds to the next one, its side, seconds of warning left
+  ring: { x: number; y: number; r: number };
+  burnt: number; // clock for the burn sound outside the ring
+  flipped: boolean; // the mirror spell is on right now
+  slideX: number; // the hero's speed on ice
+  slideY: number;
+  combo: number; // quick kills in a row
+  comboT: number;
+  bestCombo: number;
+  bonus: number; // extra coins found in the run
   events: string[]; // 'hit' 'kill' 'gem' 'levelup' 'boss' 'win' 'lose' 'pulse' 'shoot': read and cleared by the screen
 };
 
@@ -119,6 +145,8 @@ export const ENEMY_BASE: Record<EnemyKind, { hp: number; speed: number; r: numbe
   splitter: { hp: 26, speed: 48, r: 12, dmg: 9, xp: 3 },
   mini: { hp: 6, speed: 85, r: 6, dmg: 5, xp: 1 },
   shooter: { hp: 18, speed: 34, r: 9, dmg: 8, xp: 3 },
+  imp: { hp: 16, speed: 112, r: 10, dmg: 0, xp: 5 },
+  runner: { hp: 9, speed: 0, r: 10, dmg: 10, xp: 1 },
   boss: { hp: 520, speed: 26, r: 34, dmg: 20, xp: 60 },
 };
 
@@ -144,6 +172,12 @@ export const PLAYER_R = 8;
 
 /** Night n lasts this long before its boss shows up. */
 export const nightLength = (n: number) => Math.min(200, Math.round(100 + 8 * n));
+/** The same, with the night's twists counted in (a rush night is about half as long, a mirror night a bit shorter). */
+export const lengthWith = (n: number, tw: Twist[]) => Math.round(nightLength(n) * (tw.includes('rush') ? 0.55 : tw.includes('flip') ? 0.75 : 1));
+/** The twists of a run. Endless changes them as time goes by. */
+export const runTwists = (cfg: { mode: RunMode; night: number; seed: number }, t = 0): Twist[] =>
+  cfg.mode === 'night' ? twistsOf(cfg.night) : cfg.mode === 'daily' ? dailyTwists(cfg.seed) : endlessTwists(cfg.seed, t);
+export const has = (w: World, t: Twist) => w.tw.includes(t);
 /** Enemy health multiplier for a night (and for the minutes of endless play). */
 export const hpMul = (n: number) => 1 + 0.045 * Math.pow(n - 1, 1.5);
 /** Enemies per second, early and late in the night. */
@@ -165,7 +199,8 @@ export const xpNeed = (level: number) => Math.round(4 + 2.6 * Math.pow(level - 1
 // ---------- creating a run ----------
 export function createRun(cfg: RunConfig): World {
   const rng = makeRng(cfg.seed);
-  const maxHp = 100 + 12 * cfg.meta.health;
+  const tw = runTwists(cfg);
+  const maxHp = Math.round((100 + 12 * cfg.meta.health) * (tw.includes('tiny') ? 0.75 : 1));
   const w: World = {
     cfg,
     rng,
@@ -190,6 +225,25 @@ export function createRun(cfg: RunConfig): World {
     options: [],
     view: { hx: 135, hy: 280 },
     state: 'play',
+    tw,
+    drops: [],
+    dropIn: tw.includes('power') ? 5 : 14,
+    star: 0,
+    freeze: 0,
+    pull: 0,
+    meteors: [],
+    meteorIn: 4,
+    impIn: 7,
+    herd: { in: 9, side: 1, warn: 0 },
+    ring: { x: 0, y: 0, r: 300 },
+    burnt: 0,
+    flipped: false,
+    slideX: 0,
+    slideY: 0,
+    combo: 0,
+    comboT: 0,
+    bestCombo: 0,
+    bonus: 0,
     events: [],
   };
   w.player.need = xpNeed(w.player.level);
@@ -200,10 +254,12 @@ export function createRun(cfg: RunConfig): World {
 }
 
 // ---------- small helpers ----------
-const dmgMul = (w: World) => (1 + 0.15 * w.passives.might) * (1 + 0.05 * w.cfg.meta.damage);
+/** The hero's size: giant and tiny nights change it. */
+export const heroR = (w: World) => PLAYER_R * (has(w, 'giant') ? 2.1 : has(w, 'tiny') ? 0.65 : 1);
+const dmgMul = (w: World) => (has(w, 'giant') ? 1.6 : has(w, 'ring') ? 1.3 : 1) * (1 + 0.15 * w.passives.might) * (1 + 0.05 * w.cfg.meta.damage);
 const cdMul = (w: World) => Math.pow(0.92, w.passives.haste);
-const speedMul = (w: World) => (1 + 0.08 * w.passives.swift) * (1 + 0.03 * w.cfg.meta.speed);
-const magnetRange = (w: World) => 64 * (1 + 0.25 * w.passives.magnet) * (1 + 0.12 * w.cfg.meta.magnet);
+const speedMul = (w: World) => (w.star > 0 ? 1.3 : 1) * (has(w, 'tiny') ? 1.22 : has(w, 'giant') ? 0.94 : 1) * (1 + 0.08 * w.passives.swift) * (1 + 0.03 * w.cfg.meta.speed);
+const magnetRange = (w: World) => (w.pull > 0 ? 9999 : has(w, 'giant') ? 90 : 64) * (1 + 0.25 * w.passives.magnet) * (1 + 0.12 * w.cfg.meta.magnet);
 export const lvlOf = (w: World, id: WeaponId) => Math.max(0, w.weapons[id] - 1);
 const lvl = (w: World, id: WeaponId) => Math.max(0, w.weapons[id] - 1);
 
@@ -225,7 +281,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, y: number, mul:
   if (w.enemies.length >= MAX_ENEMIES && kind !== 'boss' && kind !== 'mini') return null;
   const b = ENEMY_BASE[kind];
   const hp = Math.round(b.hp * (kind === 'boss' ? 1 + 0.55 * (toughness(w.cfg.night) - 1) : mul));
-  const e: Enemy = { id: w.nextId++, kind, x, y, vx: 0, vy: 0, hp, maxHp: hp, r: b.r, speed: b.speed, dmg: b.dmg, hurt: 0, timer: 1 + w.rng() * 2, state: 0, orbHit: 0 };
+  const e: Enemy = { id: w.nextId++, kind, x, y, vx: 0, vy: 0, hp, maxHp: hp, r: b.r, speed: b.speed, dmg: b.dmg, hurt: 0, timer: 1 + w.rng() * 2, state: 0, orbHit: 0, boss: 0 };
   w.enemies.push(e);
   return e;
 }
@@ -277,6 +333,18 @@ function addGem(w: World, x: number, y: number, v: number) {
 
 function killEnemy(w: World, e: Enemy) {
   w.kills++;
+  // quick kills in a row make a combo; every 25 pays a little
+  w.combo++;
+  w.comboT = 1.6;
+  w.bestCombo = Math.max(w.bestCombo, w.combo);
+  if (w.combo % 25 === 0) {
+    w.bonus += 2;
+    w.events.push('combo');
+  }
+  if (e.kind === 'imp') {
+    w.bonus += 10;
+    w.events.push('gold');
+  }
   w.events.push(e.kind === 'boss' ? 'boss-dead' : 'kill');
   w.fx.push({ x: e.x, y: e.y, r: e.r * 1.8, t: 0, max: 0.3, kind: 'pop' });
   const xp = ENEMY_BASE[e.kind].xp;
@@ -288,7 +356,7 @@ function killEnemy(w: World, e: Enemy) {
     }
   }
   if (e.kind === 'boss') {
-    w.bossDead = true;
+    w.bossDead = !w.enemies.some((o) => o.kind === 'boss' && o !== e && o.hp > 0); // twins: both have to fall
     for (let i = 0; i < 8; i++) addGem(w, e.x + Math.cos(i) * 30, e.y + Math.sin(i) * 30, 10);
   }
 }
@@ -296,7 +364,7 @@ function killEnemy(w: World, e: Enemy) {
 // ---------- player damage ----------
 function hurtPlayer(w: World, dmg: number) {
   const p = w.player;
-  if (p.iframes > 0 || w.state !== 'play') return;
+  if (p.iframes > 0 || w.star > 0 || w.state !== 'play') return;
   p.hp -= dmg;
   p.iframes = 0.7;
   w.hits++;
@@ -435,6 +503,207 @@ function fireChain(w: World) {
   return true;
 }
 
+// ---------- night twists ----------
+export const METEOR = { warn: 1.15, r: 44, dmg: 13 };
+const DROP_KINDS: PowerKind[] = ['star', 'nova', 'freeze', 'magnet', 'heart'];
+
+function takePower(w: World, kind: PowerKind) {
+  const p = w.player;
+  if (kind === 'star') w.star = 6;
+  else if (kind === 'freeze') w.freeze = 4;
+  else if (kind === 'magnet') w.pull = 1.6;
+  else if (kind === 'heart') p.hp = Math.min(p.maxHp, p.hp + 25);
+  else {
+    const dmg = 60 * hpMul(toughness(w.cfg.night));
+    for (const e of w.enemies) {
+      e.hp -= e.kind === 'boss' ? Math.min(dmg, e.maxHp * 0.08) : dmg;
+      e.hurt = 0.15;
+    }
+    w.fx.push({ x: p.x, y: p.y, r: 330, t: 0, max: 0.6, kind: 'ring' });
+  }
+  w.events.push(`power-${kind}`);
+}
+
+/** Everything the night's twists do in one step. */
+function twistStep(w: World, dt: number, night: number) {
+  const p = w.player;
+  w.star = Math.max(0, w.star - dt);
+  w.freeze = Math.max(0, w.freeze - dt);
+  w.pull = Math.max(0, w.pull - dt);
+  if ((w.comboT -= dt) <= 0) w.combo = 0;
+
+  // endless: a new event every 45 seconds
+  if (w.cfg.mode === 'endless') {
+    const next = runTwists(w.cfg, w.t);
+    if (next.join() !== w.tw.join()) {
+      w.tw = next;
+      if (next.length) w.events.push('twist');
+    }
+  }
+
+  // power orbs: often on the power night, now and then on every later night
+  const powers = w.cfg.mode !== 'night' || w.cfg.night >= 2;
+  if (powers && (w.dropIn -= dt) <= 0) {
+    w.dropIn = has(w, 'power') ? 12 : 28;
+    const a = w.rng() * Math.PI * 2;
+    const d = 80 + w.rng() * 40;
+    w.drops.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, kind: DROP_KINDS[Math.floor(w.rng() * DROP_KINDS.length)], life: 11 });
+    w.events.push('drop');
+  }
+  for (let i = w.drops.length - 1; i >= 0; i--) {
+    const o = w.drops[i];
+    o.life -= dt;
+    const got = Math.hypot(o.x - p.x, o.y - p.y) < heroR(w) + 14;
+    if (got) takePower(w, o.kind);
+    if (got || o.life <= 0) w.drops.splice(i, 1);
+  }
+  // unstoppable: whatever you touch is destroyed
+  if (w.star > 0) {
+    for (const e of w.enemies) {
+      if (e.orbHit > 0 || Math.hypot(e.x - p.x, e.y - p.y) > e.r + heroR(w) + 6) continue;
+      e.hp -= e.kind === 'boss' ? 25 * dmgMul(w) : 9999;
+      e.hurt = 0.1;
+      e.orbHit = 0.3;
+    }
+  }
+
+  // the gold imp shows up on screen, runs, and is gone after 9 seconds
+  if (has(w, 'gold') && (w.impIn -= dt) <= 0) {
+    w.impIn = 19;
+    const a = w.rng() * Math.PI * 2;
+    const e = spawnEnemy(w, 'imp', p.x + Math.cos(a) * 115, p.y + Math.sin(a) * 115, hpMul(night));
+    if (e) {
+      e.timer = 9;
+      w.events.push('imp');
+    }
+  }
+
+  // the stampede: a warning, then a wall of runners with one gap
+  if (has(w, 'stampede') && !w.bossSpawned) {
+    if (w.herd.warn > 0) {
+      w.herd.warn -= dt;
+      if (w.herd.warn <= 0) {
+        const { hy, hx } = w.view;
+        const gap = (w.rng() * 1.1 - 0.55) * hy; // the hole is never at the very edge
+        for (let y = -hy; y <= hy; y += 27) {
+          if (Math.abs(y - gap) < 62) continue;
+          const e = spawnEnemy(w, 'runner', p.x + w.herd.side * (hx + 40), p.y + y, hpMul(night));
+          if (e) {
+            e.state = -w.herd.side; // the way it runs
+            e.timer = (hx * 2 + 120) / 165; // long enough to cross the screen
+          }
+        }
+        w.events.push('charge');
+      }
+    } else if ((w.herd.in -= dt) <= 0) {
+      w.herd = { in: 19, side: w.rng() < 0.5 ? 1 : -1, warn: 1.8 };
+      w.events.push('stampede');
+    }
+  }
+
+  // meteors: red circles near the hero, then fire (it burns enemies much more than you)
+  if (has(w, 'meteor') && (w.meteorIn -= dt) <= 0) {
+    w.meteorIn = 1.5;
+    const a = w.rng() * Math.PI * 2;
+    const d = w.rng() < 0.4 ? 0 : 40 + w.rng() * 110;
+    w.meteors.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, t: METEOR.warn });
+  }
+  for (let i = w.meteors.length - 1; i >= 0; i--) {
+    const m = w.meteors[i];
+    if ((m.t -= dt) > 0) continue;
+    w.meteors.splice(i, 1);
+    w.fx.push({ x: m.x, y: m.y, r: METEOR.r, t: 0, max: 0.4, kind: 'boom' });
+    w.events.push('boom');
+    for (const e of w.enemies) {
+      if (e.kind !== 'boss' && Math.hypot(e.x - m.x, e.y - m.y) < METEOR.r + e.r) {
+        e.hp -= 45 * hpMul(night);
+        e.hurt = 0.1;
+      }
+    }
+    if (Math.hypot(p.x - m.x, p.y - m.y) < METEOR.r + heroR(w) * 0.5) hurtPlayer(w, METEOR.dmg);
+  }
+
+  // the ring of light wanders and shrinks; outside it the hero burns
+  if (has(w, 'ring')) {
+    const g = w.ring;
+    g.x = Math.sin(w.t * 0.08) * 220;
+    g.y = Math.sin(w.t * 0.12) * 170;
+    g.r = Math.max(200, 320 - w.t) + Math.sin(w.t * 0.8) * 12;
+    if (Math.hypot(p.x - g.x, p.y - g.y) > g.r && w.star <= 0) {
+      p.hp -= 6 * dt;
+      if ((w.burnt -= dt) <= 0) {
+        w.burnt = 0.8;
+        w.events.push('burn');
+      }
+      if (p.hp <= 0 && w.state === 'play') {
+        p.hp = 0;
+        w.state = 'lost';
+        w.events.push('lose');
+      }
+    }
+  }
+
+  // the mirror spell: 9 seconds normal, 7 seconds mirrored
+  if (has(w, 'flip')) {
+    const on = w.t % 16 >= 9;
+    if (on !== w.flipped) {
+      w.flipped = on;
+      w.events.push(on ? 'flip-on' : 'flip-off');
+    }
+  }
+}
+
+/** One boss attack. Every boss has its own; all of them get angrier below half health. */
+function bossAct(w: World, e: Enemy, dx: number, dy: number, d: number, dt: number, night: number): number {
+  const angry = e.hp < e.maxHp * 0.5;
+  const shoot = (a: number, v = 95, life = 5) => w.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, dmg: 10 });
+  const aim = Math.atan2(dy, dx);
+  e.timer -= dt;
+  if (e.boss === 1) {
+    // the Charger: stops and flashes, then charges
+    if (e.state === 1) {
+      if (e.timer <= 0) {
+        e.state = 0;
+        e.timer = angry ? 1.7 : 2.7;
+        e.vx += (dx / d) * 620;
+        e.vy += (dy / d) * 620;
+        for (let k = 0; k < (angry ? 10 : 6); k++) shoot((k * Math.PI * 2) / (angry ? 10 : 6), 80, 3);
+        w.events.push('bossring');
+      }
+      return 0; // stands still while it winds up
+    }
+    if (e.timer <= 0) {
+      e.state = 1;
+      e.timer = 0.8;
+    }
+    return e.speed * 1.2;
+  }
+  if (e.timer > 0) return e.speed;
+  if (e.boss === 2) {
+    // the Hive Queen: calls minis and spits three shots
+    e.timer = angry ? 2.8 : 3.8;
+    const n = angry ? 5 : 3;
+    for (let k = 0; k < n; k++) spawnEnemy(w, 'mini', e.x + Math.cos(k * 2) * 40, e.y + Math.sin(k * 2) * 40, hpMul(night));
+    for (let k = -1; k <= 1; k++) shoot(aim + k * 0.28, 110);
+    w.events.push('bossring');
+  } else if (e.boss === 3) {
+    // the Spinner: a spiral that never stops
+    e.timer = angry ? 0.3 : 0.42;
+    e.state += 0.42;
+    shoot(e.state, 90, 4);
+    shoot(e.state + Math.PI, 90, 4);
+  } else {
+    // the Ringer: a full ring of shots
+    e.timer = angry ? 2.2 : 3.4;
+    const n = angry ? 16 : 12;
+    const off = w.rng() * 6;
+    for (let k = 0; k < n; k++) shoot(off + (k * Math.PI * 2) / n);
+    w.events.push('bossring');
+    if (angry && w.rng() < 0.5) for (let k = 0; k < 4; k++) spawnEnemy(w, 'drifter', e.x + (k - 2) * 20, e.y + 40, hpMul(night));
+  }
+  return e.speed;
+}
+
 // ---------- the main step ----------
 export type Input = { mx: number; my: number }; // movement, each -1..1 (length is capped at 1)
 
@@ -454,18 +723,28 @@ export function step(w: World, input: Input, dt: number) {
     mx /= len;
     my /= len;
   }
+  if (w.flipped) {
+    mx = -mx;
+    my = -my;
+  }
   const sp = 170 * speedMul(w);
-  p.x += mx * sp * dt;
-  p.y += my * sp * dt;
+  // on ice the speed changes slowly, so the hero slides; everywhere else it follows the thumb at once
+  const grip = has(w, 'ice') ? 1 - Math.exp(-2.6 * dt) : 1;
+  w.slideX += (mx * sp - w.slideX) * grip;
+  w.slideY += (my * sp - w.slideY) * grip;
+  p.x += w.slideX * dt;
+  p.y += w.slideY * dt;
   if (len > 0.05) p.face = Math.atan2(my, mx);
   p.iframes = Math.max(0, p.iframes - dt);
+  twistStep(w, dt, night);
+  if (w.state !== 'play') return;
 
   // --- spawning ---
   const nightNo = endless ? 1 + Math.floor(w.t / 120) : night; // endless gets harder every two minutes
-  const length = nightLength(night);
+  const length = lengthWith(night, w.tw);
   const spawning = endless || !w.bossSpawned;
   if (spawning) {
-    w.budget += spawnRate(nightNo, w.t % (endless ? 120 : 9999)) * dt * (endless ? 1 + w.t / 240 : 1);
+    w.budget += spawnRate(nightNo, w.t % (endless ? 120 : 9999)) * dt * (endless ? 1 + w.t / 240 : 1) * (has(w, 'rush') ? 1.7 : has(w, 'ring') ? 0.7 : 1);
     const kinds = kindWeights(nightNo, w.t);
     const total = kinds.reduce((s, k) => s + k[1], 0);
     let guard = 6; // never spawn a huge crowd in one frame
@@ -486,8 +765,14 @@ export function step(w: World, input: Input, dt: number) {
   }
   if (!endless && !w.bossSpawned && w.t >= length) {
     w.bossSpawned = true;
-    const pos = spawnPosition(w);
-    spawnEnemy(w, 'boss', pos.x, pos.y, 1);
+    const twins = has(w, 'twins');
+    for (let k = 0; k < (twins ? 2 : 1); k++) {
+      const pos = spawnPosition(w);
+      const b = spawnEnemy(w, 'boss', pos.x, pos.y, 1);
+      if (!b) continue;
+      b.boss = (bossOf(w.cfg.night) + k) % 4;
+      if (twins) b.hp = b.maxHp = Math.round(b.maxHp * 0.6);
+    }
     w.events.push('boss');
   }
 
@@ -563,6 +848,7 @@ export function step(w: World, input: Input, dt: number) {
     const dx = p.x - e.x;
     const dy = p.y - e.y;
     const d = Math.hypot(dx, dy) || 1;
+    if (w.freeze > 0) continue; // frozen solid: no moving, shooting or biting
     let sp2 = e.speed;
     let tx = dx / d;
     let ty = dy / d;
@@ -594,21 +880,18 @@ export function step(w: World, input: Input, dt: number) {
         e.timer = 2.6;
         w.eshots.push({ x: e.x, y: e.y, vx: (dx / d) * 90, vy: (dy / d) * 90, life: 4, dmg: e.dmg });
       }
-    } else if (e.kind === 'boss') {
+    } else if (e.kind === 'imp') {
+      // runs away, and is gone when its time is up
       e.timer -= dt;
-      const enraged = e.hp < e.maxHp * 0.5;
-      if (e.timer <= 0) {
-        e.timer = enraged ? 2.2 : 3.4;
-        const n = enraged ? 16 : 12;
-        const off = w.rng() * 6;
-        for (let k = 0; k < n; k++) {
-          const a = off + (k * Math.PI * 2) / n;
-          w.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 95, vy: Math.sin(a) * 95, life: 5, dmg: 10 });
-        }
-        w.events.push('bossring');
-        if (enraged && w.rng() < 0.5) for (let k = 0; k < 4; k++) spawnEnemy(w, 'drifter', e.x + (k - 2) * 20, e.y + 40, hpMul(night));
-      }
-    }
+      tx = -tx + Math.cos(e.timer * 3) * 0.6;
+      ty = -ty + Math.sin(e.timer * 3) * 0.6;
+      if (d > 150) sp2 *= 0.45; // waits a little, so it can be caught
+    } else if (e.kind === 'runner') {
+      e.timer -= dt;
+      tx = e.state;
+      ty = 0;
+      sp2 = 165;
+    } else if (e.kind === 'boss') sp2 = bossAct(w, e, dx, dy, d, dt, night);
     // soft push away from neighbours so a crowd spreads out instead of stacking
     let sx = 0;
     let sy = 0;
@@ -638,17 +921,18 @@ export function step(w: World, input: Input, dt: number) {
     e.vx *= drag;
     e.vy *= drag;
     // touching the hero
-    if (dx * dx + dy * dy < (e.r + PLAYER_R) ** 2) hurtPlayer(w, e.dmg);
+    if (e.dmg > 0 && dx * dx + dy * dy < (e.r + heroR(w)) ** 2) hurtPlayer(w, e.dmg);
   }
 
   // --- enemy shots ---
   for (let i = w.eshots.length - 1; i >= 0; i--) {
     const s = w.eshots[i];
+    if (w.freeze > 0) break; // frozen in the air
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     s.life -= dt;
     let dead = s.life <= 0;
-    if (!dead && (s.x - p.x) ** 2 + (s.y - p.y) ** 2 < (PLAYER_R + 4) ** 2) {
+    if (!dead && (s.x - p.x) ** 2 + (s.y - p.y) ** 2 < (heroR(w) + 4) ** 2) {
       hurtPlayer(w, s.dmg);
       dead = true;
     }
@@ -661,8 +945,9 @@ export function step(w: World, input: Input, dt: number) {
   // --- remove dead enemies (after all damage this frame) ---
   for (let i = w.enemies.length - 1; i >= 0; i--) {
     const e = w.enemies[i];
-    if (e.hp <= 0) {
-      killEnemy(w, e);
+    const left = (e.kind === 'imp' || e.kind === 'runner') && e.timer <= 0; // ran off the screen
+    if (e.hp <= 0 || left) {
+      if (e.hp <= 0) killEnemy(w, e);
       w.enemies[i] = w.enemies[w.enemies.length - 1];
       w.enemies.pop();
     }
@@ -670,7 +955,7 @@ export function step(w: World, input: Input, dt: number) {
   // enemies that fell far behind are put back near the hero, so nobody is lost off-screen
   for (const e of w.enemies) {
     const far = Math.max(w.view.hx, w.view.hy) * 2.4;
-    if (e.kind !== 'boss' && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 > far * far) {
+    if (e.kind !== 'boss' && e.kind !== 'runner' && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 > far * far) {
       const pos = spawnPosition(w);
       e.x = pos.x;
       e.y = pos.y;
@@ -685,11 +970,11 @@ export function step(w: World, input: Input, dt: number) {
     const dy = p.y - g.y;
     const d = Math.hypot(dx, dy);
     if (d < mr) {
-      const pull = 260 * dt;
+      const pull = (w.pull > 0 ? 900 : 260) * dt;
       g.x += (dx / (d || 1)) * pull;
       g.y += (dy / (d || 1)) * pull;
     }
-    if (d < PLAYER_R + 6) {
+    if (d < Math.max(heroR(w) + 6, w.pull > 0 ? 18 : 0)) {
       w.gems[i] = w.gems[w.gems.length - 1];
       w.gems.pop();
       w.events.push('gem');
@@ -714,7 +999,7 @@ export function step(w: World, input: Input, dt: number) {
 }
 
 // ---------- results, stars and coins ----------
-export type Result = { won: boolean; time: number; kills: number; level: number; hpLeft: number; stars: number; coins: number };
+export type Result = { won: boolean; time: number; kills: number; level: number; hpLeft: number; stars: number; coins: number; bonus: number; combo: number };
 
 /** Night stars: 1 = cleared, 2 = cleared with at least 40% health, 3 = at least 75% health. */
 export function starsFor(won: boolean, hpFrac: number) {
@@ -726,8 +1011,8 @@ export function resultOf(w: World): Result {
   const won = w.state === 'won';
   const hpFrac = w.player.hp / w.player.maxHp;
   const stars = w.cfg.mode === 'night' ? starsFor(won, hpFrac) : 0;
-  const coins = Math.round(w.kills * 0.25 + w.t * 0.35 + (won ? Math.round(25 + 6 * toughness(w.cfg.night)) : 0));
-  return { won, time: w.t, kills: w.kills, level: w.player.level, hpLeft: Math.round(w.player.hp), stars, coins };
+  const coins = Math.round(w.kills * 0.25 + w.t * 0.35 + (won ? Math.round(25 + 6 * toughness(w.cfg.night)) : 0)) + w.bonus;
+  return { won, time: w.t, kills: w.kills, level: w.player.level, hpLeft: Math.round(w.player.hp), stars, coins, bonus: w.bonus, combo: w.bestCombo };
 }
 
 /** Today's key, e.g. "2026-12-19": the daily run uses it as the seed so everyone gets the same night. */

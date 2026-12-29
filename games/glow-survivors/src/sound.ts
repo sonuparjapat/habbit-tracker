@@ -26,7 +26,7 @@ let players: Partial<Record<Sfx, AudioPlayer>> = {};
 let music: AudioPlayer | null = null;
 const lastPlayed: Partial<Record<Sfx, number>> = {};
 // Busy sounds are limited so a crowd does not turn into noise (and does not cost battery)
-const MIN_GAP_MS: Partial<Record<Sfx, number>> = { shoot: 180, kill: 70, gem: 60, zap: 150, hit: 150 };
+const MIN_GAP_MS: Partial<Record<Sfx, number>> = { shoot: 180, kill: 70, gem: 60, zap: 150, hit: 150, pulse: 200 };
 
 /** Prepare all sounds once, when the app opens. */
 export function initSound() {

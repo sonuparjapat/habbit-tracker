@@ -19,6 +19,7 @@ export type Save = {
   bestEndless: number; // seconds
   daily: { last: string | null; streak: number; best: number; score: number }; // score = best kills today
   seenIntro: boolean;
+  seenTw: string[]; // night twists already explained (their NEW card shows once)
   glow: number; // the hero's glow colour (index into WORLDS)
   settings: Settings;
 };
@@ -32,6 +33,7 @@ const fresh = (): Save => ({
   bestEndless: 0,
   daily: { last: null, streak: 0, best: 0, score: 0 },
   seenIntro: false,
+  seenTw: [],
   glow: 0,
   settings: { music: true, sound: true, vibration: true, lowFx: false, controls: 'joystick', screen: 'upright' },
 });
@@ -126,6 +128,9 @@ export function buyMeta(key: keyof Meta): boolean {
   return true;
 }
 
+export function markTwistSeen(t: string) {
+  if (!state.seenTw.includes(t)) set({ ...state, seenTw: [...state.seenTw, t] });
+}
 export const markIntroSeen = () => set({ ...state, seenIntro: true });
 export function updateSettings(patch: Partial<Settings>) {
   set({ ...state, settings: { ...state.settings, ...patch } });
