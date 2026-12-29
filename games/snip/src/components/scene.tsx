@@ -73,31 +73,6 @@ export function Cloud({ size, color = '#FFFFFF', opacity = 0.8 }: { size: number
   );
 }
 
-/** A triangle (roofs, flags, mountains, trees), drawn with the border trick. */
-export function Tri({ x, y, w, h, color, down = false }: { x: number; y: number; w: number; h: number; color: string; down?: boolean }) {
-  return (
-    <View
-      style={{
-        position: 'absolute',
-        left: x,
-        top: y,
-        width: 0,
-        height: 0,
-        borderLeftWidth: w / 2,
-        borderRightWidth: w / 2,
-        borderLeftColor: 'transparent',
-        borderRightColor: 'transparent',
-        ...(down ? { borderTopWidth: h, borderTopColor: color } : { borderBottomWidth: h, borderBottomColor: color }),
-      }}
-    />
-  );
-}
-
-/** A plain box or circle placed absolutely (walls, domes, windows, suns). */
-export const Box = ({ x, y, w, h, color, r = 0, o = 1 }: { x: number; y: number; w: number; h: number; color: string; r?: number; o?: number }) => (
-  <View style={{ position: 'absolute', left: x, top: y, width: w, height: h, borderRadius: r, backgroundColor: color, opacity: o }} />
-);
-
 /** 0..1 from a whole number: the same input always gives the same answer (so scenery doesn't jump around). */
 export const hash = (n: number) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;

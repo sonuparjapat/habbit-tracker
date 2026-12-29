@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { Canvas, createPicture, Picture, Skia, type SkPicture } from '@shopify/react-native-skia';
 import { useSharedValue } from 'react-native-reanimated';
 import type { Built } from '../engine/paper';
@@ -31,6 +31,7 @@ export function PaperView({ built, size, look, target, start = 0, speed = 1.5, l
     calls.current = { onDone, onStep };
   });
   const { paper, holes, dots, spots, creases } = look;
+  const room = Math.round(size * 0.3); // the punch and a lifted flap may reach over the edge
   useEffect(() => {
     let raf = 0;
     let last = 0;
@@ -67,12 +68,12 @@ export function PaperView({ built, size, look, target, start = 0, speed = 1.5, l
       }
       // on the way back every hole is already there
       const opening = loop && goal === 0;
-      picture.value = paperPicture(built, at.current, size, { paper, holes: opening ? 'all' : holes, dots, spots, creases: creases || opening, clock });
+      picture.value = paperPicture(built, at.current, size, { paper, holes: opening ? 'all' : holes, dots, spots, creases: creases || opening, clock }, room);
       if (loop || pulse || !told || at.current !== goal) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [built, size, target, speed, loop, paper, holes, dots, spots, creases, picture]);
+  }, [built, size, target, speed, loop, paper, holes, dots, spots, creases, room, picture]);
   return (
     <View
       style={{ width: size, height: size }}
@@ -83,9 +84,12 @@ export function PaperView({ built, size, look, target, start = 0, speed = 1.5, l
         const p = cellAt(e.nativeEvent.locationX, e.nativeEvent.locationY, size, built.n);
         if (p.x >= 0 && p.y >= 0 && p.x < built.n && p.y < built.n) onCell?.(p.x, p.y);
       }}>
-      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Picture picture={picture} />
-      </Canvas>
+      {/* the view around the canvas lets every tap through, also to the buttons next to the paper */}
+      <View style={{ position: 'absolute', left: -room, top: -room }} pointerEvents="none">
+        <Canvas style={{ width: size + room * 2, height: size + room * 2 }}>
+          <Picture picture={picture} />
+        </Canvas>
+      </View>
     </View>
   );
 }

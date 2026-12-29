@@ -59,6 +59,7 @@ const Skia = {
   Paint: makePaint,
   Color(hex) {
     if (typeof hex !== 'string') return hex; // like the real one: anything else is passed straight on
+    if (!/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(hex) || hex === '#FF00FF') fail('Color', [hex]); // pink = our own sign for a bad colour
     const c = new Float32Array(4);
     c[COLOR] = true;
     return c;
@@ -72,8 +73,9 @@ const Skia = {
       for (const c of cols) if (!c || c[COLOR] !== true) fail('gradient colour', [c]);
       return { __shader: true };
     },
-    MakeLinearGradient(a, b, cols) {
-      num('gradient', [a.x, a.y, b.x, b.y]);
+    MakeLinearGradient(a, b, cols, pos) {
+      num('gradient', [a.x, a.y, b.x, b.y, ...pos]);
+      if (pos.length !== cols.length) fail('gradient places', [pos, cols.length]);
       for (const c of cols) if (!c || c[COLOR] !== true) fail('gradient colour', [c]);
       return { __shader: true };
     },
@@ -83,6 +85,7 @@ mock.module('@shopify/react-native-skia', {
   namedExports: {
     Skia,
     PaintStyle: { Fill: 0, Stroke: 1 },
+    TileMode: { Clamp: 0 },
     FillType: { Winding: 0, EvenOdd: 1 },
     ClipOp: { Difference: 0, Intersect: 1 },
     createPicture(fn, rect) {
