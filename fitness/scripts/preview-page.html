@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trainer preview</title>
+<meta name="claude:search" content="A moving 3D fitness trainer drawn by code, shown on a yellow studio floor. Pick a home, gym or yoga exercise, watch the demo with a rep counter or hold timer, drag to turn the trainer and see the working muscles light up. A preview of the workout screen of an exercise app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#FFD23F;color:#1B2342;font:500 16px/1.45 Lexend,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:16px 20px 0;max-width:900px;width:100%;margin:0 auto}
+h1{margin:0;font-weight:800;font-size:clamp(30px,8vw,46px);line-height:1.05}
+#muscles{margin:4px 0 0}
+#count{font-weight:800;font-size:clamp(44px,13vw,72px);line-height:.9;text-align:right;font-variant-numeric:tabular-nums}
+#count small{display:block;font-size:14px;font-weight:500;line-height:1.5}
+#stage{flex:1;min-height:300px;position:relative;touch-action:pan-y;cursor:grab}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#hint{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:14px;pointer-events:none}
+footer{background:#1B2342;color:#fff;padding:14px 0 18px}
+.row{display:flex;gap:8px;overflow-x:auto;padding:0 max(16px,calc(50vw - 434px));scrollbar-width:none}
+.row+.row{margin-top:10px}
+button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#313B66;color:#fff;font:inherit;font-size:15px;cursor:pointer}
+button[aria-pressed=true]{background:#FF5A3C;color:#1B2342;font-weight:700}
+button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+</style>
+</head>
+<body>
+<header><div><h1 id="name">Squat</h1><p id="muscles"></p></div><div id="count" aria-live="off"></div></header>
+<div id="stage"><canvas id="c" role="img" aria-label="The trainer doing the exercise"></canvas><div id="hint">Drag the trainer to see every side</div></div>
+<footer>
+<div class="row" id="sections"></div>
+<div class="row" id="moves"></div>
+<div class="row"><button id="slow" aria-pressed="false">Slow motion</button><button id="play" aria-pressed="false">Pause</button><button id="glow" aria-pressed="true">Show muscles</button><button id="front">Front</button><button id="side">Side</button><button id="behind">Back</button></div>
+</footer>
+<script>
+{
+/*TRAINER*/
+const $ = (i) => document.getElementById(i), names = { home: 'Home workout', gym: 'Dumbbells', yoga: 'Yoga' };
+const cv = $('c'), g = cv.getContext('2d');
+let m = MOVES[0], time = 0, turn = m.view, goal = null, slow = false, paused = matchMedia('(prefers-reduced-motion: reduce)').matches, glow = true, last = 0, W = 0, H = 0;
+const total = () => m.keys.reduce((a, k) => a + k.s, 0);
+function lists() {
+  $('sections').innerHTML = Object.keys(names).map((s) => `<button data-s="${s}" aria-pressed="${s === m.section}">${names[s]}</button>`).join('');
+  $('moves').innerHTML = MOVES.filter((x) => x.section === m.section).map((x) => `<button data-m="${x.id}" aria-pressed="${x === m}">${x.name}</button>`).join('');
+  $('name').textContent = m.name;
+  $('muscles').textContent = 'Works your ' + m.muscles.join(' and ');
+  $('play').setAttribute('aria-pressed', paused);
+}
+function choose(x) { m = x; time = 0; turn = m.view; goal = null; lists(); }
+$('sections').onclick = (e) => { const s = e.target.dataset.s; if (s) choose(MOVES.find((x) => x.section === s)); };
+$('moves').onclick = (e) => { const i = e.target.dataset.m; if (i) choose(MOVES.find((x) => x.id === i)); };
+$('slow').onclick = () => { slow = !slow; $('slow').setAttribute('aria-pressed', slow); };
+$('glow').onclick = () => { glow = !glow; $('glow').setAttribute('aria-pressed', glow); };
+$('play').onclick = () => { paused = !paused; lists(); };
+$('front').onclick = () => (goal = 0); $('side').onclick = () => (goal = 90); $('behind').onclick = () => (goal = 180);
+let grab = null;
+$('stage').onpointerdown = (e) => { grab = [e.clientX, turn]; goal = null; $('stage').setPointerCapture(e.pointerId); $('hint').hidden = true; };
+$('stage').onpointermove = (e) => { if (grab) turn = grab[1] - (e.clientX - grab[0]) * 0.6; };
+$('stage').onpointerup = $('stage').onpointercancel = () => (grab = null);
+const fit = new ResizeObserver(() => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); });
+fit.observe(cv);
+const poly = (p) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!paused) time += dt * (slow ? 0.35 : 1);
+  if (goal !== null) { const d = ((goal - turn + 540) % 360) - 180; turn += d * Math.min(1, dt * 7); if (Math.abs(d) < 0.3) goal = null; }
+  if (W) {
+    const poses = m.keys.map((k) => k.p), a = frameFor(poses, turn, W, H), b = frameFor(poses, m.view, W, H), c = { ...a, size: Math.min(a.size, b.size) };
+    c.cx = a.cx * (c.size / a.size) + (W / 2) * (1 - c.size / a.size); c.cy = H / 2 + (a.cy - H / 2) * (c.size / a.size);
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = '#F5B82E'; const f = project(c, [0, 0, 0]); g.beginPath(); g.ellipse(f[0], f[1], c.size * 1.75, c.size * 0.42, 0, 0, 7); g.fill();
+    const mat = (w, l, col, y) => { g.fillStyle = col; poly([[-w, -l], [w, -l], [w, l], [-w, l]].flatMap(([x, z]) => project(c, [x, y, z]).slice(0, 2))); };
+    mat(0.42, 1.02, '#C93A24', -0.02); mat(0.42, 1.02, '#FF6B4A', 0);
+    const shapes = drawTrainer(poseAt(m, time), c, LOOK, glow ? m.muscles : [], m.gear, 0.75 + 0.25 * Math.sin(now / 260));
+    g.globalAlpha = 0.2; g.fillStyle = '#0B1020'; g.beginPath();
+    for (const s of shapes) if (s.shadow) { g.moveTo(s.pts[0], s.pts[1]); for (let i = 2; i < s.pts.length; i += 2) g.lineTo(s.pts[i], s.pts[i + 1]); g.closePath(); }
+    g.fill();
+    for (const s of shapes) if (!s.shadow) { g.globalAlpha = s.alpha; g.fillStyle = s.color; poly(s.pts); }
+    g.globalAlpha = 1;
+  }
+  const n = m.hold ? 30 - Math.floor(time % 31) : Math.floor(time / (total() / (m.id === 'lunge' ? 2 : 1))) % 12 + 1;
+  const label = m.hold ? 'seconds to hold' : 'of 12 reps';
+  if ($('count').dataset.n !== n + label) { $('count').dataset.n = n + label; $('count').innerHTML = `${n}<small>${label}</small>`; }
+  requestAnimationFrame(frame);
+}
+lists();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
