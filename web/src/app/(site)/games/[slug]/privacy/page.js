@@ -13,6 +13,11 @@ export async function generateMetadata({ params }) {
   return game ? { title: `${game.name} privacy policy`, alternates: { canonical: `/games/${game.slug}/privacy` } } : {};
 }
 
+const APP_TEXT = {
+  'Your game progress': 'Your finished workouts, plans, weights, food choices, water and settings are saved only on your own device. They are never sent to us, and they are deleted when you uninstall the app or press "Delete my data" in Settings. Your answers to the safety questions are not saved at all. The trainer’s voice is your phone’s own reading voice, and the daily reminder is made by your phone.',
+  Children: 'The app is made for adults (18 and older). Because it collects no data at all, it collects no data from children either.',
+};
+
 /** Privacy policy for one offline game. Written in plain words, matching what the game really does. */
 export default async function GamePrivacyPage({ params }) {
   const game = findGame((await params).slug);
@@ -35,6 +40,9 @@ export default async function GamePrivacyPage({ params }) {
     ['Contact', supportEmail ? `Questions about this policy: ${supportEmail}` : `Questions about this policy: contact ${STUDIO} through the game's Google Play page.`],
   ];
 
+  // An app that is not a game says "app" instead of "game", and tells what a fitness app keeps on the phone.
+  const text = game.app ? sections.map(([h, b]) => [h.replace('Your game progress', 'Your workouts and choices'), APP_TEXT[h] ?? b.replace(/\bThe game\b/g, 'The app').replace(/\bthe game\b/g, 'the app')]) : sections;
+
   return (
     <div className="site">
       <main className="site-main" style={{ maxWidth: 760 }}>
@@ -44,7 +52,7 @@ export default async function GamePrivacyPage({ params }) {
         <h1 style={{ fontSize: 36, marginTop: 8 }}>{game.name} privacy policy</h1>
         <p className="muted" style={{ margin: '8px 0 28px' }}>Last updated {game.updated}</p>
         <div className="stack">
-          {sections.map(([heading, body]) => (
+          {text.map(([heading, body]) => (
             <section key={heading} className="card">
               <h2 style={{ marginBottom: 8 }}>{heading}</h2>
               <p className="muted" style={{ margin: 0, lineHeight: 1.65 }}>{body}</p>

@@ -4,14 +4,19 @@
  * It only returns shapes and colours, so the app (Skia) and the tests can both use it.
  */
 import { add, dot, skeleton, sub, unit, type P3, type Pose } from './body.ts';
-import type { Muscle } from './moves.ts';
+import type { Gear, Muscle } from './moves.ts';
 
-export type Look = { skin: string; hair: string; top: string; bottom: string; shoe: string };
+export type Look = { skin: string; hair: string; top: string; bottom: string; shoe: string; man?: boolean };
 export const LOOK: Look = { skin: '#E0A47C', hair: '#2E1D18', top: '#18B8A6', bottom: '#27304F', shoe: '#FFFFFF' };
+/** The two trainers. */
+export const TRAINERS: { name: string; look: Look }[] = [
+  { name: 'Maya', look: LOOK },
+  { name: 'Leo', look: { skin: '#B97A50', hair: '#1B1412', top: '#3F7DF6', bottom: '#2B2F3A', shoe: '#F4F6FF', man: true } },
+];
 /** `shadow` shapes come first and are painted together as one shape, so they never look spotted. */
 export type Shape2 = { pts: number[]; color: string; alpha: number; shadow?: boolean };
 type Ball = [P3, number];
-type Part = { balls: Ball[]; color: string; near?: number; glow?: boolean };
+type Part = { balls: Ball[]; color: string; head?: boolean; near?: number; glow?: boolean };
 export type Camera = { turn: number; tilt: number; size: number; cx: number; cy: number; aim: P3 };
 
 const DEG = Math.PI / 180;
@@ -27,62 +32,99 @@ export function project(c: Camera, p: P3): [number, number, number, number] {
   const k = (c.size * 5) / (5 - d);
   return [c.cx + x * k, c.cy - y * k, k, d];
 }
-/** The band around some circles. */
+const ROUND = Array.from({ length: 26 }, (_, i) => [Math.cos((i / 26) * Math.PI * 2), Math.sin((i / 26) * Math.PI * 2)]);
+/** The tight band around some circles: in every direction, the point of the circle that sticks out the most. Fast enough for 30 pictures a second. */
 function hull(circles: [number, number, number][]): number[] {
-  const pts: [number, number][] = [];
-  for (const [x, y, r] of circles) for (let i = 0; i < 20; i++) pts.push([x + Math.cos((i / 20) * Math.PI * 2) * r, y + Math.sin((i / 20) * Math.PI * 2) * r]);
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const turnOf = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list: [number, number][]) => {
-    const h: [number, number][] = [];
-    for (const p of list) {
-      while (h.length > 1 && turnOf(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+  const out: number[] = [];
+  for (const [c, s] of ROUND) {
+    let best = circles[0], far = -Infinity;
+    for (const o of circles) {
+      const d = o[0] * c + o[1] * s + o[2];
+      if (d > far) { far = d; best = o; }
+    }
+    out.push(best[0] + best[2] * c, best[1] + best[2] * s);
+  }
+  return out;
+}
+/** The exact outline of a few corner points (for the bench). */
+function corners(pts: [number, number, number][]): number[] {
+  const list = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (l: number[][]) => {
+    const h: number[][] = [];
+    for (const p of l) {
+      while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop();
       h.push(p);
     }
     h.pop();
-    return h;
+    return h.flatMap((p) => [p[0], p[1]]);
   };
-  return [...half(pts), ...half(pts.reverse())].flat();
+  return [...half(list), ...half(list.reverse())];
 }
 const mid = (a: P3, b: P3, t = 0.5): P3 => add(a, sub(b, a), t);
 
-export function drawTrainer(p: Pose, cam: Camera, look: Look = LOOK, muscles: Muscle[] = [], gear?: 'dumbbells', glow = 1): Shape2[] {
+export function drawTrainer(p: Pose, cam: Camera, look: Look = LOOK, muscles: Muscle[] = [], gear?: Gear, glow = 1): Shape2[] {
   const s = skeleton(p), out: Shape2[] = [], parts: Part[] = [];
   const on = (m: Muscle) => muscles.includes(m);
   const side = unit(sub(s.shoulder.l, s.shoulder.r)), hipSide = unit(sub(s.hipJ.l, s.hipJ.r));
-  const up = unit(sub(s.chest, s.waist));
+  const up = unit(sub(s.chest, s.waist)), arm = look.man ? 1.18 : 1, wide = look.man ? 0.02 : 0;
   for (const k of ['l', 'r'] as const) {
     const sg = k === 'l' ? 1 : -1, calf = add(mid(s.knee[k], s.ankle[k], 0.3), unit(sub(mid(s.hipJ[k], s.ankle[k]), s.knee[k])), 0.012);
-    parts.push({ balls: [[s.hipJ[k], 0.088], [mid(s.hipJ[k], s.knee[k], 0.35), 0.082], [s.knee[k], 0.056]], color: look.bottom, glow: on('legs') });
-    parts.push({ balls: [[s.knee[k], 0.053], [calf, 0.055], [mid(s.knee[k], s.ankle[k], 0.75), 0.038]], color: look.bottom });
+    parts.push({ balls: [[s.hipJ[k], 0.088], [mid(s.hipJ[k], s.knee[k], 0.35), 0.082], [s.knee[k], look.man ? 0.064 : 0.056]], color: look.bottom, glow: on('legs') });
+    parts.push({ balls: [[s.knee[k], 0.053], [calf, 0.055], [mid(s.knee[k], s.ankle[k], 0.75), 0.038]], color: look.man ? look.skin : look.bottom });
     parts.push({ balls: [[mid(s.knee[k], s.ankle[k], 0.72), 0.036], [s.ankle[k], 0.033]], color: look.skin });
     parts.push({ balls: [[s.ankle[k], 0.037], [s.heel[k], 0.036], [s.toe[k], 0.03]], color: look.shoe });
     // sleeve, arm, forearm and hand
     const cap = add(s.shoulder[k], side, 0.012 * sg);
-    parts.push({ balls: [[cap, 0.062], [mid(s.shoulder[k], s.elbow[k], 0.42), 0.05]], color: look.top, glow: on('shoulders') });
-    parts.push({ balls: [[mid(s.shoulder[k], s.elbow[k], 0.36), 0.046], [s.elbow[k], 0.037]], color: look.skin, glow: on('arms') });
-    parts.push({ balls: [[s.elbow[k], 0.037], [mid(s.elbow[k], s.wrist[k], 0.3), 0.039], [s.wrist[k], 0.025]], color: look.skin });
-    parts.push({ balls: [[s.wrist[k], 0.026], [mid(s.wrist[k], s.fist[k], 0.7), 0.036]], color: look.skin });
-    if (gear) {
+    parts.push({ balls: [[cap, 0.062 * arm], [mid(s.shoulder[k], s.elbow[k], 0.42), 0.05 * arm]], color: look.top, glow: on('shoulders') });
+    parts.push({ balls: [[mid(s.shoulder[k], s.elbow[k], 0.36), 0.046 * arm], [s.elbow[k], 0.037 * arm]], color: look.skin, glow: on('arms') });
+    parts.push({ balls: [[s.elbow[k], 0.037 * arm], [mid(s.elbow[k], s.wrist[k], 0.3), 0.039 * arm], [s.wrist[k], 0.025 * arm]], color: look.skin });
+    parts.push({ balls: [[s.wrist[k], 0.026 * arm], [mid(s.wrist[k], s.fist[k], 0.7), 0.036]], color: look.skin });
+    if (gear?.hold === 'dumbbells') {
       const bar = Math.abs(dot(unit(sub(s.wrist[k], s.elbow[k])), side)) > 0.8 ? s.chestFwd : side, g = s.fist[k];
       const e = (q: number): P3 => add(g, bar, q);
       parts.push({ balls: [[e(-0.1), 0.014], [e(0.1), 0.014]], color: '#C9D2E0' });
       for (const q of [-1, 1]) parts.push({ balls: [[e(q * 0.085), 0.052], [e(q * 0.14), 0.052]], color: '#3B4460', near: 0.01 });
     }
   }
+  if (gear?.hold === 'barbell' || gear?.hold === 'one') {
+    const a = s.fist.l, b = s.fist.r, m = mid(a, b), bar = gear.hold === 'barbell' ? unit(sub(a, b)) : unit(sub(m, mid(s.shoulder.l, s.shoulder.r)));
+    const e = (q: number): P3 => add(m, bar, q);
+    if (gear.hold === 'barbell') {
+      parts.push({ balls: [[e(-0.56), 0.013], [e(0.56), 0.013]], color: '#D5DCE8' });
+      for (const q of [-1, 1]) {
+        const flat: P3 = unit([bar[2], 0, -bar[0]]);
+        const rim = (at: number, r: number): Ball[] => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [add(add(e(q * at), flat, Math.cos((i / 4) * Math.PI) * r), [0, 1, 0], Math.sin((i / 4) * Math.PI) * r), 0.016]);
+        parts.push({ balls: rim(0.45, 0.13), color: '#2E3A66', near: 0.02 }, { balls: rim(0.5, 0.09), color: '#FF5A3C', near: 0.03 });
+      }
+    } else {
+      parts.push({ balls: [[e(-0.1), 0.017], [e(0.1), 0.017]], color: '#D5DCE8' });
+      for (const q of [-1, 1]) parts.push({ balls: [[e(q * 0.08), 0.065], [e(q * 0.13), 0.065]], color: '#3B4460', near: 0.02 });
+    }
+  }
   const f = s.chestFwd, hf = s.hipFwd;
   parts.push({ balls: [[add(s.hipJ.l, hf, -0.01), 0.088], [add(s.hipJ.r, hf, -0.01), 0.088], [add(s.hip, unit(sub(s.waist, s.hip)), 0.08), 0.1], [add(add(s.hip, hf, -0.05), hipSide, 0.05), 0.085], [add(add(s.hip, hf, -0.05), hipSide, -0.05), 0.085]], color: look.bottom, glow: on('glutes') });
   parts.push({ balls: [[add(s.waist, hipSide, 0.055), 0.092], [add(s.waist, hipSide, -0.055), 0.092], [add(add(s.hip, unit(sub(s.waist, s.hip)), 0.07), hipSide, 0.06), 0.092], [add(add(s.hip, unit(sub(s.waist, s.hip)), 0.07), hipSide, -0.06), 0.092]], color: look.top, glow: on('core'), near: 0.01 });
   const ch = add(s.chest, up, -0.1);
-  parts.push({ balls: [[add(add(ch, side, 0.075), f, 0.015), 0.098], [add(add(ch, side, -0.075), f, 0.015), 0.098], [add(s.shoulder.l, side, -0.045), 0.062], [add(s.shoulder.r, side, 0.045), 0.062], [add(add(s.waist, up, 0.02), side, 0.045), 0.092], [add(add(s.waist, up, 0.02), side, -0.045), 0.092]], color: look.top, glow: on('chest') || on('back'), near: 0.02 });
+  parts.push({ balls: [[add(add(ch, side, 0.075 + wide / 2), f, 0.015), 0.098], [add(add(ch, side, -0.075 - wide / 2), f, 0.015), 0.098], [add(s.shoulder.l, side, -0.045 + wide), 0.062], [add(s.shoulder.r, side, 0.045 - wide), 0.062], [add(add(s.waist, up, 0.02), side, 0.045), 0.092], [add(add(s.waist, up, 0.02), side, -0.045), 0.092]], color: look.top, glow: on('chest') || on('back'), near: 0.02 });
   parts.push({ balls: [[add(s.chest, up, 0.0), 0.054], [add(s.neck, s.crown, 0.04), 0.046]], color: look.skin });
   const hd = s.head;
-  parts.push({ balls: [[add(hd, s.crown, 0.03), 0.1], [add(add(hd, s.crown, -0.045), s.face, 0.022), 0.072]], color: look.skin, near: 0.03 });
+  parts.push({ balls: [[add(hd, s.crown, 0.03), 0.1], [add(add(hd, s.crown, -0.045), s.face, 0.022), 0.072]], color: look.skin, near: 0.03, head: true });
 
   // the shadow on the floor
   const floor = parts.map((q) => ({ pts: hull(q.balls.map(([c, r]) => { const [x, y, k] = project(cam, [c[0], 0, c[2]]); return [x, y, r * k * 0.8] as [number, number, number]; })), color: '#0B1020', alpha: 0.2, shadow: true }));
   out.push(...floor);
 
+  if (gear?.bench) {
+    const [bx, bz, w, l, h] = gear.bench;
+    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string) => {
+      const c = (x: number, y: number, z: number): [number, number, number] => { const [a, b] = project(cam, [x, y, z]); return [a, b, 1]; };
+      out.push({ pts: corners([x0, x1].flatMap((x) => [y0, y1].flatMap((y) => [z0, z1].map((z) => c(x, y, z))))), color: mix(color, '#0E1230', 0.3), alpha: 1 });
+      out.push({ pts: corners([c(x0, y1, z0), c(x1, y1, z0), c(x1, y1, z1), c(x0, y1, z1)]), color, alpha: 1 });
+    };
+    out.push({ pts: corners([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const [x, y] = project(cam, [bx + (a * w) / 2, 0, bz + (b * l) / 2]); return [x, y, 4]; })), color: '#0B1020', alpha: 0.2, shadow: true });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) box(bx + a * (w / 2 - 0.05) - 0.02, bx + a * (w / 2 - 0.05) + 0.02, 0, h - 0.05, bz + b * (l / 2 - 0.05) - 0.02, bz + b * (l / 2 - 0.05) + 0.02, '#8D97B5');
+    box(bx - w / 2, bx + w / 2, h - 0.08, h, bz - l / 2, bz + l / 2, '#3F4B7A');
+  }
   const seen = parts.map((q) => {
     const c = q.balls.map(([a, r]) => { const [x, y, k, d] = project(cam, a); return { x, y, r: r * k, d }; });
     return { q, c, d: c.reduce((a, b) => a + b.d, 0) / c.length + (q.near ?? 0) };
@@ -95,8 +137,9 @@ export function drawTrainer(p: Pose, cam: Camera, look: Look = LOOK, muscles: Mu
     out.push({ pts: grow(0.86, -0.13), color: base, alpha: 1 });
     out.push({ pts: grow(0.5, -0.3), color: mix(base, '#FFFFFF', 0.16), alpha: 0.75 });
     if (q.glow) out.push({ pts: grow(0.78, -0.05), color: '#FF5A3C', alpha: 0.82 * glow });
+    if (q.head) addHead(out, s, cam, look);
   }
-  return addHead(out, s, cam, look);
+  return out;
 }
 /** Hair and a simple face, only where the camera can see them. */
 function addHead(out: Shape2[], s: ReturnType<typeof skeleton>, cam: Camera, look: Look): Shape2[] {
@@ -104,15 +147,27 @@ function addHead(out: Shape2[], s: ReturnType<typeof skeleton>, cam: Camera, loo
   const ear = unit([s.crown[1] * s.face[2] - s.crown[2] * s.face[1], s.crown[2] * s.face[0] - s.crown[0] * s.face[2], s.crown[0] * s.face[1] - s.crown[1] * s.face[0]]);
   const facing = view(s.face), at = (fwd: number, upw: number, sd: number): P3 => add(add(add(h, s.face, fwd), s.crown, upw), ear, sd);
   const blob = (balls: Ball[], color: string, alpha = 1) => out.push({ pts: hull(balls.map(([a, r]) => { const [x, y, k] = project(cam, a); return [x, y, r * k]; })), color, alpha });
-  const hair: Ball[] = facing > -0.25 ? [[at(0.03, 0.105, 0.04), 0.042], [at(0.03, 0.105, -0.04), 0.042], [at(-0.05, 0.07, 0.03), 0.078], [at(-0.05, 0.07, -0.03), 0.078], [at(-0.065, -0.01, 0), 0.055]] : [[at(-0.032, 0.06, 0.02), 0.086], [at(-0.032, 0.06, -0.02), 0.086], [at(-0.055, -0.02, 0), 0.06], [at(0.035, 0.105, 0), 0.04]];
+  const short: Ball[] = [[at(-0.02, 0.075, 0.03), 0.082], [at(-0.02, 0.075, -0.03), 0.082], [at(0.045, 0.115, 0), 0.036], [at(-0.055, 0.01, 0), 0.055]];
+  const hair: Ball[] = look.man ? short : facing > -0.25 ? [[at(0.03, 0.105, 0.04), 0.042], [at(0.03, 0.105, -0.04), 0.042], [at(-0.05, 0.07, 0.03), 0.078], [at(-0.05, 0.07, -0.03), 0.078], [at(-0.065, -0.01, 0), 0.055]] : [[at(-0.032, 0.06, 0.02), 0.086], [at(-0.032, 0.06, -0.02), 0.086], [at(-0.055, -0.02, 0), 0.06], [at(0.035, 0.105, 0), 0.04]];
   blob(hair, look.hair);
-  blob([[at(-0.1, 0.12, 0), 0.046]], mix(look.hair, '#FFFFFF', 0.08));
+  if (facing > 0) {
+    // seen from the front the face covers the hair, and only the fringe lies over the face
+    const f = Math.min(1, facing * 2);
+    blob([[at(0.03, 0.012, 0.022), 0.076 * f + 0.004], [at(0.03, 0.012, -0.022), 0.076 * f + 0.004], [at(0.03, -0.045, 0), 0.066 * f + 0.004]], mix(look.skin, '#0E1230', 0.05));
+    blob([[at(0.045, 0.1, 0.045), 0.036], [at(0.055, 0.108, 0), 0.036], [at(0.045, 0.1, -0.045), 0.036]], look.hair);
+  }
+  if (!look.man) blob([[at(-0.1, 0.12, 0), 0.046]], mix(look.hair, '#FFFFFF', 0.08));
   if (facing > -0.05)
     for (const k of [1, -1]) {
       const e = at(0.094, 0.012, 0.038 * k);
-      if (view(sub(e, h)) > 0.02) blob([[e, 0.013]], '#1B1420');
+      if (view(sub(e, h)) < 0.02) continue;
+      blob([[at(0.09, 0.012, 0.038 * k), 0.017]], '#FFFFFF');
+      blob([[e, 0.011]], '#1B1420');
+      blob([[at(0.09, 0.043, 0.022 * k), 0.0055], [at(0.082, 0.046, 0.055 * k), 0.0045]], look.hair);
     }
-  if (facing > 0.3) blob([[at(0.088, -0.05, 0.016), 0.006], [at(0.088, -0.05, -0.016), 0.006]], '#A5564A');
+  if (facing > 0) blob([[at(0.108, -0.008, 0), 0.009], [at(0.104, -0.018, 0), 0.012]], mix(look.skin, '#7A3020', 0.22));
+  if (facing > 0.25) blob([[at(0.092, -0.047, 0.02), 0.005], [at(0.097, -0.055, 0), 0.007], [at(0.092, -0.047, -0.02), 0.005]], '#B0483F');
+  for (const k of [1, -1]) if (view(sub(at(0, 0, 0.09 * k), h)) > 0.02) blob([[at(-0.005, 0.002, 0.092 * k), 0.017], [at(0, -0.012, 0.088 * k), 0.013]], mix(look.skin, '#7A3020', 0.16));
   return out;
 }
 /** A camera that shows a whole exercise: it aims at the middle of everything the body does. */

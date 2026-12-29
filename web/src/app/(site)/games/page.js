@@ -9,7 +9,7 @@ export default function GamesPage() {
     <div className="site">
       <main className="site-main" style={{ maxWidth: 760 }}>
         <h1 style={{ fontSize: 36, marginTop: 32 }}>{STUDIO}</h1>
-        <p className="muted" style={{ margin: '8px 0 28px' }}>Free games you can play offline.</p>
+        <p className="muted" style={{ margin: '8px 0 28px' }}>Free games and apps that work offline.</p>
         <div className="stack">
           {GAMES.map((g) => (
             <section key={g.slug} className="card">

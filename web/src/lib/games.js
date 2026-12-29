@@ -123,6 +123,15 @@ export const GAMES = [
     ads: false,
     updated: '29 December 2026',
   },
+  {
+    slug: 'fitoga',
+    name: 'Fitoga',
+    packageName: 'com.ajay84sia.fitoga',
+    tagline: 'A 3D trainer for home, gym, yoga and stretching: 84 exercises, 30-day plans, a voice that counts with you, and simple food ideas.',
+    app: true, // not a game: the privacy page uses the word "app" and explains the workout data
+    ads: false,
+    updated: '29 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);

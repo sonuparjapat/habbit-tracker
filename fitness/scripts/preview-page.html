@@ -33,14 +33,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 <footer>
 <div class="row" id="sections"></div>
 <div class="row" id="moves"></div>
-<div class="row"><button id="slow" aria-pressed="false">Slow motion</button><button id="play" aria-pressed="false">Pause</button><button id="glow" aria-pressed="true">Show muscles</button><button id="front">Front</button><button id="side">Side</button><button id="behind">Back</button></div>
+<div class="row"><button id="who">Train with Leo</button><button id="slow" aria-pressed="false">Slow motion</button><button id="play" aria-pressed="false">Pause</button><button id="glow" aria-pressed="true">Show muscles</button><button id="front">Front</button><button id="side">Side</button><button id="behind">Back</button></div>
 </footer>
 <script>
 {
 /*TRAINER*/
-const $ = (i) => document.getElementById(i), names = { home: 'Home workout', gym: 'Dumbbells', yoga: 'Yoga' };
+const $ = (i) => document.getElementById(i), names = { home: 'Home', gym: 'Gym', yoga: 'Yoga', stretch: 'Stretch' };
 const cv = $('c'), g = cv.getContext('2d');
-let m = MOVES[0], time = 0, turn = m.view, goal = null, slow = false, paused = matchMedia('(prefers-reduced-motion: reduce)').matches, glow = true, last = 0, W = 0, H = 0;
+let m = MOVES[0], time = 0, turn = m.view, goal = null, slow = false, paused = matchMedia('(prefers-reduced-motion: reduce)').matches, glow = true, who = 0, last = 0, W = 0, H = 0;
 const total = () => m.keys.reduce((a, k) => a + k.s, 0);
 function lists() {
   $('sections').innerHTML = Object.keys(names).map((s) => `<button data-s="${s}" aria-pressed="${s === m.section}">${names[s]}</button>`).join('');
@@ -53,6 +53,7 @@ function choose(x) { m = x; time = 0; turn = m.view; goal = null; lists(); }
 $('sections').onclick = (e) => { const s = e.target.dataset.s; if (s) choose(MOVES.find((x) => x.section === s)); };
 $('moves').onclick = (e) => { const i = e.target.dataset.m; if (i) choose(MOVES.find((x) => x.id === i)); };
 $('slow').onclick = () => { slow = !slow; $('slow').setAttribute('aria-pressed', slow); };
+$('who').onclick = () => { who = 1 - who; $('who').textContent = 'Train with ' + TRAINERS[1 - who].name; };
 $('glow').onclick = () => { glow = !glow; $('glow').setAttribute('aria-pressed', glow); };
 $('play').onclick = () => { paused = !paused; lists(); };
 $('front').onclick = () => (goal = 0); $('side').onclick = () => (goal = 90); $('behind').onclick = () => (goal = 180);
@@ -74,14 +75,14 @@ function frame(now) {
     g.fillStyle = '#F5B82E'; const f = project(c, [0, 0, 0]); g.beginPath(); g.ellipse(f[0], f[1], c.size * 1.75, c.size * 0.42, 0, 0, 7); g.fill();
     const mat = (w, l, col, y) => { g.fillStyle = col; poly([[-w, -l], [w, -l], [w, l], [-w, l]].flatMap(([x, z]) => project(c, [x, y, z]).slice(0, 2))); };
     mat(0.42, 1.02, '#C93A24', -0.02); mat(0.42, 1.02, '#FF6B4A', 0);
-    const shapes = drawTrainer(poseAt(m, time), c, LOOK, glow ? m.muscles : [], m.gear, 0.75 + 0.25 * Math.sin(now / 260));
+    const shapes = drawTrainer(poseAt(m, time), c, TRAINERS[who].look, glow ? m.muscles : [], m.gear, 0.75 + 0.25 * Math.sin(now / 260));
     g.globalAlpha = 0.2; g.fillStyle = '#0B1020'; g.beginPath();
     for (const s of shapes) if (s.shadow) { g.moveTo(s.pts[0], s.pts[1]); for (let i = 2; i < s.pts.length; i += 2) g.lineTo(s.pts[i], s.pts[i + 1]); g.closePath(); }
     g.fill();
     for (const s of shapes) if (!s.shadow) { g.globalAlpha = s.alpha; g.fillStyle = s.color; poly(s.pts); }
     g.globalAlpha = 1;
   }
-  const n = m.hold ? 30 - Math.floor(time % 31) : Math.floor(time / (total() / (m.id === 'lunge' ? 2 : 1))) % 12 + 1;
+  const n = m.hold ? 30 - Math.floor(time % 31) : Math.floor(time / (total() / (m.sides ? 2 : 1))) % 12 + 1;
   const label = m.hold ? 'seconds to hold' : 'of 12 reps';
   if ($('count').dataset.n !== n + label) { $('count').dataset.n = n + label; $('count').innerHTML = `${n}<small>${label}</small>`; }
   requestAnimationFrame(frame);
