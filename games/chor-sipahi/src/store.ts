@@ -15,6 +15,7 @@ export type Save = {
   chits: number; // chosen chit design (CHIT_DESIGNS in theme.ts)
   cloth: number; // chosen table cloth (CLOTHS in theme.ts)
   settings: Settings;
+  seenTw: string[]; // special rounds already explained once
   names: string[]; // the four players of Family mode (only ever stored on this phone)
 };
 
@@ -26,6 +27,7 @@ const fresh = (): Save => ({
   chits: 0,
   cloth: 0,
   settings: { music: true, sound: true, vibration: true, notebook: true, screen: 'upright' },
+  seenTw: [],
   names: ['Player 1', 'Player 2', 'Player 3', 'Player 4'],
 });
 
@@ -47,6 +49,7 @@ export async function loadSave() {
       const saved = JSON.parse(raw) as Partial<Save>;
       // Merge with defaults, so saves from older versions still load
       state = { ...fresh(), ...saved, settings: { ...fresh().settings, ...saved.settings }, daily: { ...fresh().daily, ...saved.daily } };
+      if (!Array.isArray(state.seenTw)) state.seenTw = [];
       if (!Array.isArray(state.names) || state.names.length !== 4) state.names = fresh().names;
     }
   } catch {
@@ -97,6 +100,11 @@ export function finishDaily() {
 
 export function updateSettings(patch: Partial<Settings>) {
   set({ ...state, settings: { ...state.settings, ...patch } });
+}
+
+/** The card explaining a special round (or a boss) was read. */
+export function markTwistSeen(key: string) {
+  if (!state.seenTw.includes(key)) set({ ...state, seenTw: [...state.seenTw, key] });
 }
 
 export function setNames(names: string[]) {

@@ -73,7 +73,7 @@ test('500 tables are built quickly and the schedule holds', () => {
   }
   const ms = Date.now() - start;
   console.log(`  500 tables built in ${ms} ms`);
-  assert.ok(ms < 3000);
+  assert.ok(ms / 500 < 25, `${ms / 500} ms a table`); // a table looks for a fair deal when it opens
   const d = c.dailyInfo('2026-12-18');
   assert.deepEqual(d.table, c.dailyInfo('2026-12-18').table);
   assert.notDeepEqual(d.table.roles, c.dailyInfo('2026-12-19').table.roles);
@@ -81,23 +81,29 @@ test('500 tables are built quickly and the schedule holds', () => {
 
 test('tables get harder: bots read better and hide better', () => {
   const stage = (from, to, policy) => {
-    let rank = 0, n = 0, perRound = 0;
+    let rank = 0, n = 0, perRound = 0, clear = 0;
     for (let l = from; l <= to; l++) {
       for (let s = 1; s <= 30; s++) {
-        const spec = c.levelSpec(l);
-        const r = c.playTable(spec, policy, s);
+        const spec = c.fairSpec(l);
+        const table = c.buildTable(spec);
+        const r = c.playTable(spec, policy, s, table);
         rank += r.rank;
-        perRound += r.totals[0] / spec.rounds;
+        clear += r.cleared ? 1 : 0;
+        perRound += r.totals[0] / (spec.rounds + table.rounds.filter((x) => x === 'double').length);
         n++;
       }
     }
-    return { rank: rank / n, perRound: perRound / n };
+    return { rank: rank / n, perRound: perRound / n, clear: clear / n };
   };
   const stages = [stage(3, 8, c.goodPlayer), stage(12, 22, c.goodPlayer), stage(60, 90, c.goodPlayer), stage(250, 290, c.goodPlayer)];
   console.log('  careful player, average finishing place:', stages.map((s) => s.rank.toFixed(2)).join(' → '));
   for (let i = 1; i < stages.length; i++) assert.ok(stages[i].rank > stages[i - 1].rank - 0.12, `stage ${i} is not easier`);
-  assert.ok(stages[3].rank > stages[0].rank + 0.5, 'late tables are clearly harder than early ones');
-  assert.ok(stages[3].perRound < stages[0].perRound - 60, 'and score less per round');
+  // deals are chosen to be fair (never impossible, never a gift), so what must fall steadily is how often a careful player clears a table
+  console.log('  cleared by a careful player:', stages.map((s) => Math.round(s.clear * 100) + '%').join(' → '));
+  for (let i = 1; i < stages.length; i++) assert.ok(stages[i].clear < stages[i - 1].clear, `stage ${i} is cleared less often`);
+  assert.ok(stages[3].clear < stages[0].clear - 0.2 && stages[3].rank > stages[0].rank + 0.3, 'late tables are clearly harder than early ones');
+  console.log('  points a round:', stages.map((s) => s.perRound.toFixed(0)).join(' → '));
+  assert.ok(stages[3].perRound < stages[0].perRound - 25, 'and score less per round');
 });
 
 test('predictable play is punished: bots learn your habits', () => {

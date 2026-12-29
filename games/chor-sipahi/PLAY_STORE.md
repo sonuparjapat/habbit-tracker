@@ -6,7 +6,7 @@ Everything needed to publish **Chor Sipahi** (`com.ajay84sia.chorsipahi`) by **A
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/chor-sipahi/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if the other games are up)
 - [ ] Link the game to Expo (one time): `cd games/chor-sipahi` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play tables 1, 2, 6 (timed), 10 (hard), the daily table, a Family game (4 rounds) and settings. Finish a table and check the result card (podium, stars, next royal-court unlock); open **Royal court** and switch chit design and table cloth (the table and the home chits must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play tables 1 to 9 (each brings a new special round with a NEW card: double, parrot, heist, mask, two faces, upside-down, wind, lights out; table 6 and 9 are timed), 10 (hard, with the first boss), the daily table, a Family game (4 rounds) and settings. Finish a table and check the result card (podium, stars, next royal-court unlock); open **Royal court** and switch chit design and table cloth (the table and the home chits must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -36,6 +36,12 @@ You against three clever players. When you are the Chor, pick a face to look inn
 
 🏆 500+ TABLES, TOUGHER EVERY TIME
 Every table is a match of several rounds. Finish in the top two to clear it, first place for two stars, and beat the target score for three. The players get sharper and harder to read as you climb, and the tables never run out.
+
+🦜 SPECIAL ROUNDS
+A parrot shouts who the thief is (but sometimes it lies!). A guest hides behind a mask. The candle goes out and you must remember every face. The wind swaps your chit. Big heists, double rounds, upside-down prizes: a new surprise on every early table, and wild mixes later.
+
+👸 BOSS TABLES
+Every tenth table a boss sits down with a head start: the Mask Queen, Stone Face, the Candle Thief and the Parrot Baron. Finish above them to move on.
 
 ⏱ HARD AND TIMED TABLES
 Hard tables bring smarter players and more rounds. Timed tables give you a fair countdown when you must accuse.

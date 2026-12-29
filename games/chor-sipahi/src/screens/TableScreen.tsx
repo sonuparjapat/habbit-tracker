@@ -1,33 +1,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Chit } from '../components/Chit';
 import { Confetti } from '../components/Confetti';
 import { Btn, IconBtn, Overlay, Screen, T, useWide, TurnBtn } from '../components/ui';
 import {
+  beatBoss,
+  BOSS_SEAT,
   botFace,
+  botFace2,
   botGuess,
   CHOR,
   dailyInfo,
   extendedLimit,
   FACE_NAMES,
   FACES,
+  lean,
   learn,
   levelInfo,
   MANTRI,
+  maskedSeat,
   newMemory,
+  parrotSays,
   RAJA,
   rankOf,
+  roleBeforeWind,
   scoreRound,
   seatOf,
   SIPAHI,
   starsFor,
-  suspicion,
+  startTotals,
   type Memory,
 } from '../engine/chor';
+import { HEAD_START, TWISTS } from '../engine/twists';
 import { play, vibrate } from '../sound';
-import { finishDaily, finishLevel, getSave, todayKey, totalStars, useSave } from '../store';
+import { finishDaily, finishLevel, getSave, markTwistSeen, todayKey, totalStars, useSave } from '../store';
 import { C, CLOTHS, FONT, ROLE_LOOK, UNLOCKS, type TableCloth } from '../theme';
 
 export type Puzzle = { kind: 'level'; level: number } | { kind: 'daily' };
@@ -50,11 +58,15 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
   const [phase, setPhase] = useState<Phase>('deal');
   const [shown, setShown] = useState({ me: false, raja: false, mantri: false, all: false });
   const [faces, setFaces] = useState<(number | null)[]>([null, null, null, null]);
+  const [faces2, setFaces2] = useState<(number | null)[]>([null, null, null, null]);
+  const [firstFace, setFirstFace] = useState<number | null>(null); // "two faces": the first one you picked
+  const [blown, setBlown] = useState(false); // "naughty wind": the chits have been mixed
+  const [candleOut, setCandleOut] = useState(false); // "lights out": the faces can't be seen any more
   const [facesOut, setFacesOut] = useState(false);
   const [accused, setAccused] = useState<number | null>(null);
   const [roundPoints, setRoundPoints] = useState<number[] | null>(null);
   const [found, setFound] = useState(false);
-  const [totals, setTotals] = useState([0, 0, 0, 0]);
+  const [totals, setTotals] = useState(() => startTotals(spec));
   const [usedHint, setUsedHint] = useState(false);
   const [hintSeat, setHintSeat] = useState<number | null>(null);
   const [notebook, setNotebook] = useState(false);
@@ -73,14 +85,17 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
   const mantriSeat = seatOf(roles, MANTRI);
   const suspects = ([seatOf(roles, SIPAHI), seatOf(roles, CHOR)] as number[]).sort((x, y) => x - y);
   const iAmSuspect = suspects.includes(0);
-  const myRole = roles[0];
+  const twist = table.rounds[Math.min(round, spec.rounds - 1)];
+  const masked = twist === 'mask' ? maskedSeat(table, round, suspects) : -1;
+  const parrot = twist === 'parrot' ? parrotSays(table, round, roles) : -1;
+  const myRole = twist === 'swap' && !blown ? roleBeforeWind(table, round) : roles[0]; // what YOUR chit shows right now
   const limit = info.limit === null ? null : extendedLimit(info.limit, timesUp);
   const cloth = CLOTHS[save.cloth] ?? CLOTHS[0];
 
   // The steps below run from timeouts, so they read the newest values through this box (updated after every render)
-  const live = useRef({ roles, faces, memory, round, suspects, limit, mantriSeat, iAmSuspect, totals, usedHint });
+  const live = useRef({ twist, faces2, roles, faces, memory, round, suspects, limit, mantriSeat, iAmSuspect, totals, usedHint });
   useEffect(() => {
-    live.current = { roles, faces, memory, round, suspects, limit, mantriSeat, iAmSuspect, totals, usedHint };
+    live.current = { twist, faces2, roles, faces, memory, round, suspects, limit, mantriSeat, iAmSuspect, totals, usedHint };
   });
 
   const later = useCallback((ms: number, fn: () => void) => {
@@ -102,9 +117,11 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
   const resolve = (guess: number, tooSlow = false) => {
     stopClock();
     const L = live.current;
-    const { points, correct } = scoreRound(L.roles, guess);
+    const { points, correct } = scoreRound(L.roles, guess, L.twist);
     const nextMemory = L.memory.map((seat) => seat.map((row) => [...row]));
     learn(nextMemory, L.roles, L.faces);
+    if (L.twist === 'twoface') learn(nextMemory, L.roles, L.faces2);
+    setCandleOut(false);
     setMemory(nextMemory);
     setAccused(guess);
     setSlow(tooSlow);
@@ -127,7 +144,7 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     later(1700, () => {
       const L = live.current;
       const [x, y] = L.suspects;
-      resolve(botGuess(table, L.round, L.memory, x, L.faces[x] ?? 0, y, L.faces[y] ?? 0));
+      resolve(botGuess(table, L.round, x, y, lean(table, L.round, L.memory, L.roles, x, y, L.faces, L.faces2)));
     });
   };
 
@@ -148,15 +165,31 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     }, 1000);
   };
 
-  const showFaces = (mine: number | null) => {
+  const showFaces = (mine: number | null, second: number | null = null) => {
     const L = live.current;
     const next: (number | null)[] = [null, null, null, null];
     for (const s of L.suspects) next[s] = s === 0 ? mine : botFace(table, L.round, s, L.roles[s]);
+    const next2: (number | null)[] = [null, null, null, null];
+    if (L.twist === 'twoface') for (const s of L.suspects) next2[s] = s === 0 ? second : botFace2(table, L.round, s, L.roles[s]);
+    live.current.faces2 = next2;
+    setFaces2(next2);
     live.current.faces = next; // the steps after this read it straight away
     setFaces(next);
     setFacesOut(true);
     play('flip');
-    later(1100, () => (live.current.mantriSeat === 0 ? startGuess() : startBotGuess()));
+    // lights out: a short look, then the candle goes out
+    const dark = L.twist === 'dark';
+    if (dark)
+      later(1500, () => {
+        setCandleOut(true);
+        play('drum');
+      });
+    later(dark ? 1900 : 1100, () => (live.current.mantriSeat === 0 ? startGuess() : startBotGuess()));
+  };
+  const pickFace = (i: number) => {
+    if (twist !== 'twoface') showFaces(i);
+    else if (firstFace === null) setFirstFace(i);
+    else showFaces(firstFace, i);
   };
 
   const startFaces = () => {
@@ -181,7 +214,16 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     setShown((x) => ({ ...x, me: true }));
     play('flip');
     vibrate.tap();
-    later(1300, startRaja);
+    if (twist !== 'swap') later(1300, startRaja);
+    else {
+      // the wind: you see one role, then the chits are mixed and it becomes another
+      later(1500, () => {
+        setBlown(true);
+        play('drum');
+        vibrate.win();
+      });
+      later(3300, startRaja);
+    }
   };
 
   const accuse = (seat: number) => {
@@ -192,11 +234,11 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     if (phase !== 'guess') return;
     const [x, y] = suspects;
     setUsedHint(true);
-    setHintSeat(suspicion(memory, x, faces[x] ?? 0) >= suspicion(memory, y, faces[y] ?? 0) ? x : y);
+    setHintSeat(lean(table, round, memory, roles, x, y, faces, faces2) >= 0 ? x : y);
   };
 
   const rank = rankOf(totals, 0);
-  const stars = Math.min(starsFor(rank, totals[0], spec.target), usedHint ? 2 : 3);
+  const stars = Math.min(starsFor(rank, totals[0], spec.target, beatBoss(spec, totals)), usedHint ? 2 : 3);
 
   const nextRound = () => {
     if (round + 1 >= spec.rounds) {
@@ -217,6 +259,10 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     setPhase('deal');
     setShown({ me: false, raja: false, mantri: false, all: false });
     setFaces([null, null, null, null]);
+    setFaces2([null, null, null, null]);
+    setFirstFace(null);
+    setBlown(false);
+    setCandleOut(false);
     setFacesOut(false);
     setAccused(null);
     setRoundPoints(null);
@@ -233,10 +279,14 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     setPhase('deal');
     setShown({ me: false, raja: false, mantri: false, all: false });
     setFaces([null, null, null, null]);
+    setFaces2([null, null, null, null]);
+    setFirstFace(null);
+    setBlown(false);
+    setCandleOut(false);
     setFacesOut(false);
     setAccused(null);
     setRoundPoints(null);
-    setTotals([0, 0, 0, 0]);
+    setTotals(startTotals(spec));
     setUsedHint(false);
     setHintSeat(null);
     setSlow(false);
@@ -244,25 +294,50 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     setLeft(-1);
   };
 
+  // a new special round (or a boss) is explained once, just before it is played; the round waits for your tap
+  const fresh = twist && phase === 'deal' && !shown.me && !save.seenTw.includes(twist) ? twist : null;
+  const bossKey = spec.boss ? `boss:${spec.boss.name}` : '';
+  const card =
+    spec.boss && !save.seenTw.includes(bossKey)
+      ? { key: bossKey, boss: true, icon: spec.boss.avatar, title: spec.boss.name, text: `${spec.boss.line} Starts ${HEAD_START} points ahead. Finish above the boss to clear the table!` }
+      : fresh
+        ? { key: fresh as string, boss: false, icon: TWISTS[fresh].icon, title: TWISTS[fresh].name, text: TWISTS[fresh].text }
+        : null;
+
+  // browser play-tests only
+  useEffect(() => {
+    if (__DEV__ && Platform.OS === 'web') (globalThis as { __chor?: unknown }).__chor = { table, round, phase, suspects, roles };
+  });
+
   /* ---------------------------------------------------------------- what to say */
 
   const name = (s: number) => (s === 0 ? 'You' : table.names[s]);
   const lines: Record<Phase, string> = {
-    deal: tutorial && round === 0 ? 'Four chits were dealt. Tap YOUR chit to peek at your role.' : 'Tap your chit to see who you are this round.',
+    deal: phase === 'deal' && shown.me && twist === 'swap' ? (blown ? `🌪️ Whoosh! Now you are the ${ROLE_LOOK[roles[0]].name}!` : `You are the ${ROLE_LOOK[myRole].name}... but here comes the wind!`) : tutorial && round === 0 ? 'Four chits were dealt. Tap YOUR chit to peek at your role.' : 'Tap your chit to see who you are this round.',
     raja: `${ROLE_LOOK[RAJA].icon} ${name(rajaSeat)}${rajaSeat === 0 ? ' are' : ' is'} the Raja!  "Mantri, find the Chor!"`,
     mantri:
       mantriSeat === 0
         ? `${ROLE_LOOK[MANTRI].icon} You are the Mantri. One of the other two is the Chor!`
         : `${ROLE_LOOK[MANTRI].icon} ${name(mantriSeat)} is the Mantri and must find the Chor.`,
-    faces: iAmSuspect
+    faces: twist === 'twoface' && iAmSuspect && !facesOut
+      ? firstFace === null
+        ? `You are the ${ROLE_LOOK[myRole].name}. Pick your FIRST face…`
+        : `${FACES[firstFace]} Now pick your SECOND face!`
+      : iAmSuspect
       ? myRole === CHOR
         ? 'You are the Chor! Pick a face to look innocent. The Mantri is watching.'
         : 'You are the Sipahi. Pick a face. The bots learn from every face you show!'
       : 'The two suspects make a face…',
-    guess: tutorial
+    guess: twist === 'parrot'
+      ? `🦜 "${name(parrot)} is the Chor!" squawks the parrot. It is right 3 times out of 4. Who do you accuse?`
+      : twist === 'mask'
+      ? `🎭 ${name(masked)} hides behind a mask. Who is the Chor?`
+      : twist === 'dark'
+      ? '🕯️ The candle is out! Do you remember their faces? Who is the Chor?'
+      : tutorial
       ? 'Who is the Chor? Nervous 😅 or smug 😏 faces often give a bluffer away.'
       : 'Who is the Chor? Read the faces, and check your notebook 📓',
-    botguess: `${name(mantriSeat)} is thinking…`,
+    botguess: twist === 'parrot' ? `🦜 "It is ${parrot === 0 ? 'YOU' : name(parrot)}!" squawks the parrot. ${name(mantriSeat)} is thinking…` : `${name(mantriSeat)} is thinking…`,
     reveal: '',
     end: '',
   };
@@ -270,17 +345,23 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     const m = name(mantriSeat);
     const chorName = name(seatOf(roles, CHOR));
     if (slow) return `⏱ Too slow! A random guess was made. ${found ? 'Lucky: ' : ''}${chorName} was the Chor.`;
-    if (found) return `✅ ${m} found the Chor: ${chorName}! ${m === 'You' ? 'You keep' : `${m} keeps`} 800.`;
-    return `❌ Wrong! ${chorName} was the Chor and steals the 800. ${m === 'You' ? 'You get' : `${m} gets`} 0.`;
+    const prize = twist === 'double' ? 1600 : 800;
+    if (found) return `✅ ${m} found the Chor: ${chorName}! ${m === 'You' ? 'You keep' : `${m} keeps`} ${prize}.`;
+    const chorIsYou = chorName === 'You';
+    const loot = twist === 'heist' ? `${chorIsYou ? 'steal' : 'steals'} 800 AND 300 from the Raja! 💰` : `${chorIsYou ? 'steal' : 'steals'} the ${prize}.`;
+    return `${chorIsYou ? '😎 Fooled them! You were the Chor and' : `❌ Wrong! ${chorName} was the Chor and`} ${loot} ${m === 'You' ? 'You get' : `${m} gets`} 0.`;
   };
 
   /* ---------------------------------------------------------------- drawing */
 
   const seatW = wide ? Math.min(110, (width * 0.52 - 40) / 4) : Math.min(120, (width - 32 - 20) / 3);
   const seatView = (s: number) => {
-    const r = roles[s];
+    const r = s === 0 ? myRole : roles[s];
     const up = shown.all || (s === 0 && shown.me) || (s === rajaSeat && shown.raja) || (s === mantriSeat && shown.mantri);
     const face = facesOut ? faces[s] : null;
+    const face2 = facesOut ? faces2[s] : null;
+    const hidden = phase !== 'reveal' && phase !== 'end' && (s === masked ? '🎭' : candleOut ? '❔' : null); // the mask comes off (and the candle is lit) at the reveal
+    const boss = spec.boss && s === BOSS_SEAT;
     const isAccused = accused === s && phase === 'reveal';
     const best = Math.max(...totals);
     const leader = best > 0 && totals[s] === best; // a little crown over whoever leads
@@ -288,17 +369,17 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
       <View key={s} style={[styles.seat, { width: s === 0 && !wide ? 150 : seatW }, isAccused ? styles.accused : null, hintSeat === s ? styles.hinted : null]}>
         <View style={styles.faceSlot}>
           {face !== null && face !== undefined ? (
-            <Animated.Text entering={ZoomIn.springify()} style={styles.face} accessibilityLabel={`${name(s)} shows a ${FACE_NAMES[face]} face`}>
-              {FACES[face]}
+            <Animated.Text entering={ZoomIn.springify()} style={styles.face} accessibilityLabel={hidden ? `${name(s)}'s face is hidden` : `${name(s)} shows a ${FACE_NAMES[face]} face`}>
+              {hidden || FACES[face] + (face2 !== null ? FACES[face2] : '')}
             </Animated.Text>
           ) : null}
         </View>
-        <View style={[styles.avatarRing, s === 0 && styles.avatarMe]}>
+        <View style={[styles.avatarRing, s === 0 && styles.avatarMe, boss && styles.avatarBoss]}>
           <Text style={styles.avatar}>{table.avatars[s]}</Text>
           {leader ? <Animated.Text entering={ZoomIn.springify()} style={styles.crown}>👑</Animated.Text> : null}
         </View>
-        <View style={[styles.namePlate, s === 0 && styles.namePlateMe]}>
-          <Text style={[styles.seatName, s === 0 && { color: '#FFFFFF' }]} numberOfLines={1}>
+        <View style={[styles.namePlate, s === 0 && styles.namePlateMe, boss && styles.namePlateBoss]}>
+          <Text style={[styles.seatName, (s === 0 || boss) && { color: '#FFFFFF' }]} numberOfLines={1}>
             {name(s)}
           </Text>
         </View>
@@ -340,6 +421,16 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
   const middle = (
     <>
 
+        {/* while you accuse, the words and the round dots already say it, and the room is needed for the two suspects */}
+        {twist && phase !== 'guess' ? (
+          <Animated.View key={`tw${round}`} entering={ZoomIn.duration(260)} style={styles.twistBar} accessible accessibilityLabel={`Special round: ${TWISTS[twist].name}. ${TWISTS[twist].text}`}>
+            <Text style={styles.twistIcon}>{TWISTS[twist].icon}</Text>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.twistName}>{TWISTS[twist].name}</Text>
+              {phase === 'deal' ? <Text style={styles.twistText}>{TWISTS[twist].text}</Text> : null}
+            </View>
+          </Animated.View>
+        ) : null}
         <View style={styles.stage}>
           {phase === 'reveal' ? (
             <Animated.Text entering={FadeIn} style={styles.stageText}>
@@ -360,7 +451,7 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
                 onPress={() => {
                   play('tap');
                   vibrate.tap();
-                  showFaces(i);
+                  pickFace(i);
                 }}
                 style={({ pressed }) => [styles.faceBtn, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
                 <Text style={{ fontSize: 34 }}>{f}</Text>
@@ -376,10 +467,13 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
               <Pressable
                 key={s}
                 accessibilityRole="button"
-                accessibilityLabel={`Accuse ${name(s)}, who shows a ${FACE_NAMES[faces[s] ?? 0]} face`}
+                accessibilityLabel={`Accuse ${name(s)}, ${s === masked || candleOut ? 'whose face is hidden' : `who shows a ${FACE_NAMES[faces[s] ?? 0]} face`}`}
                 onPress={() => accuse(s)}
                 style={({ pressed }) => [styles.accuse, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
-                <Text style={{ fontSize: 34 }}>{FACES[faces[s] ?? 0]}</Text>
+                <Text style={{ fontSize: 34 }}>
+                  {s === masked ? '🎭' : candleOut ? '❔' : FACES[faces[s] ?? 0] + (faces2[s] !== null ? FACES[faces2[s]!] : '')}
+                  {s === parrot ? ' 🦜' : ''}
+                </Text>
                 <Text style={styles.accuseName}>
                   {table.avatars[s]} {name(s)}
                 </Text>
@@ -403,9 +497,16 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
         <View style={{ alignItems: 'center', flex: 1 }}>
           <Text style={T.h2}>{puzzle.kind === 'daily' ? 'Daily table' : `Table ${puzzle.level}`}</Text>
           <View style={styles.dots} accessibilityLabel={`Round ${Math.min(round + 1, spec.rounds)} of ${spec.rounds}, three stars at ${spec.target} points or more`}>
-            {Array.from({ length: spec.rounds }, (_, k) => (
-              <View key={k} style={[styles.dot, k < round && styles.dotDone, k === round && phase !== 'end' && styles.dotNow]} />
-            ))}
+            {/* special rounds show their icon, so you can see what is coming */}
+            {table.rounds.map((tw, k) =>
+              tw ? (
+                <View key={k} style={[styles.dotTw, k < round && styles.dotDone, k === round && phase !== 'end' && styles.dotTwNow]}>
+                  <Text style={styles.dotIcon}>{TWISTS[tw].icon}</Text>
+                </View>
+              ) : (
+                <View key={k} style={[styles.dot, k < round && styles.dotDone, k === round && phase !== 'end' && styles.dotNow]} />
+              ),
+            )}
             <Text style={styles.target}>3★ {spec.target}+</Text>
           </View>
         </View>
@@ -418,7 +519,7 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
       <View style={styles.toolbar}>
         <View style={styles.toolSide}>{save.settings.notebook ? <IconBtn icon="📓" label="Detective notebook" onPress={() => setNotebook(true)} /> : null}</View>
       <View style={styles.badges}>
-        {spec.hard ? <Text style={[styles.badge, styles.hard]}>Hard table</Text> : null}
+        {spec.boss ? <Text style={[styles.badge, styles.bossBadge]}>BOSS · {spec.boss.name}</Text> : spec.hard ? <Text style={[styles.badge, styles.hard]}>Hard table</Text> : null}
         {phase === 'guess' && limit !== null ? <Text style={[styles.badge, left <= 5 ? styles.low : styles.timer]} accessibilityLabel={`Time left ${left} seconds`}>⏱ {clock(left)}</Text> : null}
         {limit !== null && phase !== 'guess' && phase !== 'end' ? <Text style={[styles.badge, styles.timer]}>⏱ {limit}s to accuse</Text> : null}
       </View>
@@ -447,6 +548,18 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
           </Carpet>
         </ScrollView>
       )}
+
+      {card ? (
+        <Overlay back="rgba(58,24,16,0.6)">
+          <Animated.View key={card.key} entering={ZoomIn.duration(260)} style={[styles.card, { alignItems: 'center', gap: 6 }]}>
+            <Text style={styles.newTag}>{card.boss ? 'BOSS TABLE' : 'NEW'}</Text>
+            <Text style={{ fontSize: 58 }}>{card.icon}</Text>
+            <Text style={[T.h2, { textAlign: 'center' }]}>{card.title}</Text>
+            <Text style={[T.body, { textAlign: 'center', marginBottom: 8 }]}>{card.text}</Text>
+            <Btn title={card.boss ? 'Bring it on!' : 'Got it!'} onPress={() => markTwistSeen(card.key)} style={{ alignSelf: 'stretch' }} />
+          </Animated.View>
+        </Overlay>
+      ) : null}
 
       {notebook ? (
         <Overlay back="rgba(58,24,16,0.5)">
@@ -484,6 +597,8 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
                 ? 'Perfect! First place with a royal score.'
                 : stars >= 1
                   ? `Finish 1st with ${spec.target}+ for three stars${usedHint ? ' (no hints)' : ''}.`
+                  : spec.boss && !beatBoss(spec, totals)
+                    ? `${spec.boss.name} finished above you. Beat the boss to clear this table!`
                   : 'Finish in the top two to clear it. Tip: show the SAME kind of faces as Chor and as Sipahi, so the bots cannot learn you.'}
             </Text>
             <Unlocks before={starsBefore} after={totalStars(save)} />
@@ -582,6 +697,17 @@ const styles = StyleSheet.create({
   badges: { flex: 1, minHeight: 34, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
   badge: { fontFamily: FONT.bold, fontSize: 14, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', color: '#FFFFFF' },
   hard: { backgroundColor: '#C2262E' },
+  bossBadge: { backgroundColor: '#4B1494' },
+  avatarBoss: { borderColor: '#4B1494', boxShadow: '0 0 12px rgba(107,63,160,0.8)' },
+  namePlateBoss: { backgroundColor: '#4B1494' },
+  dotTw: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: '#E8C98E', alignItems: 'center', justifyContent: 'center' },
+  dotTwNow: { borderColor: C.accent, transform: [{ scale: 1.15 }] },
+  dotIcon: { fontSize: 12 },
+  twistBar: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#4B1494', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, marginTop: 8 },
+  twistIcon: { fontSize: 24 },
+  twistName: { fontFamily: FONT.bold, fontSize: 16, color: '#FFE7A8' },
+  twistText: { fontFamily: FONT.body, fontSize: 14, color: '#FFFFFF' },
+  newTag: { fontFamily: FONT.bold, fontSize: 14, color: '#FFFFFF', backgroundColor: C.accent, borderRadius: 999, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 4, letterSpacing: 1 },
   timer: { backgroundColor: '#FFFFFF', color: C.ink },
   low: { backgroundColor: '#C2262E' },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },

@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T } from '../components/ui';
 import { levelSpec } from '../engine/chor';
+import { TWISTS } from '../engine/twists';
 import { play, vibrate } from '../sound';
 import { useSave } from '../store';
 import { C, CHIT_DESIGNS, FONT } from '../theme';
@@ -48,13 +49,13 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
               const stars = save.stars[String(n)] ?? 0;
               const cleared = !locked && !current && stars > 0;
               const spec = levelSpec(n); // cheap: doesn't build the level
-              const tag = spec.hard ? 'HARD' : spec.timed ? '⏱' : null;
+              const tag = spec.boss ? 'BOSS' : spec.hard ? 'HARD' : spec.timed ? '⏱' : null;
               return (
                 <Pressable
                   key={n}
                   disabled={locked}
                   accessibilityRole="button"
-                  accessibilityLabel={`Table ${n}${spec.hard ? ', hard' : spec.timed ? ', timed' : ''}${locked ? ', locked' : `, ${stars} stars`}`}
+                  accessibilityLabel={`Table ${n}${spec.boss ? `, boss: ${spec.boss.name}` : ''}${spec.twists.length ? `, ${spec.twists.map((t) => TWISTS[t].name).join(' and ')}` : ''}${spec.hard ? ', hard' : spec.timed ? ', timed' : ''}${locked ? ', locked' : `, ${stars} stars`}`}
                   onPress={() => {
                     play('tap');
                     vibrate.tap();
@@ -71,6 +72,8 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                       <Text style={[styles.tag, { color: spec.hard ? '#FFFFFF' : cleared ? '#FFFFFF' : C.soft }]}>{tag}</Text>
                     </View>
                   ) : null}
+                  {/* what is special here: visible on locked tables too, so there is always something to look forward to */}
+                  {spec.boss || spec.twists[0] ? <Text style={styles.twist}>{spec.boss ? spec.boss.avatar : TWISTS[spec.twists[0]].icon}</Text> : null}
                   {locked ? (
                     <Text style={styles.lock}>🔒</Text>
                   ) : (
@@ -103,6 +106,7 @@ const styles = StyleSheet.create({
   lock: { fontSize: 18, opacity: 0.55 },
   playTag: { fontFamily: FONT.bold, fontSize: 11, color: '#FFFFFF', letterSpacing: 1.5 },
   tagBox: { position: 'absolute', top: 3, right: 4, borderRadius: 6, paddingHorizontal: 4, zIndex: 2 },
+  twist: { position: 'absolute', top: 3, left: 5, fontSize: 13, fontFamily: FONT.bold, color: C.ink, zIndex: 2 },
   hardTag: { backgroundColor: '#B0172F' },
   sub: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
   tag: { fontSize: 10, fontFamily: FONT.bold },
