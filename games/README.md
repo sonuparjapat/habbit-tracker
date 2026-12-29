@@ -38,7 +38,7 @@ We work **one game at a time**: the next game starts only after the current one 
 - [ ] Undo, restart, and a hint where it fits. There's always a way out of "stuck".
 
 ### Feel
-- [ ] **Realistic light, never flat shapes:** one light from the upper left, round shading on characters and objects, soft shadows on the ground, depth in the background. `fitness/src/trainer/shape.ts` (`shadeOf`) shows how. No blur in moving pictures (too slow on simple phones); a scene that stands still gets its own canvas.
+- [ ] **Realistic light, never flat shapes:** one light from the upper left, round shading on characters and objects, soft shadows on the ground, depth in the background. Copy `games/ruin-runner/src/components/light.ts` (balls, pipes, blocks, soft shadows, glows, haze) into a new game; `fitness/src/trainer/shape.ts` does the same for people. Still pictures (icon, cards, menu scenery) come from the game's own drawing code: `games/ruin-runner/scripts/make-art.mjs`. No blur in moving pictures (too slow on simple phones); a scene that stands still gets its own canvas.
 - [ ] Animations on every important action: pick, move, success, win. Haptics on taps and wins.
 - [ ] Original sound effects and music made by code (`scripts/make-sounds.mjs`). Music loops seamlessly and pauses when the app is in the background.
 - [ ] Settings: music, sound, vibration, plus accessibility (for example symbols for colour-blind players).

@@ -46,6 +46,7 @@ const canvas = {
   drawCircle(x, y, rad, p) { calls++; num('drawCircle', [x, y, rad]); if (!isPaint(p)) fail('drawCircle paint', [p]); },
   drawLine(a, b, c, d, p) { calls++; num('drawLine', [a, b, c, d]); if (!isPaint(p)) fail('drawLine paint', [p]); },
   drawPath(path, p) { calls++; if (!isPath(path) || !isPaint(p)) fail('drawPath', [path, !!p]); },
+  drawPicture(p) { calls++; if (!p || p.__picture !== true) fail('drawPicture', [p]); },
   save() {},
   restore() {},
   rotate(deg, x, y) { num('rotate', [deg, x, y]); },
@@ -69,8 +70,9 @@ const Skia = {
       for (const c of cols) if (!c || c[COLOR] !== true) fail('gradient colour', [c]);
       return { __shader: true };
     },
-    MakeLinearGradient(a, b, cols) {
-      num('gradient', [a.x, a.y, b.x, b.y]);
+    MakeLinearGradient(a, b, cols, pos) {
+      num('gradient', [a.x, a.y, b.x, b.y, ...pos]);
+      if (pos.length !== cols.length) fail('gradient places', [pos, cols.length]);
       for (const c of cols) if (!c || c[COLOR] !== true) fail('gradient colour', [c]);
       return { __shader: true };
     },

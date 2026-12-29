@@ -173,7 +173,7 @@ function gapUnder(r: Run) {
   return -1;
 }
 /** Height of the floor under the hero: 0, on a ramp, on a wagon's roof, or -Infinity over a gap. */
-function floorY(r: Run) {
+export function floorY(r: Run) {
   let h = gapUnder(r) >= 0 ? -Infinity : 0;
   const obs = r.lv.obs;
   for (let i = r.firstOb; i < obs.length; i++) {

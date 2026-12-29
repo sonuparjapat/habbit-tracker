@@ -2,98 +2,22 @@
  * Draws one frame of a run into a Skia picture, seen from behind the hero in real perspective.
  * The path is a line that bends 90 degrees at every corner; every point of the world is given as
  * (z along the path, x sideways, y up), turned into a real place, and projected onto the screen.
+ * The light, the soft shadows and the round shading come from light.ts.
  * Plain TypeScript (no JSX), so tests/world.test.mjs can draw every place with a strict fake Skia
  * that fails on any bad value, like native Skia does.
  */
-import { createPicture, PaintStyle, Skia, TileMode, type SkCanvas, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
-import { BEAST_T, cornerAhead, LW, placeOf, RAMP, ROOF, timeOf, zoneAt, type Ev, type Level, type Ob, type Pick, type Run } from '../engine/run.ts';
+import { createPicture, Skia, type SkCanvas, type SkPicture } from '@shopify/react-native-skia';
+import { BEAST_T, cornerAhead, floorY, LW, placeOf, RAMP, ROOF, timeOf, zoneAt, type Ev, type Level, type Ob, type Pick, type Run } from '../engine/run.ts';
 import { HEROES, SKINS, TRAILS } from '../theme.ts';
+import { ball, ballPaint, block, cloudShape, cornerPaint, darker, downPaint, fill, FLAME, glow, groundPaint, leaves, lighter, mix, pillarPaint, rect, rock, rrect, setLight, setup, shape, speckles, stroke, tube, tunnelPaint, unit } from './light.ts';
 
 export type Look = { hero: number; trail: number; skin: number };
 export type View3 = { w: number; h: number; lowFx: boolean; shake: number; flagZ?: number };
 
-// ---------- paints (made once, reused every frame) ----------
-let fillP: SkPaint | null = null;
-let strokeP: SkPaint | null = null;
-let gradP: SkPaint | null = null;
-const colors = new Map<string, Float32Array>();
-const col = (hex: string) => {
-  // a missing colour must never reach native Skia (it crashes the app there)
-  if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) hex = '#FF00FF';
-  let c = colors.get(hex);
-  if (!c) {
-    if (colors.size > 4000) colors.clear();
-    c = Skia.Color(hex);
-    colors.set(hex, c);
-  }
-  return c;
-};
-function setup() {
-  if (fillP) return;
-  fillP = Skia.Paint();
-  fillP.setAntiAlias(true);
-  strokeP = Skia.Paint();
-  strokeP.setAntiAlias(true);
-  strokeP.setStyle(PaintStyle.Stroke);
-  strokeP.setStrokeCap(1); // round
-  gradP = Skia.Paint();
-  gradP.setAntiAlias(true);
-}
-const a01 = (a: number) => (Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1);
-const fill = (hex: string, a = 1) => {
-  fillP!.setColor(col(hex));
-  fillP!.setAlphaf(a01(a));
-  return fillP!;
-};
-const stroke = (hex: string, width: number, a = 1) => {
-  strokeP!.setColor(col(hex));
-  strokeP!.setStrokeWidth(Number.isFinite(width) ? Math.max(0.5, width) : 1);
-  strokeP!.setAlphaf(a01(a));
-  return strokeP!;
-};
-const gradCache = new Map<string, SkShader>();
-function grad(y0: number, y1: number, a: string, b: string) {
-  const key = `${Math.round(y0)},${Math.round(y1)},${a},${b}`;
-  let sh = gradCache.get(key);
-  if (!sh) {
-    if (gradCache.size > 60) gradCache.clear();
-    sh = Skia.Shader.MakeLinearGradient({ x: 0, y: y0 }, { x: 0, y: y1 }, [col(a), col(b)], null, TileMode.Clamp);
-    gradCache.set(key, sh);
-  }
-  gradP!.setShader(sh);
-  gradP!.setAlphaf(1);
-  return gradP!;
-}
-let holeShader: SkShader | null = null;
-/** Darkness with a soft hole of light: one shader, moved and scaled by the canvas. */
-function hole() {
-  holeShader ??= Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, 100, [Skia.Color('rgba(4,6,18,0)'), Skia.Color('rgba(4,6,18,0.15)'), Skia.Color('rgba(4,6,18,0.94)')], [0, 0.45, 1], TileMode.Clamp);
-  gradP!.setShader(holeShader);
-  gradP!.setAlphaf(1);
-  return gradP!;
-}
-/** Mix two colours (t = 0 gives a, 1 gives b). Always a valid #RRGGBB. */
-const mixCache = new Map<string, string>();
-export function mix(a: string, b: string, t: number) {
-  const k = Math.round(a01(t) * 16);
-  if (k === 0) return a;
-  const key = a + b + k;
-  let out = mixCache.get(key);
-  if (!out) {
-    const pa = parseInt(a.slice(1, 7), 16), pb = parseInt(b.slice(1, 7), 16);
-    const ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - k / 16) + ((pb >> sh) & 255) * (k / 16));
-    out = '#' + [16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, '0')).join('');
-    if (mixCache.size > 6000) mixCache.clear();
-    mixCache.set(key, out);
-  }
-  return out;
-}
 const hash = (i: number) => {
   const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
-const rect = (x: number, y: number, w: number, h: number) => Skia.XYWHRect(x, y, Math.max(0.01, w), Math.max(0.01, h));
-const rrect = (x: number, y: number, w: number, h: number, r: number) => Skia.RRectXY(rect(x, y, w, h), Math.max(0, r), Math.max(0, r));
 
 /* ====================================================================================== */
 /*                                         places                                         */
@@ -155,6 +79,7 @@ const NEAR = 0.7;
 let list: Street[] = [];
 let cam = { X: 0, Y: 0, up: 4, fx: 0, fy: 1, f: 300, cx: 0, hor: 0 };
 let fogColor = '#FFFFFF';
+let simple = false; // smooth mode: fewer small details
 const streetAt = (z: number) => {
   let i = list.length - 1;
   while (i > 0 && list[i].z0 > z) i--;
@@ -177,27 +102,26 @@ function spot(z: number, x: number, y: number, st = streetAt(z)) {
   return { x: cam.cx + P.s * k, y: cam.hor + (cam.up - y) * k, k, d: P.d };
 }
 type PB = ReturnType<typeof Skia.PathBuilder.Make>;
-/** A flat shape on a street, cut off where it passes the camera. Returns false if nothing is in view. */
-function addPoly(pb: PB, st: Street, pts: number[]) {
+/** The corners of a flat shape on the screen, cut off where it passes the camera. */
+const SX: number[] = [], SY: number[] = [];
+const D: number[] = [], S: number[] = [], U: number[] = []; // used again and again, so no memory is wasted
+function clip(st: Street, pts: number[]) {
   // pts = z, x, y, z, x, y ...
   const n = pts.length / 3;
-  const D: number[] = [], S: number[] = [], U: number[] = [];
   let front = 0;
+  SX.length = SY.length = 0;
   for (let i = 0; i < n; i++) {
     look(st, pts[i * 3], pts[i * 3 + 1]);
-    D.push(P.d);
-    S.push(P.s);
-    U.push(pts[i * 3 + 2]);
+    D[i] = P.d;
+    S[i] = P.s;
+    U[i] = pts[i * 3 + 2];
     if (P.d >= NEAR) front++;
   }
   if (!front) return false;
-  let first = true;
   const put = (d: number, s: number, u: number) => {
     const k = cam.f / d;
-    const sx = Math.max(-5000, Math.min(5000, cam.cx + s * k)), sy = Math.max(-5000, Math.min(5000, cam.hor + (cam.up - u) * k));
-    if (first) pb.moveTo(sx, sy);
-    else pb.lineTo(sx, sy);
-    first = false;
+    SX.push(Math.max(-5000, Math.min(5000, cam.cx + s * k)));
+    SY.push(Math.max(-5000, Math.min(5000, cam.hor + (cam.up - u) * k)));
   };
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
@@ -208,6 +132,12 @@ function addPoly(pb: PB, st: Street, pts: number[]) {
       put(NEAR, S[i] + (S[j] - S[i]) * t, U[i] + (U[j] - U[i]) * t);
     }
   }
+  return true;
+}
+/** Adds a flat shape to a path. Returns false if nothing of it is in view. */
+function addPoly(pb: PB, st: Street, pts: number[], y0 = 0, tall = 1) {
+  if (!clip(st, pts)) return false;
+  for (let i = 0; i < SX.length; i++) if (i) pb.lineTo(SX[i], (SY[i] - y0) / tall); else pb.moveTo(SX[i], (SY[i] - y0) / tall);
   pb.close();
   return true;
 }
@@ -215,28 +145,87 @@ function poly(c: SkCanvas, st: Street, pts: number[], color: string, a = 1) {
   const pb = Skia.PathBuilder.Make();
   if (addPoly(pb, st, pts)) c.drawPath(pb.build(), fill(color, a));
 }
+/** Several flat shapes in one colour, drawn at once (much faster than one by one). */
+function polys(c: SkCanvas, st: Street, all: number[][], color: string, a = 1) {
+  const pb = Skia.PathBuilder.Make();
+  let any = false;
+  for (const pts of all) any = addPoly(pb, st, pts) || any;
+  if (any) c.drawPath(pb.build(), fill(color, a));
+}
+/** A flat shape whose colour changes from its top to its bottom. */
+function face(c: SkCanvas, st: Street, pts: number[], top: string, bottom: string, a = 1) {
+  if (!clip(st, pts)) return;
+  let y0 = Infinity, y1 = -Infinity;
+  for (const y of SY) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const small = y1 - y0 < 3 || top === bottom, tall = small ? 1 : y1 - y0, up = small ? 0 : y0;
+  const pb = Skia.PathBuilder.Make();
+  for (let i = 0; i < SX.length; i++) if (i) pb.lineTo(SX[i], (SY[i] - up) / tall); else pb.moveTo(SX[i], (SY[i] - up) / tall);
+  pb.close();
+  if (small) c.drawPath(pb.build(), fill(mix(top, bottom, 0.5), a));
+  else unit(c, 0, up, 1, tall, () => c.drawPath(pb.build(), downPaint([top, bottom], a)));
+}
+/** Flat shapes lying on the ground: they fade into the haze exactly as far away as they are. */
+function ground(c: SkCanvas, st: Street, all: number[][], color: string, a = 1) {
+  const pb = Skia.PathBuilder.Make();
+  const tall = cam.f * cam.up;
+  let any = false;
+  for (const pts of all) any = addPoly(pb, st, pts, cam.hor, tall) || any;
+  if (any) unit(c, 0, cam.hor, 1, tall, () => c.drawPath(pb.build(), groundPaint(color, fogColor, a)));
+}
+const flat = (z0: number, z1: number, x0: number, x1: number, y = 0) => [z0, x0, y, z1, x0, y, z1, x1, y, z0, x1, y];
 /** Colours fade into the haze far away. */
 const fogOf = (d: number) => Math.max(0, Math.min(0.75, (d - 30) / 55));
 const hazy = (hex: string, d: number) => mix(hex, fogColor, fogOf(d));
 
-/** A box standing on a street: only the sides the camera can see are drawn. */
+/** A box standing on a street: only the sides the camera can see are drawn, each with its own light. */
 function box(c: SkCanvas, st: Street, z0: number, z1: number, x0: number, x1: number, y0: number, y1: number, color: string, topColor?: string, noFront = false) {
   // the camera seen from this street
   const X = cam.X - st.X, Y = cam.Y - st.Y;
   const cz = X * st.fx + Y * st.fy + st.z0;
   const cx = X * st.fy - Y * st.fx;
   look(st, z0, (x0 + x1) / 2);
-  const base = hazy(color, Math.max(0, P.d));
-  const dark = mix(base, '#000000', 0.25);
-  if (cam.up < y0) poly(c, st, [z0, x0, y0, z0, x1, y0, z1, x1, y0, z1, x0, y0], mix(base, '#000000', 0.45));
-  if (cx < x0) poly(c, st, [z0, x0, y0, z1, x0, y0, z1, x0, y1, z0, x0, y1], dark);
-  if (cx > x1) poly(c, st, [z0, x1, y0, z1, x1, y0, z1, x1, y1, z0, x1, y1], dark);
-  if (cz < z0 && !noFront) poly(c, st, [z0, x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1], base);
-  else if (cz > z1) poly(c, st, [z1, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1], base);
-  if (cam.up > y1) poly(c, st, [z0, x0, y1, z0, x1, y1, z1, x1, y1, z1, x0, y1], topColor ? hazy(topColor, Math.max(0, P.d)) : mix(base, '#FFFFFF', 0.22));
+  const d = Math.max(0, P.d);
+  const base = hazy(color, d);
+  if (cam.up < y0) poly(c, st, [z0, x0, y0, z0, x1, y0, z1, x1, y0, z1, x0, y0], darker(base, 0.6));
+  // the light comes from the left: left sides are bright, right sides are in the shade
+  if (cx < x0) face(c, st, [z0, x0, y0, z1, x0, y0, z1, x0, y1, z0, x0, y1], lighter(base, 0.2), darker(base, 0.2));
+  if (cx > x1) face(c, st, [z0, x1, y0, z1, x1, y0, z1, x1, y1, z0, x1, y1], darker(base, 0.34), darker(base, 0.58));
+  if (cz < z0 && !noFront) face(c, st, [z0, x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1], lighter(base, 0.1), darker(base, 0.36));
+  else if (cz > z1) face(c, st, [z1, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1], base, darker(base, 0.36));
+  if (cam.up > y1) poly(c, st, [z0, x0, y1, z0, x1, y1, z1, x1, y1, z1, x0, y1], topColor ? hazy(topColor, d) : lighter(base, 0.36));
 }
-/** A flat panel facing the hero (windows, stripes, carved eyes). */
-const panel = (c: SkCanvas, st: Street, z: number, x0: number, x1: number, y0: number, y1: number, color: string, a = 1) => poly(c, st, [z, x0, y0, z, x1, y0, z, x1, y1, z, x0, y1], color, a);
+type Rect4 = [x0: number, x1: number, y0: number, y1: number];
+/** Flat panels facing the hero (windows, stripes, carved eyes), all in one colour. */
+const panels = (c: SkCanvas, st: Street, z: number, list4: Rect4[], color: string, a = 1) => polys(c, st, list4.map(([x0, x1, y0, y1]) => [z, x0, y0, z, x1, y0, z, x1, y1, z, x0, y1]), color, a);
+const panel = (c: SkCanvas, st: Street, z: number, x0: number, x1: number, y0: number, y1: number, color: string, a = 1) => panels(c, st, z, [[x0, x1, y0, y1]], color, a);
+/** The gaps between the stones of a wall: a dark line with a bright edge under it. */
+function seams(c: SkCanvas, st: Street, z: number, x0: number, x1: number, y0: number, y1: number, rows: number, cols: number) {
+  if (simple) return;
+  const dark: Rect4[] = [];
+  const rh = (y1 - y0) / rows, cw = (x1 - x0) / cols;
+  for (let q = 0; q < rows; q++) {
+    if (q) dark.push([x0, x1, y0 + q * rh - 0.025, y0 + q * rh + 0.025]);
+    for (let j = q % 2 ? 0.5 : 1; j < cols; j++) dark.push([x0 + j * cw - 0.025, x0 + j * cw + 0.025, y0 + q * rh, y0 + (q + 1) * rh]);
+  }
+  panels(c, st, z, dark, '#0C0A18', 0.42);
+  panels(c, st, z, dark.filter((r) => r[1] - r[0] > 0.1).map(([a, b, , t]) => [a, b, t, t + 0.03]), '#FFFFFF', 0.22);
+}
+/** The shadow a standing thing throws on the ground, away from the light. */
+function cast(c: SkCanvas, st: Street, z0: number, z1: number, x0: number, x1: number, tall: number, a = 0.3) {
+  if (simple) return;
+  const s = Math.min(1.3, tall * 0.5);
+  poly(c, st, [z0 - 0.12, x0 - 0.06, 0.01, z0 - 0.12, x1 + 0.06, 0.01, z0 + s * 0.35, x1 + s, 0.01, z1 + s * 0.45, x1 + s, 0.01, z1 + 0.1, x0, 0.01], '#0A0818', a);
+}
+function shadow(c: SkCanvas, z: number, x: number, rad: number, a = 0.4, y = 0.01) {
+  const s = spot(z, x, y);
+  if (s) glow(c, s.x + rad * 0.2 * s.k, s.y, rad * 1.3 * s.k, '#0A0818', a, rad * 1.3 * s.k * Math.min(0.5, cam.up / s.d));
+}
+/** A flame with its light around it. s = height in pixels. */
+function flame(c: SkCanvas, x: number, y: number, s: number, i: number) {
+  const f = 1 + 0.12 * Math.sin(clock * 13 + i) + 0.08 * Math.sin(clock * 23 + i * 2);
+  glow(c, x, y - s * 0.4, s * 1.7 * f, '#FF8A2A', 0.5);
+  unit(c, x, y - s * f, s * 0.85, s * f, () => c.drawPath(FLAME(), downPaint(['#FF5A1A', '#FF9A2A', '#FFF3B0'])));
+}
 
 /* ---------- sparks and dust ---------- */
 type Bit = { z: number; x: number; y: number; vz: number; vx: number; vy: number; t: number; life: number; r: number; color: string; g: number };
@@ -332,57 +321,131 @@ export function drawWorld(r: Run, v: View3, lk: Look): SkPicture {
   return createPicture((c) => paint(c, r, v, lk), Skia.XYWHRect(0, 0, Math.max(1, v.w), Math.max(1, v.h)));
 }
 
+let hillPics = new Map<string, SkPicture>();
+/** The far hills, pyramids or towers of a place, drawn once and kept. The picture repeats after `wide` pixels. */
+function hillsOf(world: number, w: number, hor: number, wide: number, pal: Pal) {
+  const key = `${world},${w},${hor}`;
+  let pic = hillPics.get(key);
+  if (!pic) {
+    if (hillPics.size > 12) hillPics = new Map();
+    pic = createPicture((c) => hills(c, w, hor, wide, pal), Skia.XYWHRect(0, 0, wide, Math.max(1, hor + 4)));
+    hillPics.set(key, pic);
+  }
+  return pic;
+}
+function hills(c: SkCanvas, w: number, hor: number, wide: number, pal: Pal) {
+  // two rows of hills, pyramids or towers: the far row is almost lost in the haze
+  const city = pal.place === 7 || pal.place === 1;
+  for (let i = 0; i < 13; i++) {
+    const far = i < 5;
+    const wd = w * (0.17 + hash(i * 3) * 0.17) * (far ? 1.3 : 1);
+    const place = (far ? i / 5 : (i - 5) / 8) * wide;
+    const ht = hor * (0.17 + hash(i * 7) * 0.26) * (far ? 1.35 : 1);
+    const tone = mix(pal.place === 3 ? '#9DBFDF' : pal.place === 2 ? pal.stone : darker(pal.ground, 0.2), pal.fog, far ? 0.78 : 0.45);
+    // a hill that reaches over the end of the picture is drawn at its start as well
+    for (const x of [place - wide, place, place + wide]) {
+      if (x + wd < 0 || x - wd > wide) continue;
+    if (city) {
+      const bw = wd * 0.5, bh = ht * 1.2;
+      unit(c, x - bw / 2, hor - bh, bw, bh + 2, () => c.drawRect(rect(0, 0, 1, 1), downPaint([lighter(tone, 0.12), mix(tone, pal.fog, 0.85)])));
+      unit(c, x + bw * 0.2, hor - bh, bw * 0.3, bh + 2, () => c.drawRect(rect(0, 0, 1, 1), downPaint([darker(tone, 0.3), mix(tone, pal.fog, 0.85)])));
+      if (pal.night && !far) {
+        const pb = Skia.PathBuilder.Make();
+        for (let q = 0; q < 12; q++)
+          if (q === 0 || hash(i * 9 + q) < 0.6) {
+            const wx = x - bw * 0.42 + (q % 3) * bw * 0.2, wy = hor - bh * 0.92 + Math.floor(q / 3) * bh * 0.2;
+            pb.moveTo(wx, wy).lineTo(wx + bw * 0.11, wy).lineTo(wx + bw * 0.11, wy + bh * 0.08).lineTo(wx, wy + bh * 0.08).close();
+          }
+        c.drawPath(pb.build(), fill(i % 2 ? pal.glow : '#FFE9A0', 0.8));
+      }
+      continue;
+    }
+    // each hill has a sunny side and a side in the shade, with a broken ridge between them
+    const kind = i & 3;
+    const peak = pal.place === 2 ? [0, 0] : [0.06 + kind * 0.03, -0.05 + kind * 0.02];
+    const sun = shape(`hillA${pal.place === 2}${kind}`, () => (peak[0] ? [-1, 1, -0.66, 0.6, -0.5, 0.52, -0.24, 0.16, 0, 0, peak[0], 0.3, peak[1], 0.56, peak[0] + 0.1, 1] : [-1, 1, 0, 0, 0.18, 1]), true);
+    const shade = shape(`hillB${pal.place === 2}${kind}`, () => (peak[0] ? [0, 0, 0.2, 0.2, 0.34, 0.24, 0.62, 0.62, 0.76, 0.68, 1, 1, peak[0] + 0.09, 1, peak[1], 0.56, peak[0], 0.3] : [0, 0, 1, 1, 0.17, 1]), true);
+    unit(c, x, hor - ht, wd, ht + 2, () => {
+      c.drawPath(sun, downPaint([lighter(tone, 0.34), mix(tone, pal.fog, 0.85)]));
+      c.drawPath(shade, downPaint([darker(tone, 0.24), mix(tone, pal.fog, 0.85)]));
+    });
+    }
+  }
+}
+function sky(c: SkCanvas, w: number, h: number, hor: number, pal: Pal, lowFx: boolean, world: number) {
+  const haze = mix(pal.sky[1], '#FFFFFF', pal.night ? 0.06 : 0.25);
+  unit(c, 0, 0, w, hor + 2, () => c.drawRect(rect(0, 0, 1, 1), downPaint([pal.sky[0], mix(pal.sky[0], pal.sky[1], 0.45), pal.sky[1], haze], 1, [0, 0.45, 0.85, 1])));
+  // far things slide sideways when the camera turns
+  const yaw = Math.atan2(cam.fx, cam.fy);
+  const shift = -yaw * w * 0.9;
+  const pan = (x: number, room: number) => ((((x + shift + room) % (w + room * 2)) + (w + room * 2)) % (w + room * 2)) - room;
+  if (pal.night)
+    for (const part of [0, 1]) {
+      const pb = Skia.PathBuilder.Make();
+      for (let i = part; i < 46; i += 2) {
+        const x = pan(hash(i) * w, 4), y = hash(i + 50) * hor * 0.85, r = 0.9 + hash(i + 9) * 1.5;
+        pb.moveTo(x - r, y).lineTo(x, y - r).lineTo(x + r, y).lineTo(x, y + r).close();
+      }
+      c.drawPath(pb.build(), fill('#FFFFFF', 0.65 + 0.3 * Math.sin(clock * 2 + part * 2.5)));
+    }
+  // the sun or the moon, on the side the light comes from
+  const sunX = pan(w * 0.3, 60), sunY = hor * 0.44, sunR = Math.min(w, h) * 0.06;
+  glow(c, sunX, sunY, sunR * (pal.night ? 4 : 6.5), pal.night ? '#BFD2FF' : '#FFF2B8', pal.night ? 0.4 : 0.75);
+  if (pal.night) {
+    ball(c, sunX, sunY, sunR, '#E6ECFA');
+    c.drawCircle(sunX + sunR * 0.25, sunY + sunR * 0.2, sunR * 0.2, fill('#9AA6C4', 0.45));
+    c.drawCircle(sunX - sunR * 0.3, sunY + sunR * 0.35, sunR * 0.13, fill('#9AA6C4', 0.4));
+  } else c.drawCircle(sunX, sunY, sunR, fill('#FFFBE6'));
+  if (pal.place !== 7 && pal.place !== 6)
+    for (let i = 0; i < (lowFx ? 3 : 5); i++) {
+      const cw = w * (0.13 + hash(i * 11) * 0.12);
+      const x = pan(((hash(i * 4) * w * 1.6 + clock * (3 + i)) % (w * 1.6)) - w * 0.2, cw * 2), y = hor * (0.12 + hash(i * 6) * 0.36);
+      const top = mix('#FFFFFF', pal.sky[1], pal.night ? 0.75 : 0.06);
+      unit(c, x, y, cw, cw * 0.42, () => c.drawPath(cloudShape(i), downPaint([top, mix(top, pal.sky[0], 0.3)], pal.night ? 0.4 : 0.9)));
+    }
+  if (pal.place === 6 && !lowFx) {
+    // light falls through the water
+    for (let i = 0; i < 4; i++) {
+      const x = pan(w * (0.12 + i * 0.27), 80), sway = Math.sin(clock * 0.7 + i) * 14;
+      const pb = Skia.PathBuilder.Make();
+      pb.moveTo(x, 0).lineTo(x + 26, 0).lineTo(x + 90 + sway, 1).lineTo(x + 20 + sway, 1).close();
+      unit(c, 0, 0, 1, hor * 1.9, () => c.drawPath(pb.build(), downPaint(['#FFFFFF', '#FFFFFF00'], 0.2)));
+    }
+  }
+  // the hills are one kept picture that slides sideways: nothing to work out again in every frame
+  const wide = Math.round(w * 1.5);
+  const at = (((shift % wide) + wide) % wide) - wide;
+  const pic = hillsOf(world, Math.round(w), Math.round(hor), wide, pal);
+  for (const x of at + wide * 2 < w ? [at, at + wide, at + wide * 2] : [at, at + wide]) {
+    c.save();
+    c.translate(x, 0);
+    c.drawPicture(pic);
+    c.restore();
+  }
+  return pan;
+}
+
 function paint(c: SkCanvas, r: Run, v: View3, lk: Look) {
   // endless travels through all eight places, a new one every 300 m
   const world = r.lv.n < 0 ? r.lv.world + Math.floor(Math.max(0, r.z) / 300) : r.lv.world;
   const pal = palette(world);
   fogColor = pal.fog;
+  setLight(pal.night);
+  simple = v.lowFx;
   const hero = aim(r, v);
   const { w, h } = v;
   const hor = cam.hor;
-
-  // ---- sky ----
-  c.drawRect(rect(0, 0, w, hor + 2), grad(0, hor, pal.sky[0], pal.sky[1]));
-  // far things slide sideways when the camera turns
-  const yaw = Math.atan2(cam.fx, cam.fy);
-  const shift = -yaw * w * 0.9;
-  const pan = (x: number, room: number) => ((((x + shift + room) % (w + room * 2)) + (w + room * 2)) % (w + room * 2)) - room;
-  if (pal.night) for (let i = 0; i < 34; i++) c.drawCircle(pan(hash(i) * w, 4), hash(i + 50) * hor * 0.85, 0.8 + hash(i + 9) * 1.3, fill('#FFFFFF', 0.5 + 0.5 * Math.sin(clock * 2 + i)));
-  const sunX = pan(w * 0.72, 60), sunY = hor * 0.42, sunR = Math.min(w, h) * 0.075;
-  c.drawCircle(sunX, sunY, sunR * 1.7, fill(pal.night ? '#DCE8FF' : '#FFF3B0', 0.22));
-  c.drawCircle(sunX, sunY, sunR, fill(pal.night ? '#EEF3FF' : '#FFF6C8'));
-  if (!pal.night || pal.place === 5)
-    for (let i = 0; i < 5; i++) {
-      const cw = w * (0.1 + hash(i * 11) * 0.09);
-      const x = pan(((hash(i * 4) * w * 1.6 + clock * (3 + i)) % (w * 1.6)) - w * 0.2, cw * 2), y = hor * (0.18 + hash(i * 6) * 0.4);
-      const white = mix('#FFFFFF', pal.sky[1], 0.25);
-      c.drawOval(rect(x - cw, y - cw * 0.16, cw * 2, cw * 0.4), fill(white, 0.75));
-      c.drawCircle(x - cw * 0.25, y - cw * 0.12, cw * 0.36, fill(white, 0.75));
-      c.drawCircle(x + cw * 0.3, y - cw * 0.05, cw * 0.27, fill(white, 0.75));
-    }
-  // hills, pyramids, towers on the horizon
-  const farCol = mix(pal.ground, pal.fog, 0.55);
-  for (let i = 0; i < 9; i++) {
-    const wd = w * (0.16 + hash(i * 3) * 0.16);
-    const x = pan((i / 9) * (w * 1.3), wd);
-    const ht = hor * (0.16 + hash(i * 7) * 0.26);
-    const pb = Skia.PathBuilder.Make();
-    if (pal.place === 7 || pal.place === 1) {
-      const bw = wd * 0.5;
-      c.drawRect(rect(x - bw / 2, hor - ht * 1.2, bw, ht * 1.2 + 2), fill(farCol));
-      if (pal.night) for (let q = 0; q < 8; q++) if (hash(i * 9 + q) < 0.6) c.drawRect(rect(x - bw / 2 + 4 + (q % 3) * (bw / 3.4), hor - ht * 1.1 + Math.floor(q / 3) * ht * 0.32, bw * 0.13, ht * 0.12), fill(q % 2 ? pal.glow : '#FFE9A0', 0.8));
-    } else {
-      pb.moveTo(x - wd, hor + 2);
-      if (pal.place === 0 || pal.place === 6) pb.lineTo(x - wd * 0.6, hor - ht * 0.7);
-      pb.lineTo(x, hor - ht);
-      if (pal.place === 0 || pal.place === 6) pb.lineTo(x + wd * 0.6, hor - ht * 0.6);
-      pb.lineTo(x + wd, hor + 2);
-      pb.close();
-      c.drawPath(pb.build(), fill(farCol));
-    }
-  }
-  c.drawRect(rect(0, hor, w, h - hor), grad(hor, hor + (h - hor) * 0.5, mix(pal.ground, pal.fog, 0.6), pal.ground));
-  if (pal.place === 5) for (let i = 0; i < 12; i++) c.drawOval(rect(pan(hash(i * 5) * w * 1.2, 80) - 50, hor + 12 + (h - hor) * hash(i + 3) * 0.8, 110 + hash(i) * 80, 26 + hash(i + 1) * 16), fill('#FFFFFF', 0.5));
+  const pan = sky(c, w, h, hor, pal, v.lowFx, world);
+  const tall = cam.f * cam.up;
+  unit(c, 0, hor, w, tall, () => c.drawRect(rect(0, 0, 1, (h - hor) / tall + 0.01), groundPaint(pal.ground, pal.fog)));
+  if (pal.place === 5) for (let i = 0; i < 9; i++) unit(c, pan(hash(i * 5) * w * 1.2, 90), hor + 6 + (h - hor) * hash(i + 3) * 0.7, 80 + hash(i) * 60, 26 + hash(i + 1) * 20, () => c.drawPath(cloudShape(i), downPaint(['#FFFFFF', '#BFDDF6'], 0.75)));
+  else if (!v.lowFx)
+    // lighter and darker patches: grass, sand and snow are never one colour
+    for (let i = Math.floor(r.z / 8); i < r.z / 8 + 5; i++)
+      for (const side of [-1, 1]) {
+        const p = spot(i * 8 + hash(i + side) * 5, side * (6 + hash(i * 3 + side) * 5), 0);
+        if (p) glow(c, p.x, p.y, 3.4 * p.k, i & 1 ? darker(pal.ground, 0.5) : lighter(pal.ground, 0.4), 0.4 * (1 - fogOf(p.d)), 3.4 * p.k * Math.min(0.5, cam.up / p.d));
+      }
 
   // ---- the path itself ----
   const from = r.z - 7, to = Math.min(r.z + (v.lowFx ? 58 : VIEW), r.lv.finish + 24);
@@ -390,7 +453,7 @@ function paint(c: SkCanvas, r: Run, v: View3, lk: Look) {
     const s = list[i];
     const end = list[i + 1]?.z0 ?? Infinity;
     if (s.z0 > to || end + 3 < from) continue;
-    road(c, s, Math.max(from, s.z0 - 3), Math.min(to, end + 3), pal, i > 0 ? s.z0 : -Infinity);
+    road(c, s, Math.max(from, s.z0 - 3), Math.min(to, end + 3), pal, i > 0 ? s.z0 : -Infinity, r.z, v.lowFx);
   }
 
   // ---- everything standing on it, far things first ----
@@ -417,7 +480,12 @@ function paint(c: SkCanvas, r: Run, v: View3, lk: Look) {
     for (const side of [-1, 1]) {
       const z = i * every + hash(i * 2 + side) * 2;
       if (turnZ.some((t) => Math.abs(t - z) < 7.5)) continue;
-      items.push({ z, f: () => scenery(c, z, side, i * 2 + (side > 0 ? 1 : 0), pal) });
+      items.push({ z, f: () => scenery(c, z, side, i * 2 + (side > 0 ? 1 : 0), pal, v.lowFx) });
+    }
+  if (!v.lowFx)
+    for (let i = Math.floor((r.z - 3) / 3.3); i * 3.3 < r.z + 26; i++) {
+      const side = i & 1 ? 1 : -1, z = i * 3.3;
+      if (!turnZ.some((t) => Math.abs(t - z) < 7.5)) items.push({ z, f: () => litter(c, z, side, i, pal) });
     }
   for (let i = r.firstPick; i < r.lv.picks.length; i++) {
     const p = r.lv.picks[i];
@@ -428,7 +496,7 @@ function paint(c: SkCanvas, r: Run, v: View3, lk: Look) {
   }
   if (Number.isFinite(r.lv.finish)) items.push({ z: r.lv.finish, f: () => gate(c, r.lv.finish, pal) });
   if (v.flagZ && v.flagZ > r.z - 3 && v.flagZ < to) items.push({ z: v.flagZ, f: () => flag(c, v.flagZ!) });
-  if (r.lv.boss && !r.won) items.push({ z: r.z + 26, f: () => giant(c, r, pal) });
+  if (r.lv.boss && !r.won) items.push({ z: r.z + 26, f: () => giant(c, r) });
   items.push({ z: r.z, f: () => heroArt(c, r, hero, lk) });
   for (const b of bits) items.push({ z: b.z, f: () => bit(c, b) });
   items.sort((a, b) => b.z - a.z);
@@ -437,26 +505,22 @@ function paint(c: SkCanvas, r: Run, v: View3, lk: Look) {
     // an orb arcs from the hero to the giant's chest
     const s = spot(r.z + 1 + t.t * 25, r.x * (1 - t.t), 1.2 + Math.sin(t.t * Math.PI) * 3 + t.t * 3);
     if (s) {
-      c.drawCircle(s.x, s.y, s.k * 0.7, fill('#7CF2FF', 0.35));
-      c.drawCircle(s.x, s.y, s.k * 0.4, fill('#FFFFFF'));
+      glow(c, s.x, s.y, s.k * 1.6, '#7CF2FF', 0.8);
+      c.drawCircle(s.x, s.y, s.k * 0.35, fill('#FFFFFF'));
     }
   }
 
   // ---- moods ----
   if (r.lv.beast && !r.won) beast(c, r, v);
   if (zoneAt(r, 'dark')) {
-    const s = Math.max(w, h) * 0.0042;
-    c.save();
-    c.translate(w / 2, h * (h > w ? 0.5 : 0.52));
-    c.scale(s, s);
-    c.drawRect(rect(-400, -400, 800, 800), hole());
-    c.restore();
-  }
+    const s = Math.max(w, h) * 0.42;
+    unit(c, w / 2, h * (h > w ? 0.5 : 0.52), s, s, () => c.drawRect(rect(-4, -4, 8, 8), tunnelPaint()));
+  } else unit(c, w / 2, h * 0.52, w * 0.78, h * 0.74, () => c.drawRect(rect(-1, -1, 2, 2), cornerPaint()));
   if (zoneAt(r, 'cursed')) {
     c.drawRect(rect(0, 0, w, h), fill('#7A2BFF', 0.16 + 0.05 * Math.sin(clock * 5)));
     for (let i = 0; i < 10; i++) {
       const a = clock * 0.8 + (i * Math.PI) / 5;
-      c.drawCircle(w / 2 + Math.cos(a) * w * 0.52, h / 2 + Math.sin(a) * h * 0.5, 26 + 8 * Math.sin(clock * 3 + i), fill('#B36BFF', 0.22));
+      glow(c, w / 2 + Math.cos(a) * w * 0.52, h / 2 + Math.sin(a) * h * 0.5, 62 + 14 * Math.sin(clock * 3 + i), '#B36BFF', 0.5);
     }
   }
   const fast = r.lv.tw.includes('rush') || r.fly > 0 || r.vBase > 14;
@@ -469,29 +533,42 @@ function paint(c: SkCanvas, r: Run, v: View3, lk: Look) {
   if (r.invuln > 0.9 && r.hits > 0 && r.stumble > 0) c.drawRect(rect(0, 0, w, h), fill('#FF2A2A', 0.3 * (r.stumble / 0.7)));
 }
 
-function road(c: SkCanvas, s: Street, z0: number, z1: number, pal: Pal, cornerZ: number) {
+function road(c: SkCanvas, s: Street, z0: number, z1: number, pal: Pal, cornerZ: number, heroZ: number, lowFx: boolean) {
   const W = LW * 1.5;
   const a = cornerZ === -Infinity ? z0 : Math.max(z0, cornerZ - W);
-  // kerbs and the thickness of the floor
-  poly(c, s, [a, -W - 0.45, 0, z1, -W - 0.45, 0, z1, W + 0.45, 0, a, W + 0.45, 0], pal.edge);
-  poly(c, s, [a, -W, 0, z1, -W, 0, z1, W, 0, a, W, 0], pal.road);
-  const tiles = Skia.PathBuilder.Make();
-  let any = false;
+  // kerbs, then the floor lying a little lower between them
+  ground(c, s, [flat(a, z1, -W - 0.45, W + 0.45)], pal.edge);
+  ground(c, s, [flat(a, z1, -W, W)], pal.road);
+  const tiles: number[][] = [], gaps: number[][] = [];
   const step = 3;
   for (let i = Math.floor(a / step); i * step < z1; i++) {
-    for (let l = -1; l <= 1; l++) {
-      if ((i + l) & 1) continue;
-      const q0 = Math.max(a, i * step), q1 = Math.min(z1, (i + 1) * step);
-      if (q1 <= q0) continue;
-      any = addPoly(tiles, s, [q0, l * LW - 1, 0, q1, l * LW - 1, 0, q1, l * LW + 1, 0, q0, l * LW + 1, 0]) || any;
-    }
+    const q0 = Math.max(a, i * step), q1 = Math.min(z1, (i + 1) * step);
+    if (q1 <= q0) continue;
+    for (let l = -1; l <= 1; l++) if (!((i + l) & 1)) tiles.push(flat(q0, q1, l * LW - 1, l * LW + 1));
+    if (i * step >= a && i * step < heroZ + 34) gaps.push(flat(i * step, i * step + 0.05, -W, W));
   }
-  if (any) c.drawPath(tiles.build(), fill(pal.tile));
+  if (tiles.length) ground(c, s, tiles, pal.tile, 0.75);
   if (pal.place === 1 || pal.place === 7) {
-    const lines = Skia.PathBuilder.Make();
-    let some = false;
-    for (let l = -1; l <= 1; l++) for (const e of [-0.6, 0.6]) some = addPoly(lines, s, [a, l * LW + e - 0.05, 0.02, z1, l * LW + e - 0.05, 0.02, z1, l * LW + e + 0.05, 0.02, a, l * LW + e + 0.05, 0.02]) || some;
-    if (some) c.drawPath(lines.build(), fill(pal.place === 1 ? '#C9CED6' : pal.glow, 0.8));
+    const rails: number[][] = [];
+    for (let l = -1; l <= 1; l++) for (const e of [-0.6, 0.6]) rails.push(flat(a, z1, l * LW + e - 0.05, l * LW + e + 0.05, 0.02));
+    if (pal.place === 1) ground(c, s, rails.map((p) => p.map((n, i) => (i % 3 === 1 ? n + 0.07 : n))), '#2A2622', 0.6);
+    ground(c, s, rails, pal.place === 1 ? '#D5DAE2' : pal.glow, 0.9);
+  }
+  if (lowFx) return;
+  // joints between the slabs, and the shade of the left kerb
+  const end = Math.min(z1, heroZ + 34);
+  if (end > a) {
+    gaps.push(flat(a, end, -1.02, -0.98), flat(a, end, 0.98, 1.02));
+    ground(c, s, gaps, mix(pal.tile, '#000000', 0.55), 0.6);
+    // chips and stains, so the stones look walked on for a thousand years
+    const chips: number[][] = [], worn: number[][] = [];
+    for (let i = Math.floor(a / 1.1); i * 1.1 < Math.min(end, heroZ + 18); i++) {
+      const z = i * 1.1, x = (hash(i * 1.9) - 0.5) * (W * 2 - 0.8), l = 0.08 + hash(i * 3.1) * 0.22, e = 0.05 + hash(i * 4.3) * 0.16;
+      if (z > a) (i & 1 ? chips : worn).push([z, x - e, 0, z + l * 0.6, x - e * 0.3, 0, z + l, x + e * 0.7, 0, z + l * 0.4, x + e, 0, z - l * 0.3, x + e * 0.4, 0]);
+    }
+    if (chips.length) ground(c, s, chips, mix(pal.tile, '#000000', 0.5), 0.4);
+    if (worn.length) ground(c, s, worn, lighter(pal.road, 0.6), 0.4);
+    ground(c, s, [flat(a, z1, -W, -W + 0.28)], '#0A0818', 0.32);
   }
 }
 
@@ -507,46 +584,59 @@ function pit(c: SkCanvas, r: Run, o: Ob, pal: Pal) {
     const z0 = o.z, z1 = o.z + o.len;
     if (!open) {
       // cracked and trembling: this floor is about to go
-      poly(c, s, [z0, x0, 0.01, z1, x0, 0.01, z1, x1, 0.01, z0, x1, 0.01], '#FF5A3C', 0.35 + 0.2 * Math.sin(clock * 10));
+      poly(c, s, flat(z0, z1, x0, x1, 0.01), '#FF5A3C', 0.35 + 0.2 * Math.sin(clock * 10));
+      const cracks: number[][] = [];
       for (let q = 0; q < 5; q++) {
-        const za = z0 + (o.len * q) / 5;
-        poly(c, s, [za, x0 + 0.2, 0.02, za + 0.5, (x0 + x1) / 2, 0.02, za + 0.7, (x0 + x1) / 2, 0.02, za + 0.25, x0 + 0.2, 0.02], '#2A1A14', 0.8);
+        const za = z0 + (o.len * q) / 5, m = (x0 + x1) / 2;
+        cracks.push([za, x0 + 0.2, 0.02, za + 0.5, m, 0.02, za + 0.7, m, 0.02, za + 0.25, x0 + 0.2, 0.02], [za + 0.5, m, 0.02, za + 0.2, x1 - 0.2, 0.02, za + 0.4, x1 - 0.2, 0.02, za + 0.7, m, 0.02]);
       }
+      polys(c, s, cracks, '#1C100C', 0.85);
       continue;
     }
-    poly(c, s, [z0, x0, 0.01, z1, x0, 0.01, z1, x1, 0.01, z0, x1, 0.01], pal.pit);
-    // the far inner wall gives the hole its depth
-    poly(c, s, [z1, x0, 0.01, z1, x1, 0.01, z1, x1, -1.6, z1, x0, -1.6], mix(pal.pit, pal.stone2, 0.55));
-    poly(c, s, [z0 - 0.18, x0, 0.02, z0, x0, 0.02, z0, x1, 0.02, z0 - 0.18, x1, 0.02], '#FFFFFF', 0.55);
+    // looking down into the hole: dark at the near edge, a little light on the walls far down
+    look(s, z0, (x0 + x1) / 2);
+    const near = P.d;
+    const hot = pal.place === 4;
+    face(c, s, flat(z0, z1, x0, x1, 0.01), hot ? '#FFB02A' : mix(pal.pit, pal.stone2, 0.25), hot ? '#E03A0A' : darker(pal.pit, 0.5));
+    // the walls inside give the hole its depth; they never reach past the near edge
+    const deep = near > 0.5 ? Math.min(1.7, (cam.up * (z1 - z0) * 0.95) / near) : 1.7;
+    const wall = hazy(pal.stone2, Math.max(0, near));
+    face(c, s, [z1, x0, 0.01, z1, x1, 0.01, z1, x1, -deep, z1, x0, -deep], wall, hot ? '#FF7A1A' : darker(pal.pit, 0.2));
+    if (x0 < 0) poly(c, s, [z0, x0, 0.01, z1, x0, 0.01, z1, x0, -deep], darker(wall, 0.45), 0.9);
+    if (x1 > 0) poly(c, s, [z0, x1, 0.01, z1, x1, 0.01, z1, x1, -deep], lighter(wall, 0.1), 0.9);
+    // the bright broken edge you jump from
+    poly(c, s, flat(z0 - 0.2, z0, x0, x1, 0.02), '#FFFFFF', 0.6);
+    if (hot) {
+      const p = spot((z0 + z1) / 2, (x0 + x1) / 2, 0);
+      if (p) glow(c, p.x, p.y, (x1 - x0) * 0.8 * p.k, '#FF9A2A', 0.45 + 0.1 * Math.sin(clock * 4), (x1 - x0) * 0.35 * p.k);
+    }
   }
 }
 function padArt(c: SkCanvas, o: Ob, used: boolean, pal: Pal) {
   const s = streetAt(o.z);
   const x = o.lane * LW;
+  cast(c, s, o.z, o.z + o.len, x - 0.85, x + 0.85, 0.5);
   box(c, s, o.z, o.z + o.len, x - 0.85, x + 0.85, 0, used ? 0.08 : 0.28, '#D8344E', '#FF6A7E');
   const p = 0.5 + 0.5 * Math.sin(clock * 8);
-  for (const e of [0.2, 0.6]) poly(c, s, [o.z + e, x - 0.5, 0.3, o.z + e + 0.35, x, 0.3, o.z + e, x + 0.5, 0.3, o.z + e + 0.18, x, 0.3], '#FFFFFF', 0.6 + 0.4 * p);
-  if (!used) poly(c, s, [o.z + 0.5, x - 0.06, 0.3, o.z + 0.5, x + 0.06, 0.3, o.z + 0.5, x + 0.5, 3, o.z + 0.5, x - 0.5, 3], pal.glow, 0.18 + 0.12 * p);
-}
-
-function shadow(c: SkCanvas, z: number, x: number, rad: number, a = 0.28, y = 0.01) {
-  const s = spot(z, x, y);
-  if (s) c.drawOval(rect(s.x - rad * s.k, s.y - rad * s.k * 0.28, rad * 2 * s.k, rad * s.k * 0.56), fill('#000000', a));
+  polys(c, s, [0.2, 0.6].map((e) => [o.z + e, x - 0.5, 0.3, o.z + e + 0.35, x, 0.3, o.z + e, x + 0.5, 0.3, o.z + e + 0.18, x, 0.3]), '#FFFFFF', 0.6 + 0.4 * p);
+  if (!used) face(c, s, [o.z + 0.5, x - 0.4, 0.3, o.z + 0.5, x + 0.4, 0.3, o.z + 0.5, x + 0.9, 3, o.z + 0.5, x - 0.9, 3], pal.glow + '00', pal.glow + 'FF', 0.45 + 0.2 * p);
 }
 
 function rampArt(c: SkCanvas, o: Ob, pal: Pal) {
   const s = streetAt(o.z), z = o.z, x = o.lane * LW;
   look(s, z, x);
   if (P.d > VIEW + 10) return;
-  const under = mix(pal.wagon, '#000000', 0.45);
+  const d = Math.max(0, P.d), under = darker(pal.wagon, 0.5);
+  cast(c, s, z - RAMP, z, x - 0.95, x + 0.95, 1.2);
   poly(c, s, [z, x - 0.95, 0, z, x - 0.95, ROOF, z - RAMP, x - 0.95, 0], under);
   poly(c, s, [z, x + 0.95, 0, z, x + 0.95, ROOF, z - RAMP, x + 0.95, 0], under);
-  look(s, z, x);
-  poly(c, s, [z - RAMP, x - 0.95, 0, z, x - 0.95, ROOF, z, x + 0.95, ROOF, z - RAMP, x + 0.95, 0], hazy('#E8D9B0', Math.max(0, P.d)));
+  face(c, s, [z - RAMP, x - 0.95, 0, z, x - 0.95, ROOF, z, x + 0.95, ROOF, z - RAMP, x + 0.95, 0], hazy('#FBF0CC', d), hazy('#B79C66', d));
+  const arrows: number[][] = [];
   for (let q = 0; q < 3; q++) {
     const a = 0.5 + q * 0.85, ya = (ROOF * a) / RAMP, yb = (ROOF * (a + 0.4)) / RAMP;
-    poly(c, s, [z - RAMP + a, x - 0.55, ya + 0.02, z - RAMP + a + 0.4, x, yb + 0.02, z - RAMP + a, x + 0.55, ya + 0.02, z - RAMP + a + 0.18, x, (ya + yb) / 2 + 0.02], '#F08A1D');
+    arrows.push([z - RAMP + a, x - 0.55, ya + 0.02, z - RAMP + a + 0.4, x, yb + 0.02, z - RAMP + a, x + 0.55, ya + 0.02, z - RAMP + a + 0.18, x, (ya + yb) / 2 + 0.02]);
   }
+  polys(c, s, arrows, '#E8780E');
 }
 function wagonSlice(c: SkCanvas, o: Ob, z0: number, z1: number, pal: Pal) {
   const s = streetAt(o.z), x = o.lane * LW;
@@ -554,16 +644,34 @@ function wagonSlice(c: SkCanvas, o: Ob, z0: number, z1: number, pal: Pal) {
   const d = P.d;
   if (d < -5 || d > VIEW + 10) return;
   const first = z0 === o.z;
-  box(c, s, z0, z1, x - 0.95, x + 0.95, 0.2, ROOF, pal.wagon, mix(pal.wagon, '#FFFFFF', 0.35), !first);
-  // a rib on every slice shows how fast you run along the roof
-  if (d < 45) poly(c, s, [z0 + 1.8, x - 0.95, ROOF + 0.01, z0 + 2, x - 0.95, ROOF + 0.01, z0 + 2, x + 0.95, ROOF + 0.01, z0 + 1.8, x + 0.95, ROOF + 0.01], '#000000', 0.18);
+  if (d < 45) cast(c, s, z0, z1 - 0.3, x - 0.95, x + 0.95, ROOF);
+  box(c, s, z0, z1, x - 0.95, x + 0.95, 0.2, ROOF, pal.wagon, lighter(pal.wagon, 0.42), !first);
+  if (d < 45) {
+    // ribs show how fast you run along the roof; the bright rails show where it ends
+    polys(c, s, [flat(z0 + 1.8, z0 + 2, x - 0.95, x + 0.95, ROOF + 0.01), flat(z0 + 3.8, Math.min(z1, z0 + 4), x - 0.95, x + 0.95, ROOF + 0.01)], '#0A0818', 0.26);
+    polys(c, s, [flat(z0, z1, x - 0.95, x - 0.86, ROOF + 0.02), flat(z0, z1, x + 0.86, x + 0.95, ROOF + 0.02)], '#FFFFFF', 0.4);
+    // windows along the side you can see
+    const side = (cam.X - s.X) * s.fy - (cam.Y - s.Y) * s.fx < x ? x - 0.96 : x + 0.96;
+    polys(c, s, [[z0 + 0.4, side, 1.1, z0 + 1.7, side, 1.1, z0 + 1.7, side, 1.6, z0 + 0.4, side, 1.6], [z0 + 2.2, side, 1.1, z0 + 3.5, side, 1.1, z0 + 3.5, side, 1.6, z0 + 2.2, side, 1.6]], pal.night ? '#FFE3A0' : '#CFEFFF', 0.7);
+  }
   if (!first || o.ramp || d > 42) return;
   const z = z0;
-  panel(c, s, z - 0.01, x - 0.7, x + 0.7, 1.05, 1.6, '#BFE8FF', 0.85);
-  panel(c, s, z - 0.01, x - 0.04, x + 0.04, 1.05, 1.6, mix(pal.wagon, '#000000', 0.4));
-  panel(c, s, z - 0.02, x - 0.8, x - 0.5, 0.45, 0.7, '#FFE45C');
-  panel(c, s, z - 0.02, x + 0.5, x + 0.8, 0.45, 0.7, '#FFE45C');
-  panel(c, s, z - 0.01, x - 0.95, x + 0.95, 0.2, 0.34, '#22242C');
+  panel(c, s, z - 0.01, x - 0.76, x + 0.76, 0.99, 1.66, darker(pal.wagon, 0.6));
+  face(c, s, [z - 0.02, x - 0.7, 1.05, z - 0.02, x + 0.7, 1.05, z - 0.02, x + 0.7, 1.6, z - 0.02, x - 0.7, 1.6], '#F2FBFF', '#5C9CC8');
+  poly(c, s, [z - 0.03, x - 0.45, 1.05, z - 0.03, x - 0.2, 1.05, z - 0.03, x + 0.1, 1.6, z - 0.03, x - 0.15, 1.6], '#FFFFFF', 0.5);
+  panels(c, s, z - 0.03, [[x - 0.04, x + 0.04, 1.05, 1.6], [x - 0.95, x + 0.95, 0.2, 0.36], [x - 0.82, x - 0.48, 0.42, 0.74], [x + 0.48, x + 0.82, 0.42, 0.74]], '#1C1D28');
+  for (const e of [-0.65, 0.65]) {
+    const p = spot(z - 0.05, x + e, 0.58, s);
+    if (!p) continue;
+    glow(c, p.x, p.y, p.k * 0.55, '#FFE48A', 0.75);
+    c.drawCircle(p.x, p.y, p.k * 0.13, fill('#FFFDF0'));
+  }
+}
+
+/** A stone or a clump of leaves standing on a street. */
+function blob(c: SkCanvas, st: Street, z: number, x: number, y: number, rad: number, hex: string, path = rock(0), a = 1) {
+  const p = spot(z, x, y, st);
+  if (p) unit(c, p.x, p.y, rad * p.k, rad * p.k, () => c.drawPath(path, ballPaint(hazy(hex, p.d), a)));
 }
 
 function obstacle(c: SkCanvas, r: Run, i: number, o: Ob, pal: Pal) {
@@ -572,92 +680,128 @@ function obstacle(c: SkCanvas, r: Run, i: number, o: Ob, pal: Pal) {
   const x = r.cx[i] * LW;
   look(s, z, x);
   if (P.d < -o.len - 1 || P.d > VIEW + 10) return;
-  const near = P.d < 42; // small details only when they can be seen
+  const d = Math.max(0, P.d);
+  const near = d < (simple ? 24 : 42); // small details only when they can be seen
   if (o.k === 'low') {
+    cast(c, s, z + 0.1, z + 0.6, x - 0.95, x + 0.95, 0.8);
     if (pal.place === 1 || pal.place === 7) {
-      // a striped barrier
+      // a striped barrier with a warning lamp
       box(c, s, z + 0.1, z + 0.4, x - 0.85, x - 0.7, 0, 0.8, '#5A5F6B');
       box(c, s, z + 0.1, z + 0.4, x + 0.7, x + 0.85, 0, 0.8, '#5A5F6B');
       box(c, s, z, z + 0.3, x - 0.95, x + 0.95, 0.35, 0.8, '#FFFFFF');
-      if (near) for (let q = 0; q < 4; q++) panel(c, s, z - 0.01, x - 0.9 + q * 0.48, x - 0.68 + q * 0.48, 0.36, 0.79, '#E5383B');
-    } else {
-      // a fallen log or column
-      box(c, s, z, z + 0.6, x - 0.98, x + 0.98, 0, 0.7, pal.place === 3 || pal.place === 5 || pal.place === 6 ? pal.stone : pal.wood);
       if (near) {
-        panel(c, s, z - 0.01, x - 0.98, x + 0.98, 0.42, 0.5, mix(pal.wood, '#000000', 0.35), 0.6);
-        panel(c, s, z - 0.01, x - 0.6, x - 0.2, 0.55, 0.78, pal.plant);
-        panel(c, s, z - 0.01, x + 0.3, x + 0.55, 0.5, 0.76, pal.plant);
+        polys(c, s, [0, 1, 2, 3].map((q) => { const e = x - 0.93 + q * 0.48; return [z - 0.01, e, 0.36, z - 0.01, e + 0.22, 0.36, z - 0.01, e + 0.36, 0.79, z - 0.01, e + 0.14, 0.79]; }), '#D92B30');
+        const p = spot(z + 0.1, x, 0.92, s);
+        if (p) {
+          if (Math.sin(clock * 9 + i) > 0) glow(c, p.x, p.y, p.k * 0.6, '#FF9A2A', 0.8);
+          ball(c, p.x, p.y, p.k * 0.12, '#FFA62A');
+        }
+      }
+    } else {
+      // a fallen log, or a fallen stone column
+      const stone = pal.place === 3 || pal.place === 5 || pal.place === 6;
+      const a = spot(z + 0.2, x - 0.64, 0.36, s), b = spot(z + 0.2, x + 0.64, 0.36, s);
+      if (!a || !b) return;
+      const hex = hazy(stone ? pal.stone : pal.wood, d), rad = 0.38 * a.k;
+      tube(c, a.x, a.y, b.x, b.y, rad, rad, hex);
+      if (near) {
+        const lines: Rect4[] = stone ? [[x - 0.75, x + 0.75, 0.5, 0.53], [x - 0.8, x + 0.8, 0.34, 0.37], [x - 0.75, x + 0.75, 0.18, 0.21]] : [[x - 0.7, x - 0.1, 0.52, 0.55], [x + 0.05, x + 0.75, 0.42, 0.45], [x - 0.8, x + 0.2, 0.28, 0.31], [x + 0.3, x + 0.8, 0.17, 0.2]];
+        panels(c, s, z - 0.15, lines, darker(hex, 0.7), 0.6);
+        // the sawn end with its rings
+        const e = x > 0 ? a : b, q = x > 0 ? -1 : 1;
+        unit(c, e.x + q * rad * 0.62, e.y, rad * 0.42, rad * 0.9, () => {
+          c.drawCircle(0, 0, 1, ballPaint(lighter(hex, 0.4)));
+          c.drawCircle(0, 0, 0.55, stroke(darker(hex, 0.3), 0.12));
+        });
+        if (!stone) {
+          blob(c, s, z, x - 0.35, 0.68, 0.24, pal.plant, leaves(1));
+          blob(c, s, z, x + 0.42, 0.66, 0.2, pal.plant, leaves(2));
+        }
       }
     }
   } else if (o.k === 'beam') {
+    cast(c, s, z + 0.1, z + 0.5, x - 0.98, x + 0.98, 2.2, 0.24);
     box(c, s, z + 0.1, z + 0.5, x - 0.98, x - 0.78, 0, 2.3, pal.stone2);
     box(c, s, z + 0.1, z + 0.5, x + 0.78, x + 0.98, 0, 2.3, pal.stone2);
     box(c, s, z, z + 0.6, x - 1, x + 1, 1.12, 2.1, pal.stone);
     if (near) {
+      seams(c, s, z - 0.01, x - 1, x + 1, 1.25, 2.1, 2, 3);
       // a glowing arrow says: go under
-      panel(c, s, z - 0.01, x - 0.95, x + 0.95, 1.13, 1.25, '#FFCF4A');
-      poly(c, s, [z - 0.02, x - 0.35, 1.85, z - 0.02, x + 0.35, 1.85, z - 0.02, x, 1.4], '#FFCF4A');
+      const p = spot(z, x, 1.6, s);
+      if (p) glow(c, p.x, p.y, p.k * 0.75, '#FFB52A', 0.55 + 0.15 * Math.sin(clock * 6));
+      polys(c, s, [[z - 0.02, x - 0.95, 1.13, z - 0.02, x + 0.95, 1.13, z - 0.02, x + 0.95, 1.25, z - 0.02, x - 0.95, 1.25], [z - 0.02, x - 0.35, 1.85, z - 0.02, x + 0.35, 1.85, z - 0.02, x, 1.4]], '#FFD35A');
     }
   } else if (o.k === 'wall') {
     const t = i % 3;
+    cast(c, s, z, z + 1, x - 0.95, x + 0.95, 2.4);
     if (pal.place === 1) {
-      // crates
+      // crates made of planks
       box(c, s, z, z + 1, x - 0.95, x + 0.95, 0, 1.3, pal.wood);
       box(c, s, z + 0.1, z + 0.9, x - 0.7, x + 0.6, 1.3, 2.4, pal.wood);
       if (near) {
-        panel(c, s, z - 0.01, x - 0.85, x + 0.85, 0.15, 0.3, '#6B4312', 0.8);
-        panel(c, s, z - 0.01, x - 0.85, x + 0.85, 1, 1.15, '#6B4312', 0.8);
-        panel(c, s, z - 0.01, x - 0.1, x + 0.1, 0.3, 1, '#6B4312', 0.5);
+        panels(c, s, z - 0.01, [[x - 0.95, x + 0.95, 0.42, 0.45], [x - 0.95, x + 0.95, 0.86, 0.89]], '#1E1206', 0.7);
+        panels(c, s, z - 0.02, [[x - 0.95, x - 0.75, 0, 1.3], [x + 0.75, x + 0.95, 0, 1.3], [x - 0.75, x + 0.75, 1.12, 1.3], [x - 0.75, x + 0.75, 0, 0.18]], lighter(pal.wood, 0.25));
+        polys(c, s, [[z - 0.02, x - 0.75, 0.18, z - 0.02, x - 0.5, 0.18, z - 0.02, x + 0.75, 1.12, z - 0.02, x + 0.5, 1.12]], darker(pal.wood, 0.25));
+        panels(c, s, z + 0.08, [[x - 0.7, x - 0.55, 1.3, 2.4], [x + 0.45, x + 0.6, 1.3, 2.4], [x - 0.55, x + 0.45, 2.25, 2.4]], lighter(pal.wood, 0.25));
       }
     } else {
       // a carved guardian stone with glowing eyes
+      const top = t === 1 ? 2.2 : 2.6, f = z + 0.04;
       box(c, s, z, z + 1, x - 0.95, x + 0.95, 0, 0.4, pal.stone2);
-      box(c, s, z + 0.05, z + 0.95, x - 0.82, x + 0.82, 0.4, t === 1 ? 2.2 : 2.6, pal.stone);
+      box(c, s, z + 0.05, z + 0.95, x - 0.82, x + 0.82, 0.4, top, pal.stone);
       if (near) {
-        panel(c, s, z + 0.03, x - 0.55, x - 0.18, 1.55, 1.85, '#1A1A22');
-        panel(c, s, z + 0.03, x + 0.18, x + 0.55, 1.55, 1.85, '#1A1A22');
-        panel(c, s, z + 0.02, x - 0.45, x - 0.28, 1.62, 1.78, pal.glow);
-        panel(c, s, z + 0.02, x + 0.28, x + 0.45, 1.62, 1.78, pal.glow);
-        if (t === 0) panel(c, s, z + 0.03, x - 0.5, x + 0.5, 0.85, 1.1, '#1A1A22');
-        else for (let q = -1; q <= 1; q++) panel(c, s, z + 0.03, x + q * 0.32 - 0.1, x + q * 0.32 + 0.1, 0.8, 1.15, '#1A1A22');
+        const dark = darker(pal.stone2, 0.75);
+        // brow, nose and cheeks catch the light; eyes and mouth are cut into the stone
+        panels(c, s, f, [[x - 0.6, x - 0.14, 1.48, 1.88], [x + 0.14, x + 0.6, 1.48, 1.88], [x - 0.52, x + 0.52, 0.72, 1.12]], dark);
+        face(c, s, [f - 0.01, x - 0.72, 1.88, f - 0.01, x + 0.72, 1.88, f - 0.01, x + 0.62, 2.08, f - 0.01, x - 0.62, 2.08], lighter(pal.stone, 0.45), pal.stone);
+        face(c, s, [f - 0.01, x - 0.16, 1.2, f - 0.01, x + 0.16, 1.2, f - 0.01, x + 0.09, 1.88, f - 0.01, x - 0.09, 1.88], lighter(pal.stone, 0.4), darker(pal.stone, 0.25));
+        panels(c, s, f - 0.02, t === 0 ? [[x - 0.4, x - 0.2, 0.92, 1.12], [x + 0.2, x + 0.4, 0.92, 1.12], [x - 0.1, x + 0.1, 0.72, 0.9]] : [-1, 0, 1].map((q): Rect4 => [x + q * 0.32 - 0.12, x + q * 0.32 + 0.12, 0.76, 1.08]), lighter(pal.stone, 0.3));
+        for (const e of [-0.37, 0.37]) {
+          const p = spot(f - 0.02, x + e, 1.68, s);
+          if (!p) continue;
+          glow(c, p.x, p.y, p.k * 0.42, pal.glow, 0.7 + 0.2 * Math.sin(clock * 4 + i));
+          c.drawCircle(p.x, p.y, p.k * 0.09, fill('#FFFFFF'));
+        }
+        if (pal.place === 0) for (const e of [-0.55, 0.15]) blob(c, s, z, x + e, top + 0.02, 0.32, pal.plant, leaves(i + (e > 0 ? 1 : 0)));
+        else if (pal.place === 3) blob(c, s, z, x - 0.2, top + 0.02, 0.5, '#F2F9FF', leaves(i));
       }
     }
   } else if (o.k === 'roller') {
-    shadow(c, z, x, 0.9);
+    shadow(c, z, x, 1.05, 0.6);
     const p = spot(z, x, 0.85, s);
     if (!p) return;
-    const rad = 0.85 * p.k;
-    c.drawCircle(p.x, p.y, rad, fill(hazy(pal.stone2, p.d)));
-    c.drawCircle(p.x - rad * 0.12, p.y - rad * 0.14, rad * 0.82, fill(hazy(pal.stone, p.d)));
-    // cracks roll down the front of the stone
-    for (let q = 0; q < 4; q++) {
-      const a = ((clock * 7 + q * 0.8) % 3.2) - 1.6;
-      const yy = Math.sin(a) * rad * 0.8, ww = Math.cos(a) * rad * 0.6;
-      if (ww > 1) c.drawLine(p.x - ww, p.y + yy, p.x + ww * (q % 2 ? 0.5 : 1), p.y + yy + rad * 0.08, stroke('#2A2424', rad * 0.09, 0.55));
-    }
+    const rad = 0.87 * p.k;
+    ball(c, p.x, p.y, rad, hazy(pal.stone, p.d));
+    // cracks and pits roll down the front of the stone
+    if (near)
+      for (let q = 0; q < 5; q++) {
+        const a = ((clock * 7 + q * 0.64) % 3.2) - 1.6;
+        const yy = Math.sin(a) * rad * 0.85, sq = Math.cos(a), xx = p.x + (hash(q * 7) - 0.5) * rad * 1.1 * sq;
+        if (sq < 0.15) continue;
+        if (q % 2) c.drawLine(xx - sq * rad * 0.4, p.y + yy, xx + sq * rad * 0.35, p.y + yy + rad * 0.1, stroke('#120E1C', rad * 0.06, 0.6));
+        else c.drawOval(rect(xx - rad * 0.16, p.y + yy - rad * 0.12 * sq, rad * 0.32, rad * 0.24 * sq), fill('#120E1C', 0.36));
+      }
   } else if (o.k === 'slider') {
-    shadow(c, z + 0.4, x, 1);
+    shadow(c, z + 0.4, x, 1.1, 0.6);
     box(c, s, z, z + 1, x - 0.85, x + 0.85, 0.15, 2.1, '#C22E50');
     if (near) {
-      for (let q = 0; q < 3; q++) panel(c, s, z - 0.01, x - 0.85, x + 0.85, 0.4 + q * 0.6, 0.62 + q * 0.6, '#FFCF4A');
+      for (let q = 0; q < 3; q++) face(c, s, [z - 0.01, x - 0.85, 0.4 + q * 0.6, z - 0.01, x + 0.85, 0.4 + q * 0.6, z - 0.01, x + 0.85, 0.62 + q * 0.6, z - 0.01, x - 0.85, 0.62 + q * 0.6], '#FFE07A', '#C98A1A');
       const dir = o.lane > o.from! ? 1 : -1;
-      for (const e of [-0.35, 0.15]) poly(c, s, [z - 0.02, x + (e - 0.05) * 1.2, 0.75, z - 0.02, x + (e - 0.05) * 1.2 + dir * 0.45, 1.15, z - 0.02, x + (e - 0.05) * 1.2, 1.55], '#FFFFFF');
+      polys(c, s, [-0.35, 0.15].map((e) => [z - 0.02, x + (e - 0.05) * 1.2, 0.75, z - 0.02, x + (e - 0.05) * 1.2 + dir * 0.45, 1.15, z - 0.02, x + (e - 0.05) * 1.2, 1.55]), '#FFFFFF');
     }
   } else if (o.k === 'drop') {
     const t = r.on[i] < 0 ? 0 : Math.min(1, r.on[i] / 0.75);
     const y = 14 * (1 - t * t);
-    // the target on the ground comes first, then the stone
+    // the target on the ground comes first, then the growing shadow, then the stone
     const p = spot(z + 0.5, x, 0.02, s);
     if (p && t < 1) {
       c.drawOval(rect(p.x - p.k, p.y - p.k * 0.3, p.k * 2, p.k * 0.6), fill('#FF2A2A', 0.3 + 0.25 * Math.sin(clock * 16)));
       c.drawOval(rect(p.x - p.k, p.y - p.k * 0.3, p.k * 2, p.k * 0.6), stroke('#FFFFFF', p.k * 0.08, 0.9));
     }
     if (r.on[i] >= 0) {
+      shadow(c, z + 0.4, x, 0.5 + 0.7 * t, 0.7 * t);
       box(c, s, z, z + 1, x - 0.85, x + 0.85, y, y + 1.9, pal.stone2);
-      if (near && y < 1) {
-        panel(c, s, z - 0.01, x - 0.5, x + 0.1, 0.9, 1, '#1A1A22', 0.6);
-        panel(c, s, z - 0.01, x - 0.1, x + 0.6, 0.5, 0.6, '#1A1A22', 0.6);
-      }
+      if (near && y < 5) seams(c, s, z - 0.01, x - 0.85, x + 0.85, y, y + 1.9, 3, 2);
     }
   } else if (o.k === 'turn') {
     // the street ends at a wall; big arrows show which way to go
@@ -665,19 +809,27 @@ function obstacle(c: SkCanvas, r: Run, i: number, o: Ob, pal: Pal) {
     const dir = o.dir === 'R' ? 1 : -1;
     const st = streetAt(o.z - 0.01);
     box(c, st, zz, zz + 1, -4.2, 4.2, 0, 3.4, pal.stone);
-    panel(c, st, zz - 0.01, -4.2, 4.2, 0, 0.35, pal.stone2);
-    const hot = cornerAhead(r) >= 0;
-    const blink = hot ? 0.6 + 0.4 * Math.sin(clock * 18) : 0.9;
-    for (let q = -1; q <= 1; q++) {
-      const x0 = q * 2.1 - dir * 0.5;
-      poly(c, st, [zz - 0.02, x0, 0.8, zz - 0.02, x0 + dir * 0.45, 0.8, zz - 0.02, x0 + dir * 1.25, 1.7, zz - 0.02, x0 + dir * 0.45, 2.6, zz - 0.02, x0, 2.6, zz - 0.02, x0 + dir * 0.8, 1.7], hot ? '#FFE45C' : '#F08A1D', blink);
+    if (near) {
+      seams(c, st, zz - 0.01, -4.2, 4.2, 0.35, 3.4, 4, 7);
+      panel(c, st, zz - 0.02, -4.2, 4.2, 0, 0.35, darker(pal.stone2, 0.3));
+      for (const e of [-3.7, 3.7]) {
+        const p = spot(zz - 0.2, e, 2, st);
+        if (!p) continue;
+        tube(c, p.x, p.y + p.k * 0.5, p.x, p.y, p.k * 0.05, p.k * 0.09, '#6B4526');
+        flame(c, p.x, p.y, p.k * 0.6, e);
+      }
     }
+    const hot = cornerAhead(r) >= 0;
+    const blink = hot ? 0.6 + 0.4 * Math.sin(clock * 18) : 0.95;
+    const arrows = [-1, 0, 1].map((q) => { const x0 = q * 2.1 - dir * 0.5; return [zz - 0.04, x0, 0.8, zz - 0.04, x0 + dir * 0.45, 0.8, zz - 0.04, x0 + dir * 1.25, 1.7, zz - 0.04, x0 + dir * 0.45, 2.6, zz - 0.04, x0, 2.6, zz - 0.04, x0 + dir * 0.8, 1.7]; });
+    if (near) polys(c, st, arrows.map((p) => p.map((n, j) => (j % 3 === 1 ? n + 0.08 : j % 3 === 2 ? n - 0.09 : n))), '#0A0818', 0.5);
+    polys(c, st, arrows, hot ? '#FFE45C' : '#F9962A', blink);
     // the side that stays closed has a wall as well
     box(c, st, o.z - 2.6, o.z + 3.2, dir > 0 ? -4.4 : 3.6, dir > 0 ? -3.6 : 4.4, 0, 2.4, pal.stone2);
   }
 }
 
-function scenery(c: SkCanvas, z: number, side: number, i: number, pal: Pal) {
+function scenery(c: SkCanvas, z: number, side: number, i: number, pal: Pal, lowFx: boolean) {
   const s = streetAt(z);
   const q = hash(i * 3.7);
   const x = side * (4.9 + q * 3.2);
@@ -685,85 +837,153 @@ function scenery(c: SkCanvas, z: number, side: number, i: number, pal: Pal) {
   const d = P.d;
   if (d < -2 || d > VIEW + 8) return;
   const kind = Math.floor(hash(i * 9.1) * 3);
-  if (pal.place !== 5 && d > 1) shadow(c, z, x, 1.5, 0.2 * (1 - fogOf(d)), 0);
+  const near = d < 34 && !lowFx;
+  if (pal.place !== 5 && d > 1 && d < (simple ? 25 : 60)) shadow(c, z, x + 0.5, 1.7, 0.45 * (1 - fogOf(d)), 0);
   const puff = (dx: number, y: number, rad: number, color: string) => {
     const p = spot(z, x + dx, y, s);
-    if (p) c.drawCircle(p.x, p.y, rad * p.k, fill(hazy(color, d)));
+    if (p) ball(c, p.x, p.y, rad * p.k, hazy(color, d));
   };
-  const spike = (dx: number, wd: number, ht: number, color: string) => {
-    poly(c, s, [z, x + dx - wd, 0, z, x + dx, ht, z, x + dx, 0], hazy(color, d));
-    poly(c, s, [z, x + dx + wd, 0, z, x + dx, ht, z, x + dx, 0], mix(hazy(color, d), '#000000', 0.2));
+  const pole = (dx: number, y0: number, dx1: number, y1: number, r0: number, r1: number, color: string) => {
+    const a = spot(z, x + dx, y0, s), b = spot(z, x + dx1, y1, s);
+    if (a && b) tube(c, a.x, a.y, b.x, b.y, r0 * a.k, r1 * a.k, hazy(color, d));
   };
-  const dark = mix(pal.plant, '#000000', 0.25);
+  const spike = (dx: number, wd: number, ht: number, color: string, y0 = 0) => {
+    const h = hazy(color, d);
+    face(c, s, [z, x + dx - wd, y0, z, x + dx, y0 + ht, z, x + dx + wd * 0.18, y0], lighter(h, 0.4), h);
+    face(c, s, [z, x + dx + wd, y0, z, x + dx, y0 + ht, z, x + dx + wd * 0.15, y0], darker(h, 0.24), darker(h, 0.5));
+  };
+  const dark = darker(pal.plant, 0.34);
+  const tree = (ht: number) => {
+    pole(0, 0, 0.1, ht, 0.26, 0.15, '#7A5230');
+    blob(c, s, z, x - 0.85, ht + 0.6, 1.2, dark, leaves(i));
+    blob(c, s, z, x + 0.85, ht + 0.4, 1.25, dark, leaves(i + 1));
+    blob(c, s, z, x - 0.05, ht + 1.35, 1.5, pal.plant, leaves(i + 2));
+    const p = near ? spot(z, x - 0.05, ht + 1.2, s) : null;
+    if (p) {
+      glow(c, p.x - 0.5 * p.k, p.y - 0.6 * p.k, 1.1 * p.k, lighter(pal.plant, 0.55), 0.55);
+      unit(c, p.x, p.y, 1.5 * p.k, 1.35 * p.k, () => c.drawPath(speckles(), fill(lighter(pal.plant, 0.45), 0.4)));
+      unit(c, p.x + 0.1 * p.k, p.y + 0.45 * p.k, 1.75 * p.k, 1.25 * p.k, () => c.drawPath(speckles(), fill(darker(pal.plant, 0.6), 0.35)));
+    }
+  };
   if (pal.place === 0) {
-    if (kind < 2) {
-      box(c, s, z, z + 0.4, x - 0.2, x + 0.2, 0, 2.6 + q * 2, '#6B4526');
-      puff(-0.8, 3.2 + q * 2, 1.2, dark);
-      puff(0.8, 3 + q * 2, 1.2, dark);
-      puff(0, 3.9 + q * 2, 1.5, pal.plant);
-    } else {
-      box(c, s, z, z + 1, x - 0.6, x + 0.6, 0, 1.8 + q * 2.4, pal.stone);
-      puff(0, 1.9 + q * 2.4, 0.5, pal.plant);
+    if (kind < 2) tree(2.6 + q * 2);
+    else {
+      // a broken pillar in the grass
+      const ht = 1.8 + q * 2.4;
+      pole(0, 0.3, 0, ht, 0.55, 0.52, pal.stone);
+      box(c, s, z - 0.5, z + 0.5, x - 0.75, x + 0.75, 0, 0.35, pal.stone2);
+      if (near) panels(c, s, z - 0.5, [-0.28, 0, 0.28].map((e): Rect4 => [x + e - 0.03, x + e + 0.03, 0.4, ht - 0.1]), '#0C0A18', 0.35);
+      blob(c, s, z, x - 0.1, ht + 0.25, 0.55, pal.plant, leaves(i));
     }
   } else if (pal.place === 1) {
     if (kind === 0) {
-      box(c, s, z, z + 0.2, x - 0.1, x + 0.1, 0, 5.4, '#5A5F6B');
-      box(c, s, z, z + 0.2, side > 0 ? x - 1.6 : x, side > 0 ? x : x + 1.6, 5.1, 5.3, '#5A5F6B');
-      puff(-side * 1.5, 4.9, 0.28, '#FFE45C');
-    } else box(c, s, z, z + 4.6, x - 1 + side * 0.6, x + 1 + side * 0.6, 0, kind === 1 ? 2.2 : 4.4, ['#D8653A', '#3A8C6E', '#C9A23A', '#4A6FB5'][i & 3]);
+      pole(0, 0, 0, 5.3, 0.13, 0.08, '#6A707E');
+      pole(0, 5.2, -side * 1.5, 5.25, 0.07, 0.07, '#6A707E');
+      const p = spot(z, x - side * 1.5, 5, s);
+      if (p) glow(c, p.x, p.y, p.k * 1.2, '#FFE48A', 0.8);
+      puff(-side * 1.5, 5, 0.2, '#FFF6D0');
+    } else {
+      // a steel container with ribs
+      const x0 = x - 1 + side * 0.6, x1 = x0 + 2, ht = kind === 1 ? 2.2 : 4.4, hex = ['#D8653A', '#3A8C6E', '#C9A23A', '#4A6FB5'][i & 3];
+      box(c, s, z, z + 4.6, x0, x1, 0, ht, hex);
+      if (d < 40) {
+        panels(c, s, z - 0.01, [0.3, 0.6, 0.9, 1.2, 1.5, 1.8].map((e): Rect4 => [x0 + e - 0.05, x0 + e + 0.05, 0.12, ht - 0.12]), '#0C0A18', 0.28);
+        const e = side > 0 ? x0 - 0.01 : x1 + 0.01;
+        polys(c, s, [0.6, 1.4, 2.2, 3, 3.8].map((a) => [z + a, e, 0.12, z + a + 0.16, e, 0.12, z + a + 0.16, e, ht - 0.12, z + a, e, ht - 0.12]), '#0C0A18', 0.25);
+        if (ht > 3) panel(c, s, z - 0.02, x0, x1, 2.15, 2.25, '#0C0A18', 0.6);
+      }
+    }
   } else if (pal.place === 2) {
     if (kind === 0) spike(side * 1.5, 2.6, 3 + q * 2, pal.stone);
     else if (kind === 1) {
-      box(c, s, z, z + 0.9, x - 0.45, x + 0.45, 0, 3.6 + q, pal.stone);
-      panel(c, s, z - 0.01, x - 0.25, x + 0.25, 2.2, 2.6, pal.glow, 0.8);
-      panel(c, s, z - 0.01, x - 0.15, x + 0.15, 1.2, 1.9, '#5A3A1A', 0.6);
+      const ht = 3.6 + q;
+      box(c, s, z, z + 0.9, x - 0.45, x + 0.45, 0, ht, pal.stone);
+      spike(0, 0.45, 0.7, lighter(pal.stone, 0.3), ht);
+      if (near) panels(c, s, z - 0.01, [[x - 0.15, x + 0.15, 1.2, 1.9], [x - 0.25, x + 0.05, 0.6, 0.75], [x - 0.05, x + 0.25, 0.9, 1.02], [x - 0.2, x + 0.2, 3, 3.1]], '#5A3A1A', 0.7);
+      panel(c, s, z - 0.01, x - 0.25, x + 0.25, 2.2, 2.6, pal.glow, 0.85);
     } else {
-      box(c, s, z, z + 0.3, x - 0.25, x + 0.25, 0, 2.2, pal.plant);
-      box(c, s, z, z + 0.3, x - 0.9, x - 0.25, 0.9, 1.2, pal.plant);
-      box(c, s, z, z + 0.3, x - 0.9, x - 0.6, 1.2, 1.8, pal.plant);
+      pole(-0.62, 1.05, -0.62, 1.75, 0.16, 0.15, pal.plant);
+      pole(-0.62, 1.05, 0, 1, 0.16, 0.16, pal.plant);
+      pole(0.6, 1.4, 0.6, 2, 0.15, 0.14, pal.plant);
+      pole(0.6, 1.4, 0, 1.35, 0.15, 0.15, pal.plant);
+      pole(0, 0.05, 0, 2.4, 0.28, 0.25, pal.plant);
     }
   } else if (pal.place === 3) {
     if (kind === 0) {
       spike(0, 0.9, 3.4 + q * 2, pal.stone);
       spike(0.9, 0.5, 1.8, '#C9ECFF');
     } else if (kind === 1) {
-      box(c, s, z, z + 0.3, x - 0.15, x + 0.15, 0, 0.9, '#6B4B3A');
-      spike(0, 1.3, 3.6 + q, pal.plant);
-      spike(0, 0.7, 3.7 + q, '#F4FAFF');
+      // a fir tree with snow on every branch
+      pole(0, 0, 0, 0.9, 0.18, 0.16, '#6B4B3A');
+      for (let a = 0; a < 3; a++) {
+        const y = 0.7 + a * (0.9 + q * 0.2), wd = 1.4 - a * 0.35;
+        spike(0, wd, 1.7, pal.plant, y);
+        spike(-wd * 0.08, wd * 0.5, 0.86, '#F6FBFF', y + 0.86);
+      }
     } else {
-      box(c, s, z, z + 0.9, x - 0.5, x + 0.5, 0, 3.4, pal.stone);
-      puff(0, 3.7, 0.55, '#E4F6FF');
+      pole(0, 0, 0, 3.4, 0.5, 0.46, pal.stone);
+      puff(0, 3.65, 0.6, '#EAF7FF');
     }
   } else if (pal.place === 4) {
-    if (kind === 0) spike(0, 1.6, 3 + q * 2.5, pal.stone2);
-    else if (kind === 1) {
+    if (kind === 0) {
+      spike(0, 1.6, 3 + q * 2.5, pal.stone2);
+      if (d < 50) polys(c, s, [[z - 0.01, x - 0.5, 0, z - 0.01, x - 0.3, 0, z - 0.01, x - 0.12, 1.1, z - 0.01, x - 0.02, 1.9, z - 0.01, x - 0.22, 1.05]], '#FFA02A', 0.7 + 0.25 * Math.sin(clock * 3 + i));
+    } else if (kind === 1) {
       box(c, s, z, z + 0.8, x - 0.4, x + 0.4, 0, 1.4, pal.stone);
-      puff(0, 1.8 + 0.1 * Math.sin(clock * 9 + i), 0.5, '#FF7A2A');
-      puff(0, 1.75, 0.28, '#FFE45C');
+      const p = spot(z, x, 1.4, s);
+      if (p) flame(c, p.x, p.y, p.k * 1.1, i);
     } else {
       box(c, s, z, z + 1.4, x - 0.7, x + 0.7, 0, 4 + q, pal.stone2);
-      panel(c, s, z - 0.01, x - 0.35, x + 0.35, 1, 2.2, '#FF8A2A', 0.9);
+      if (near) seams(c, s, z - 0.01, x - 0.7, x + 0.7, 0, 4 + q, 6, 2);
+      face(c, s, [z - 0.02, x - 0.35, 1, z - 0.02, x + 0.35, 1, z - 0.02, x + 0.35, 2.2, z - 0.02, x - 0.35, 2.2], '#FF6A1A', '#FFE08A');
     }
   } else if (pal.place === 5) {
-    const y = 0.4 + Math.sin(clock + i) * 0.25 + q * 1.5;
-    puff(side * 1.4, y - 0.4, 1.1, '#A98B6A');
-    puff(side * 1.4 - 0.8, y, 0.7, pal.plant);
-    puff(side * 1.4 + 0.8, y, 0.7, pal.plant);
-    puff(side * 1.4, y + 0.3, 0.95, pal.plant);
-    if (kind === 0) box(c, s, z, z + 0.5, x - 0.2, x + 0.2, 0, 3.2, pal.stone);
+    // a small island floating in the sky
+    const y = 0.4 + Math.sin(clock + i) * 0.25 + q * 1.5, e = side * 1.4;
+    blob(c, s, z, x + e, y - 0.45, 1.1, '#A98B6A', rock(i));
+    blob(c, s, z, x + e - 0.8, y, 0.7, dark, leaves(i));
+    blob(c, s, z, x + e + 0.8, y, 0.7, dark, leaves(i + 1));
+    blob(c, s, z, x + e, y + 0.3, 0.95, pal.plant, leaves(i + 2));
+    if (kind === 0) pole(0, 0, 0, 3.2, 0.24, 0.2, pal.stone);
   } else if (pal.place === 6) {
     if (kind === 0) {
-      box(c, s, z, z + 0.9, x - 0.45, x + 0.45, 0, 3.4 + q, pal.stone);
-      box(c, s, z - 0.1, z + 1, x - 0.65, x + 0.65, 3.4 + q, 3.8 + q, pal.edge);
-    } else if (kind === 1) for (let b = 0; b < 3; b++) puff((b - 1) * 0.7, 0.6 + b * 0.5, 0.6, b % 2 ? pal.plant : '#FFB05C');
-    else for (let b = -1; b <= 1; b++) spike(b * 0.6 + Math.sin(clock * 1.5 + i + b) * 0.2, 0.25, 2.4 + q, '#2FB56A');
+      pole(0, 0, 0, 3.4 + q, 0.48, 0.42, pal.stone);
+      box(c, s, z - 0.4, z + 0.5, x - 0.65, x + 0.65, 3.4 + q, 3.8 + q, pal.edge);
+    } else if (kind === 1) {
+      // branching coral
+      const hex = i & 1 ? pal.plant : '#FFA04C';
+      pole(0, 0, -0.1, 1.3, 0.2, 0.13, hex);
+      pole(-0.05, 0.7, -0.75, 1.6, 0.14, 0.12, hex);
+      pole(-0.05, 0.9, 0.6, 1.9, 0.14, 0.12, hex);
+      pole(-0.1, 1.3, 0, 2.2, 0.13, 0.11, hex);
+    } else for (let b = -1; b <= 1; b++) spike(b * 0.6 + Math.sin(clock * 1.5 + i + b) * 0.2, 0.25, 2.4 + q, '#2FB56A');
     puff(0.6, 2 + ((clock * 0.8 + q * 5) % 4), 0.12, '#E0FFFB');
   } else {
     const ht = 5 + q * 7;
     box(c, s, z, z + 3.4, x - 1.2 + side, x + 1.2 + side, 0, ht, pal.stone2);
-    if (d < 55) for (let a = 0; a < 4; a++) for (let b = 0; b < 2; b++) if (hash(i * 5 + a * 2 + b) < 0.7) panel(c, s, z - 0.01, x + side - 0.8 + b * 0.9, x + side - 0.2 + b * 0.9, 0.9 + a * 1.2, 1.5 + a * 1.2, (a + b) % 2 ? pal.glow : '#FFD86B', 0.85);
-    if (kind === 0) panel(c, s, z - 0.02, x + side - 1.1, x + side + 1.1, ht - 1.1, ht - 0.5, pal.edge);
+    if (d < 55) {
+      const cold: Rect4[] = [], warm: Rect4[] = [];
+      for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) if (hash(i * 5 + a * 3 + b) < 0.7 && 1.5 + a * 1.1 < ht) ((a + b) % 2 ? cold : warm).push([x + side - 0.95 + b * 0.7, x + side - 0.5 + b * 0.7, 0.9 + a * 1.1, 1.5 + a * 1.1]);
+      panels(c, s, z - 0.01, cold, pal.glow, 0.85);
+      panels(c, s, z - 0.01, warm, '#FFD86B', 0.85);
+    }
+    if (kind === 0) {
+      const p = spot(z - 0.02, x + side, ht - 0.8, s);
+      if (p && near) glow(c, p.x, p.y, p.k * 1.7, pal.edge, 0.5);
+      panel(c, s, z - 0.02, x + side - 1.1, x + side + 1.1, ht - 1.1, ht - 0.5, pal.edge);
+    }
   }
+}
+/** Small things at the edge of the path: tufts of grass and stones. */
+function litter(c: SkCanvas, z: number, side: number, i: number, pal: Pal) {
+  const x = side * (3.75 + hash(i * 5.3) * 0.7), s = streetAt(z), p = spot(z, x, 0, s);
+  if (!p) return;
+  const k = p.k * (0.8 + hash(i) * 0.6);
+  if (hash(i * 7.7) < 0.55 && (pal.place === 0 || pal.place === 5 || pal.place === 6 || pal.place === 2)) {
+    const tuft = shape('tuft', () => [-0.5, 0, -0.75, -0.55, -0.3, -0.12, -0.3, -0.95, -0.02, -0.2, 0.18, -1.05, 0.22, -0.16, 0.7, -0.7, 0.5, 0], true);
+    const h = hazy(pal.plant, p.d);
+    unit(c, p.x, p.y, k * 0.5, k * 0.5, () => c.drawPath(tuft, pillarPaint(h)));
+  } else blob(c, s, z, x, 0.1, 0.12 + hash(i * 2.3) * 0.16, pal.stone, rock(i));
 }
 
 function pickArt(c: SkCanvas, r: Run, p: Pick, i: number) {
@@ -777,89 +997,83 @@ function pickArt(c: SkCanvas, r: Run, p: Pick, i: number) {
   const s = spot(z, x, y);
   if (!s) return;
   if (!p.p) {
-    const spin = Math.abs(Math.cos(clock * 4 + i * 0.5));
-    const rad = 0.3 * s.k, ww = Math.max(rad * 0.2, rad * spin);
-    if (s.d < 26) c.drawOval(rect(s.x - ww * 1.25, s.y - rad * 1.2, ww * 2.5, rad * 2.4), fill('#8A5200'));
-    c.drawOval(rect(s.x - ww, s.y - rad, ww * 2, rad * 2), fill('#FFC83D'));
-    if (s.d < 26) c.drawOval(rect(s.x - ww * 0.55, s.y - rad * 0.6, ww * 1.1, rad * 1.2), fill('#FFEFA0'));
+    const spin = Math.cos(clock * 4 + i * 0.5);
+    const rad = 0.31 * s.k, ww = Math.max(rad * 0.16, rad * Math.abs(spin));
+    if (s.d >= 30) return void unit(c, s.x, s.y, ww, rad, () => c.drawCircle(0, 0, 1, ballPaint('#FFC02E')));
+    // a thick gold coin: its edge shows behind it while it turns
+    const edge = rad * 0.2 * (1 - Math.abs(spin)) * (spin > 0 ? 1 : -1);
+    unit(c, s.x + edge, s.y, ww, rad, () => c.drawCircle(0, 0, 1, fill('#8F5400')));
+    unit(c, s.x, s.y, ww, rad, () => {
+      c.drawCircle(0, 0, 1, ballPaint('#F9B21E'));
+      c.drawCircle(0, 0, 0.66, stroke('#FFF0A8', 0.13, 0.9));
+    });
     return;
   }
   const bob = Math.sin(clock * 4) * 0.12 * s.k;
   const rad = 0.52 * s.k, cy = s.y + bob - 0.2 * s.k;
   const tint = p.p === 'magnet' ? '#FF5A5F' : p.p === 'shield' ? '#4FC3FF' : p.p === 'wings' ? '#FFFFFF' : p.p === 'heart' ? '#FF4F7B' : '#7CF2FF';
-  c.drawCircle(s.x, cy, rad * (1.5 + 0.15 * Math.sin(clock * 6)), fill(tint, 0.3));
-  c.drawCircle(s.x, cy, rad, fill('#10343A'));
-  c.drawCircle(s.x, cy, rad, stroke(tint, rad * 0.16));
+  // a glass ball with the power inside
+  glow(c, s.x, cy, rad * (2.1 + 0.2 * Math.sin(clock * 6)), tint, 0.65);
+  ball(c, s.x, cy, rad, '#14505A', rad, 0.92);
   if (p.p === 'magnet') magnetArt(c, s.x, cy, rad * 0.55);
   else if (p.p === 'shield') shieldArt(c, s.x, cy, rad * 0.6);
   else if (p.p === 'wings') wingsArt(c, s.x, cy, rad * 0.7, 0.2);
-  else if (p.p === 'heart') {
-    c.drawCircle(s.x - rad * 0.22, cy - rad * 0.14, rad * 0.28, fill(tint));
-    c.drawCircle(s.x + rad * 0.22, cy - rad * 0.14, rad * 0.28, fill(tint));
-    tri(c, s.x - rad * 0.46, cy, s.x + rad * 0.46, cy, s.x, cy + rad * 0.52, tint);
-  } else {
-    c.drawCircle(s.x, cy, rad * 0.6, fill('#7CF2FF'));
-    c.drawCircle(s.x - rad * 0.15, cy - rad * 0.15, rad * 0.25, fill('#FFFFFF'));
+  else if (p.p === 'heart') unit(c, s.x, cy + rad * 0.05, rad * 0.55, rad * 0.55, () => c.drawPath(shape('heart', () => [0, 0.95, -0.55, 0.5, -0.95, -0.05, -0.85, -0.6, -0.42, -0.78, 0, -0.42, 0.42, -0.78, 0.85, -0.6, 0.95, -0.05, 0.55, 0.5]), ballPaint(tint)));
+  else {
+    glow(c, s.x, cy, rad * 0.95, '#C8FBFF', 0.9);
+    ball(c, s.x, cy, rad * 0.5, '#7CF2FF');
   }
-}
-function tri(c: SkCanvas, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, color: string, a = 1) {
-  const pb = Skia.PathBuilder.Make();
-  pb.moveTo(x0, y0);
-  pb.lineTo(x1, y1);
-  pb.lineTo(x2, y2);
-  pb.close();
-  c.drawPath(pb.build(), fill(color, a));
+  c.drawCircle(s.x, cy, rad, stroke(tint, rad * 0.1, 0.9));
+  c.drawOval(rect(s.x - rad * 0.62, cy - rad * 0.8, rad * 0.7, rad * 0.34), fill('#FFFFFF', 0.5));
 }
 function magnetArt(c: SkCanvas, x: number, y: number, s: number) {
-  c.drawLine(x - s * 0.7, y - s * 0.7, x - s * 0.7, y + s * 0.2, stroke('#FF5A5F', s * 0.5));
-  c.drawLine(x + s * 0.7, y - s * 0.7, x + s * 0.7, y + s * 0.2, stroke('#FF5A5F', s * 0.5));
-  c.drawLine(x - s * 0.6, y + s * 0.5, x + s * 0.6, y + s * 0.5, stroke('#FF5A5F', s * 0.6));
-  c.drawLine(x - s * 0.7, y - s * 0.85, x - s * 0.7, y - s * 0.7, stroke('#FFFFFF', s * 0.5));
-  c.drawLine(x + s * 0.7, y - s * 0.85, x + s * 0.7, y - s * 0.7, stroke('#FFFFFF', s * 0.5));
+  tube(c, x - s * 0.62, y + s * 0.5, x + s * 0.62, y + s * 0.5, s * 0.3, s * 0.3, '#FF5A5F');
+  for (const d of [-1, 1]) {
+    tube(c, x + d * s * 0.68, y - s * 0.5, x + d * s * 0.68, y + s * 0.4, s * 0.27, s * 0.27, '#FF5A5F');
+    tube(c, x + d * s * 0.68, y - s * 0.85, x + d * s * 0.68, y - s * 0.6, s * 0.27, s * 0.27, '#F4F6FA');
+  }
 }
 function shieldArt(c: SkCanvas, x: number, y: number, s: number) {
-  const pb = Skia.PathBuilder.Make();
-  pb.moveTo(x - s * 0.8, y - s * 0.7);
-  pb.lineTo(x, y - s);
-  pb.lineTo(x + s * 0.8, y - s * 0.7);
-  pb.lineTo(x + s * 0.65, y + s * 0.4);
-  pb.lineTo(x, y + s);
-  pb.lineTo(x - s * 0.65, y + s * 0.4);
-  pb.close();
-  c.drawPath(pb.build(), fill('#4FC3FF'));
-  c.drawLine(x, y - s * 0.6, x, y + s * 0.5, stroke('#FFFFFF', s * 0.2));
-  c.drawLine(x - s * 0.4, y - s * 0.15, x + s * 0.4, y - s * 0.15, stroke('#FFFFFF', s * 0.2));
+  unit(c, x, y, s, s, () => c.drawPath(shape('shield', () => [-0.8, -0.7, 0, -1, 0.8, -0.7, 0.65, 0.4, 0, 1, -0.65, 0.4], true), ballPaint('#4FC3FF')));
+  c.drawLine(x, y - s * 0.6, x, y + s * 0.5, stroke('#FFFFFF', s * 0.18));
+  c.drawLine(x - s * 0.4, y - s * 0.15, x + s * 0.4, y - s * 0.15, stroke('#FFFFFF', s * 0.18));
 }
 function wingsArt(c: SkCanvas, x: number, y: number, s: number, flap: number) {
   for (const d of [-1, 1])
-    for (let q = 0; q < 3; q++) {
-      const a = -0.75 + q * 0.42 + flap;
-      c.drawLine(x + d * s * 0.15, y, x + d * s * (1.25 - q * 0.2) * Math.cos(a), y + s * (1.25 - q * 0.2) * Math.sin(a), stroke(q === 1 ? '#DDF3FF' : '#FFFFFF', s * 0.32));
+    for (let q = 3; q >= 0; q--) {
+      const a = -0.8 + q * 0.36 + flap, len = 1.35 - q * 0.2;
+      tube(c, x + d * s * 0.12, y, x + d * s * len * Math.cos(a), y + s * len * Math.sin(a), s * 0.17, s * 0.09, q % 2 ? '#D3E9FA' : '#FFFFFF');
     }
 }
 
 function gate(c: SkCanvas, z: number, pal: Pal) {
   const s = streetAt(z);
+  const m = spot(z + 0.6, 0, 2.2, s);
+  if (m) glow(c, m.x, m.y, m.k * 6.5, '#FFF0A8', 0.75 + 0.1 * Math.sin(clock * 4));
   box(c, s, z, z + 1, -3.7, -2.9, 0, 5.2, '#E0A92E');
   box(c, s, z, z + 1, 2.9, 3.7, 0, 5.2, '#E0A92E');
   // light pours out of the open gate
-  panel(c, s, z + 0.6, -2.9, 2.9, 0, 4.4, '#FFF6C8', 0.35 + 0.1 * Math.sin(clock * 4));
-  box(c, s, z - 0.1, z + 1.1, -4, 4, 4.4, 5.6, '#FFCF4A');
-  for (let q = -2; q <= 2; q++) panel(c, s, z - 0.12, q * 1.3 - 0.3, q * 1.3 + 0.3, 4.7, 5.3, q % 2 ? pal.glow : '#FFFFFF');
+  face(c, s, [z + 0.6, -2.9, 0, z + 0.6, 2.9, 0, z + 0.6, 2.9, 4.4, z + 0.6, -2.9, 4.4], '#FFFFFF', '#FFE48A', 0.55 + 0.1 * Math.sin(clock * 4));
+  box(c, s, z - 0.1, z + 1.1, -4, 4, 4.4, 5.6, '#F6BE36');
+  if (m && m.d < 45)
+    for (let q = -2; q <= 2; q++) {
+      const p = spot(z - 0.12, q * 1.3, 5, s);
+      if (p) ball(c, p.x, p.y, p.k * 0.34, q % 2 ? pal.glow : '#FFFFFF');
+    }
 }
 function flag(c: SkCanvas, z: number) {
   const s = streetAt(z);
-  poly(c, s, [z, -3, 0.02, z + 0.5, -3, 0.02, z + 0.5, 3, 0.02, z, 3, 0.02], '#FFE45C', 0.8);
+  poly(c, s, flat(z, z + 0.5, -3, 3, 0.02), '#FFE45C', 0.8);
   box(c, s, z, z + 0.15, 3.3, 3.45, 0, 3.4, '#FFFFFF');
-  poly(c, s, [z, 3.3, 3.4, z, 1.9 + 0.1 * Math.sin(clock * 6), 3, z, 3.3, 2.5], '#FF5A5F');
+  face(c, s, [z, 3.3, 3.4, z, 1.9 + 0.1 * Math.sin(clock * 6), 3, z, 3.3, 2.5], '#FF7A7E', '#B8262C');
 }
 function bit(c: SkCanvas, b: Bit) {
   const s = spot(b.z, b.x, b.y);
-  if (s) c.drawCircle(s.x, s.y, b.r * s.k * (1 - (b.t / b.life) * 0.5), fill(b.color, 0.85 * (1 - b.t / b.life)));
+  if (s) glow(c, s.x, s.y, b.r * 1.5 * s.k * (0.8 + (b.t / b.life) * 0.7), b.color, 0.85 * (1 - b.t / b.life));
 }
 
 /** The stone giant runs ahead of the hero, facing them, and throws boulders. Four looks, one after another. */
-function giant(c: SkCanvas, r: Run, pal: Pal) {
+function giant(c: SkCanvas, r: Run) {
   const kind = Math.floor(r.lv.n / 10) % 4;
   const z = r.z + 26 + r.orbs * 0.4;
   const s = spot(z, Math.sin(clock * 0.9) * 1.1, 0);
@@ -867,54 +1081,109 @@ function giant(c: SkCanvas, r: Run, pal: Pal) {
   const k = s.k * 1.15, step = Math.sin(clock * 8);
   const y = s.y - Math.abs(step) * 0.25 * k;
   const x = s.x + bossHit * Math.sin(clock * 60) * 0.25 * k;
-  const body = bossHit > 0 ? '#FFFFFF' : ['#8C8F98', '#C4703A', '#5F9ED0', '#7C5AB8'][kind];
-  const dark = bossHit > 0 ? '#E0F6FF' : mix(body, '#000000', 0.35);
+  const white = (h: string) => mix(h, '#FFFFFF', bossHit * 0.75);
+  const body = white(['#8C8F98', '#C4703A', '#5F9ED0', '#7C5AB8'][kind]);
+  const dark = white(darker(['#8C8F98', '#C4703A', '#5F9ED0', '#7C5AB8'][kind], 0.25));
   const eye = ['#5CF2D0', '#FFE45C', '#FFFFFF', '#FF5AD8'][kind];
-  c.drawOval(rect(s.x - 2.4 * k, s.y - 0.4 * k, 4.8 * k, 0.8 * k), fill('#000000', 0.3));
-  c.drawRRect(rrect(x - 1.5 * k, y - (1.7 + step * 0.3) * k, 1.1 * k, 1.7 * k, 0.3 * k), fill(dark));
-  c.drawRRect(rrect(x + 0.4 * k, y - (1.7 - step * 0.3) * k, 1.1 * k, 1.7 * k, 0.3 * k), fill(dark));
+  const stone = (dx: number, dy: number, rx: number, ry: number, hex: string, i = 0) => unit(c, x + dx * k, y - dy * k, rx * k, ry * k, () => c.drawPath(rock(i), ballPaint(hex)));
+  const limb = (x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, hex: string) => tube(c, x + x0 * k, y - y0 * k, x + x1 * k, y - y1 * k, r0 * k, r1 * k, hex);
+  glow(c, s.x + 0.6 * k, s.y, 3.6 * k, '#0A0818', 0.75, 0.75 * k);
+  // dust flies up where a foot comes down
+  for (const d of [-1, 1]) if (d * step > 0.2) glow(c, s.x + d * 1.1 * k, s.y - 0.1 * k, (0.7 + d * step * 0.8) * k, '#E9DCC0', 0.6 * (1 - d * step) + 0.1, 0.5 * k);
+  // heavy legs: a thigh, a shin and a flat foot, each one its own stone
+  for (const d of [-1, 1]) {
+    const up = 0.3 * d * -step;
+    limb(d * 0.85, 1.75, d * 1, 0.8 - up * 0.4, 0.55, 0.5, dark);
+    stone(d * 1.02, 0.42 - up, 0.68, 0.46, dark, d + 1);
+  }
   // arms: one is raised, ready to throw
-  c.drawLine(x - 1.9 * k, y - 4 * k, x - 3 * k, y - (4.6 + 1.6 * Math.max(0, Math.sin(clock * 3))) * k, stroke(dark, 0.95 * k));
-  c.drawLine(x + 1.9 * k, y - 4 * k, x + 3 * k, y - (2.6 + 1.2 * Math.max(0, -Math.sin(clock * 3))) * k, stroke(dark, 0.95 * k));
-  c.drawRRect(rrect(x - 2.1 * k, y - 4.7 * k, 4.2 * k, 3.4 * k, 0.8 * k), fill(body));
+  const lift = 1.6 * Math.max(0, Math.sin(clock * 3)), swing = 1.2 * Math.max(0, -Math.sin(clock * 3));
+  limb(-1.95, 4.1, -2.75, 3.6 + lift * 0.5, 0.52, 0.45, dark);
+  limb(-2.75, 3.6 + lift * 0.5, -3, 4.6 + lift, 0.45, 0.42, body);
+  stone(-3.02, 4.95 + lift, 0.62, 0.6, body, 1);
+  limb(1.95, 4.1, 2.7, 3.3, 0.52, 0.45, dark);
+  limb(2.7, 3.3, 3, 2.5 + swing, 0.45, 0.42, body);
+  stone(3.05, 2.2 + swing, 0.62, 0.6, body, 2);
+  // a chest like a cliff, on a smaller belly
+  stone(0, 1.95, 1.35, 0.85, dark, 3);
+  const chest = shape('chest', () => [-0.98, -0.5, -0.78, -0.92, -0.2, -1, 0.35, -0.95, 0.85, -0.88, 1, -0.4, 0.86, 0.2, 0.55, 0.86, 0.05, 1, -0.5, 0.9, -0.84, 0.3], true);
+  unit(c, x, y - 3.2 * k, 2.2 * k, 1.6 * k, () => {
+    c.drawPath(chest, ballPaint(body));
+    c.drawPath(shape('plateA', () => [-0.9, -0.48, -0.3, -0.7, -0.08, -0.3, -0.42, 0.05, -0.82, -0.05], true), fill(lighter(body, 0.6), 0.3));
+    c.drawPath(shape('plateB', () => [0.2, -0.3, 0.8, -0.55, 0.85, -0.02, 0.5, 0.28], true), fill('#0A0818', 0.18));
+    c.drawPath(shape('plateC', () => [-0.42, 0.45, 0.4, 0.45, 0.22, 0.86, -0.3, 0.82], true), fill('#0A0818', 0.2));
+  });
+  stone(-1.95, 4.35, 0.85, 0.72, body, 0);
+  stone(1.95, 4.3, 0.85, 0.72, body, 2);
   // the glowing core: every orb cracks it further
   const hurtBy = r.lv.orbs ? r.orbs / r.lv.orbs : 0;
-  c.drawCircle(x, y - 3 * k, 0.75 * k, fill(eye, 0.4 + 0.3 * Math.sin(clock * 6)));
-  c.drawCircle(x, y - 3 * k, 0.45 * k, fill('#FFFFFF', 0.9 - hurtBy * 0.6));
+  c.drawCircle(x, y - 3 * k, 0.62 * k, fill('#120E1C', 0.85));
+  glow(c, x, y - 3 * k, 1.35 * k, eye, 0.75 + 0.2 * Math.sin(clock * 6));
+  c.drawCircle(x, y - 3 * k, 0.36 * k, fill('#FFFFFF', 0.95 - hurtBy * 0.5));
   for (let q = 0; q < Math.ceil(hurtBy * 5); q++) {
     const a = q * 1.26 + 0.4;
-    c.drawLine(x + Math.cos(a) * 0.7 * k, y - 3 * k + Math.sin(a) * 0.7 * k, x + Math.cos(a + 0.2) * 1.6 * k, y - 3 * k + Math.sin(a + 0.2) * 1.5 * k, stroke('#1A1A22', 0.13 * k));
+    const mx = x + Math.cos(a + 0.25) * 1.05 * k, my = y - 3 * k + Math.sin(a + 0.25) * k;
+    c.drawLine(x + Math.cos(a) * 0.6 * k, y - 3 * k + Math.sin(a) * 0.6 * k, mx, my, stroke(eye, 0.12 * k));
+    c.drawLine(mx, my, x + Math.cos(a - 0.05) * 1.6 * k, y - 3 * k + Math.sin(a - 0.05) * 1.4 * k, stroke(eye, 0.07 * k));
   }
-  c.drawRRect(rrect(x - 1.25 * k, y - 6.6 * k, 2.5 * k, 2.1 * k, 0.6 * k), fill(mix(body, '#FFFFFF', 0.12)));
-  if (kind === 1) for (const d of [-1, 1]) tri(c, x + d * 0.6 * k, y - 6.4 * k, x + d * 1.25 * k, y - 6.2 * k, x + d * 1.7 * k, y - 7.9 * k, '#F6E3B0');
-  else if (kind === 2) for (let q = -2; q <= 2; q++) tri(c, x + (q * 0.5 - 0.25) * k, y - 6.5 * k, x + (q * 0.5 + 0.25) * k, y - 6.5 * k, x + q * 0.55 * k, y - (7.6 + (q ? 0 : 0.5)) * k, '#E6FAFF');
-  else if (kind === 3) c.drawRRect(rrect(x - 1.5 * k, y - 7 * k, 3 * k, 0.6 * k, 0.2 * k), fill('#FFCF4A'));
-  else for (const d of [-1, 1]) c.drawCircle(x + d * 0.8 * k, y - 6.6 * k, 0.55 * k, fill('#4F9A4E'));
-  c.drawRRect(rrect(x - 0.95 * k, y - 5.9 * k, 0.65 * k, 0.4 * k, 0.12 * k), fill('#15151C'));
-  c.drawRRect(rrect(x + 0.3 * k, y - 5.9 * k, 0.65 * k, 0.4 * k, 0.12 * k), fill('#15151C'));
-  c.drawCircle(x - 0.62 * k, y - 5.7 * k, 0.16 * k, fill(eye));
-  c.drawCircle(x + 0.62 * k, y - 5.7 * k, 0.16 * k, fill(eye));
-  c.drawRRect(rrect(x - 0.6 * k, y - 5.1 * k, 1.2 * k, (0.15 + 0.2 * Math.max(0, step)) * k, 0.1 * k), fill('#15151C'));
+  // head: horns, ice, a crown or moss, then a heavy brow over burning eyes
+  if (kind === 1) for (const d of [-1, 1]) {
+    limb(d * 0.95, 6.1, d * 1.65, 6.5, 0.34, 0.26, '#F0DDAA');
+    limb(d * 1.65, 6.5, d * 1.8, 7.8, 0.26, 0.05, '#F0DDAA');
+  }
+  else if (kind === 2) for (let q = -2; q <= 2; q++) unit(c, x + q * 0.5 * k, y - (7.6 + (q ? 0 : 0.5)) * k, 0.3 * k, 1.4 * k, () => c.drawPath(shape('ice', () => [0, 0, 1, 1, -1, 1], true), pillarPaint('#BFEAFF')));
+  const jaw = 0.12 + 0.22 * Math.max(0, step);
+  stone(0, 4.75 - jaw * 0.3, 0.95, 0.5, dark, 1);
+  unit(c, x, y - 5.65 * k, 1.35 * k, 1.1 * k, () => c.drawPath(shape('skull', () => [-0.9, -0.35, -0.7, -0.88, 0, -1, 0.68, -0.9, 0.92, -0.3, 0.84, 0.4, 0.5, 0.82, -0.5, 0.82, -0.85, 0.4], true), ballPaint(lighter(body, 0.1))));
+  c.drawRRect(rrect(x - 0.62 * k, y - (4.98 + jaw) * k, 1.24 * k, (0.12 + jaw) * k, 0.08 * k), fill('#120E1C'));
+  for (const d of [-1, 1]) {
+    c.drawOval(rect(x + d * 0.55 * k - 0.36 * k, y - 5.92 * k, 0.72 * k, 0.5 * k), fill('#120E1C', 0.9));
+    glow(c, x + d * 0.53 * k, y - 5.68 * k, 0.55 * k, eye, 0.9);
+    c.drawCircle(x + d * 0.53 * k, y - 5.68 * k, 0.13 * k, fill('#FFFFFF'));
+  }
+  limb(-1.05, 6.12, -0.12, 5.92, 0.17, 0.2, body);
+  limb(0.12, 5.92, 1.05, 6.12, 0.2, 0.17, body);
+  if (kind === 0) for (const d of [-1, 0, 1]) unit(c, x + d * 0.72 * k, y - (6.6 + (d ? 0 : 0.15)) * k, 0.6 * k, 0.45 * k, () => c.drawPath(leaves(d + 1), ballPaint(white('#4F9A4E'))));
+  else if (kind === 3) {
+    unit(c, x, y - 7.05 * k, 1.4 * k, 0.75 * k, () => c.drawPath(shape('crown', () => [-1, 0.9, -1.1, -0.6, -0.55, 0.1, 0, -1, 0.55, 0.1, 1.1, -0.6, 1, 0.9], true), pillarPaint('#FFC93C')));
+    ball(c, x, y - 6.75 * k, 0.2 * k, '#FF3D7A');
+  }
 }
 
 /** The beast behind the hero: only its horns show at first; after a stumble it looms over the bottom of the screen. */
 function beast(c: SkCanvas, r: Run, v: View3) {
   const near = r.near / BEAST_T;
-  const u = Math.min(v.w, v.h) * 0.0026 * 100;
+  const u = Math.min(v.w, v.h) * 0.26;
   const up = near > 0 ? 0.55 + 0.45 * ease(Math.min(1, near * 3)) : 0.5;
   const x = v.w / 2 + Math.sin(clock * 3) * u * 0.18 + r.x * u * 0.15;
   const y = v.h + u * 1.25 - up * u * 1.55 + Math.abs(Math.sin(clock * 9)) * u * 0.06;
-  const a = near > 0 ? 0.93 : 0.8;
+  const a = near > 0 ? 1 : 0.94;
+  glow(c, x, y + u * 0.3, u * 2.1, '#0A0610', 0.7);
   for (const d of [-1, 1]) {
-    tri(c, x + d * u * 0.5, y - u * 0.55, x + d * u * 0.95, y - u * 0.3, x + d * u * 1.15, y - u * 1.15, '#E9D9B0', a);
+    // curved horns
+    tube(c, x + d * u * 0.55, y - u * 0.4, x + d * u * 1.05, y - u * 0.55, u * 0.17, u * 0.13, '#D9C595', a);
+    tube(c, x + d * u * 1.05, y - u * 0.55, x + d * u * 1.18, y - u * 1.2, u * 0.13, u * 0.02, '#D9C595', a);
     // claws reach in from the sides
-    if (near > 0) for (let q = 0; q < 3; q++) tri(c, x + d * u * (1.5 + q * 0.22), v.h, x + d * u * (1.68 + q * 0.22), v.h, x + d * u * (1.45 + q * 0.2), v.h - u * (0.5 + 0.15 * Math.sin(clock * 10 + q)) * near, '#E9D9B0', a);
+    if (near > 0)
+      for (let q = 0; q < 3; q++) tube(c, x + d * u * (1.6 + q * 0.22), v.h + u * 0.05, x + d * u * (1.46 + q * 0.2), v.h - u * (0.5 + 0.15 * Math.sin(clock * 10 + q)) * near, u * 0.09, u * 0.015, '#E9D9B0', a);
   }
-  c.drawOval(rect(x - u, y - u * 0.75, u * 2, u * 2), fill('#241C2E', a));
-  for (let q = -3; q <= 3; q++) tri(c, x + (q * 0.26 - 0.16) * u, y - u * 0.6 + Math.abs(q) * u * 0.07, x + (q * 0.26 + 0.16) * u, y - u * 0.6 + Math.abs(q) * u * 0.07, x + q * 0.3 * u, y - u * 0.98 + Math.abs(q) * u * 0.1, '#33283F', a);
+  // shaggy fur around a round head
+  const fur = shape('fur', () => {
+    const out: number[] = [];
+    for (let i = 0; i < 52; i++) {
+      const t = (i / 52) * Math.PI * 2, rr = i % 2 ? 1.12 + 0.05 * Math.sin(i * 5) : 0.95;
+      out.push(Math.cos(t) * rr, Math.sin(t) * rr);
+    }
+    return out;
+  }, true);
+  unit(c, x, y + u * 0.25, u, u, () => c.drawPath(fur, ballPaint('#3A2C4C', a)));
+  ball(c, x, y + u * 0.42, u * 0.52, '#54426A', u * 0.36, a);
   for (const d of [-1, 1]) {
-    c.drawOval(rect(x + d * u * 0.42 - u * 0.2, y - u * 0.32, u * 0.4, u * 0.26), fill('#FF4A2A', a));
-    c.drawOval(rect(x + d * u * 0.42 - u * 0.05, y - u * 0.31, u * 0.1, u * 0.24), fill('#1A0A08', a));
+    glow(c, x + d * u * 0.42, y - u * 0.18, u * 0.42, '#FF3A1A', 0.75 + 0.2 * Math.sin(clock * 7));
+    c.drawOval(rect(x + d * u * 0.42 - u * 0.17, y - u * 0.29, u * 0.34, u * 0.22), fill('#FFC23A', a));
+    c.drawOval(rect(x + d * u * 0.42 - u * 0.04, y - u * 0.29, u * 0.08, u * 0.22), fill('#1A0508', a));
+    tube(c, x + d * u * 0.68, y - u * 0.42, x + d * u * 0.2, y - u * 0.24, u * 0.09, u * 0.07, '#2A1F38', a);
+    c.drawOval(rect(x + d * u * 0.17 - u * 0.07, y + u * 0.3, u * 0.14, u * 0.1), fill('#120A18', a));
   }
 }
 
@@ -924,13 +1193,15 @@ function heroArt(c: SkCanvas, r: Run, at: { X: number; Y: number }, lk: Look) {
   const d = Math.max(NEAR, X * cam.fx + Y * cam.fy);
   const k = cam.f / d;
   const sx = cam.cx + (X * cam.fy - Y * cam.fx) * k;
-  const ground = cam.hor + cam.up * k;
+  const base = cam.hor + cam.up * k;
   const H = HEROES[lk.hero] ?? HEROES[0];
   const skin = SKINS[lk.skin] ?? SKINS[1];
-  const y = ground - r.y * k;
+  const y = base - r.y * k;
   if (r.respawn <= 0 && r.y > -0.2) {
-    const a = 0.35 - Math.min(0.2, r.y * 0.06);
-    c.drawOval(rect(sx - 0.45 * k, ground - 0.1 * k, 0.9 * k, 0.24 * k), fill('#000000', a));
+    // the shadow lies on the path, on a ramp or on a wagon's roof, and grows softer as the hero jumps
+    const floor = Math.max(0, floorY(r));
+    const far = Math.min(1, Math.max(0, r.y - floor) * 0.25);
+    glow(c, sx + (0.12 + far * 0.3) * k, base - floor * k, (0.62 + far * 0.3) * k, '#0A0818', 0.75 - far * 0.35, (0.24 + far * 0.08) * k);
   }
   if (r.invuln > 0 && Math.floor(clock * 14) % 2 === 0 && !r.over && r.hits + (r.shield ? 1 : 0) > 0) return; // blinks while safe
   const lean = Math.max(-1, Math.min(1, (r.lane * LW - r.x) / LW));
@@ -940,65 +1211,92 @@ function heroArt(c: SkCanvas, r: Run, at: { X: number; Y: number }, lk: Look) {
   c.translate(sx, y);
   c.rotate(r.over ? Math.min(80, r.endT * 260) : lean * 16, 0, 0);
   const s = k;
-  const line = (x0: number, y0: number, x1: number, y1: number, w: number, color: string) => c.drawLine(x0 * s, -y0 * s, x1 * s, -y1 * s, stroke(color, w * s));
-  const dark = mix(H.pants, '#000000', 0.25);
-  let hip = 0.82, chest = 1.32, head = 1.62;
+  /** An arm or leg from one joint to the next: w0 and w1 are how thick it is there. */
+  const limb = (x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, color: string) => tube(c, x0 * s, -y0 * s, x1 * s, -y1 * s, (w0 / 2) * s, (w1 / 2) * s, color);
+  const hand = (x: number, yy: number) => ball(c, x * s, -yy * s, 0.065 * s, skin);
+  const shoe = (x: number, yy: number, up: number) => {
+    // seen from behind; when the foot kicks up its sole shows
+    block(c, (x - 0.095) * s, -(yy + 0.13 + up * 0.12) * s, 0.19 * s, (0.15 + up * 0.14) * s, 0.065 * s, H.shoes);
+    c.drawRRect(rrect((x - 0.095) * s, -(yy + 0.02 - up * 0.02) * s, 0.19 * s, 0.045 * s, 0.02 * s), fill('#1C1822', 0.75));
+  };
+  const dark = darker(H.pants, 0.3);
+  let hip = 0.82, chest = 1.32, head = 1.64;
+  let turn = 0;
   if (slide) {
     // sliding: low, legs stretched ahead
-    line(-0.14, 0.2, -0.3, 0.42, 0.17, dark);
-    line(0.14, 0.2, 0.3, 0.38, 0.17, H.pants);
-    c.drawCircle(-0.32 * s, -0.46 * s, 0.1 * s, fill(H.shoes));
-    c.drawCircle(0.32 * s, -0.42 * s, 0.1 * s, fill(H.shoes));
+    limb(-0.12, 0.2, -0.3, 0.42, 0.21, 0.15, dark);
+    limb(0.12, 0.2, 0.3, 0.38, 0.21, 0.15, H.pants);
+    shoe(-0.33, 0.4, 0.3);
+    shoe(0.33, 0.36, 0.3);
     hip = 0.18;
     chest = 0.42;
-    head = 0.7;
-    line(-0.24, 0.45, -0.5, 0.12, 0.13, skin);
-    line(0.24, 0.45, 0.5, 0.12, 0.13, skin);
+    head = 0.73;
+    limb(-0.24, 0.47, -0.42, 0.3, 0.15, 0.12, H.shirt);
+    limb(0.24, 0.47, 0.42, 0.3, 0.15, 0.12, H.shirt);
+    limb(-0.42, 0.3, -0.52, 0.1, 0.11, 0.08, skin);
+    limb(0.42, 0.3, 0.52, 0.1, 0.11, 0.08, skin);
   } else if (r.air) {
     const t = r.fly > 0 ? 0.12 : 0.3;
-    line(-0.13, hip, -0.2, hip - t, 0.18, dark);
-    line(-0.2, hip - t, -0.16, hip - t - 0.22, 0.16, dark);
-    line(0.13, hip, 0.22, hip - 0.38, 0.18, H.pants);
-    line(0.22, hip - 0.38, 0.16, hip - 0.66, 0.16, H.pants);
-    c.drawCircle(-0.16 * s, -(hip - t - 0.28) * s, 0.11 * s, fill(H.shoes));
-    c.drawCircle(0.16 * s, -(hip - 0.72) * s, 0.11 * s, fill(H.shoes));
-    line(-0.26, chest, -0.5, chest + 0.28, 0.13, H.shirt);
-    line(0.26, chest, 0.5, chest + 0.28, 0.13, H.shirt);
-    c.drawCircle(-0.52 * s, -(chest + 0.34) * s, 0.08 * s, fill(skin));
-    c.drawCircle(0.52 * s, -(chest + 0.34) * s, 0.08 * s, fill(skin));
+    limb(-0.12, hip, -0.21, hip - t, 0.22, 0.17, dark);
+    limb(-0.21, hip - t, -0.16, hip - t - 0.24, 0.16, 0.11, dark);
+    limb(0.12, hip, 0.22, hip - 0.38, 0.22, 0.17, H.pants);
+    limb(0.22, hip - 0.38, 0.16, hip - 0.66, 0.16, 0.11, H.pants);
+    shoe(-0.16, hip - t - 0.36, 0.8);
+    shoe(0.16, hip - 0.8, 0.4);
+    for (const e of [-1, 1]) {
+      limb(e * 0.25, chest, e * 0.43, chest + 0.08, 0.16, 0.13, H.shirt);
+      limb(e * 0.43, chest + 0.08, e * 0.51, chest + 0.33, 0.11, 0.08, skin);
+      hand(e * 0.52, chest + 0.39);
+    }
   } else {
+    const bob = Math.abs(Math.cos(ph)) * 0.05;
+    turn = Math.sin(ph) * 3.2; // the shoulders turn against the hips
     for (const d2 of [-1, 1]) {
       // each foot: up behind, then forward and down
       const p = Math.sin(ph + (d2 > 0 ? 0 : Math.PI));
       const lift = Math.max(0, p) * 0.42;
-      line(d2 * 0.13, hip, d2 * 0.17, hip * 0.52 + lift * 0.35, 0.18, d2 < 0 ? dark : H.pants);
-      line(d2 * 0.17, hip * 0.52 + lift * 0.35, d2 * 0.14, 0.12 + lift, 0.15, d2 < 0 ? dark : H.pants);
-      c.drawRRect(rrect((d2 * 0.14 - 0.1) * s, -(0.17 + lift) * s, 0.2 * s, (0.16 + lift * 0.3) * s, 0.07 * s), fill(H.shoes));
+      const knee = hip * 0.52 + lift * 0.35, leg = d2 < 0 ? dark : H.pants;
+      limb(d2 * 0.12, hip + bob, d2 * 0.165, knee, 0.23, 0.17, leg);
+      limb(d2 * 0.165, knee, d2 * 0.14, 0.14 + lift, 0.17, 0.1, leg);
+      shoe(d2 * 0.14, 0.03 + lift, lift * 1.6);
       const q = Math.sin(ph + (d2 > 0 ? Math.PI : 0));
-      line(d2 * 0.27, chest, d2 * 0.42, chest - 0.26, 0.13, H.shirt);
-      line(d2 * 0.42, chest - 0.26, d2 * (0.34 + 0.06 * q), chest - 0.2 + 0.26 * q, 0.11, skin);
+      const el = chest + bob - 0.27, hy = chest + bob - 0.2 + 0.26 * q;
+      limb(d2 * 0.27, chest + bob, d2 * 0.4, el, 0.16, 0.12, H.shirt);
+      limb(d2 * 0.4, el, d2 * (0.34 + 0.06 * q), hy, 0.115, 0.08, skin);
+      hand(d2 * (0.335 + 0.06 * q), hy + (q > 0 ? 0.05 : -0.05));
     }
-    const bob = Math.abs(Math.cos(ph)) * 0.05;
     hip += bob;
     chest += bob;
     head += bob;
   }
-  if (r.fly > 0) wingsArt(c, 0, -chest * s, 0.85 * s, Math.sin(clock * 11) * 0.35);
-  // body and backpack
-  const top = chest + 0.13;
-  c.drawRRect(rrect(-0.27 * s, -top * s, 0.54 * s, (top - hip + 0.08) * s, 0.13 * s), fill(H.shirt));
-  c.drawRRect(rrect(-0.26 * s, -(hip + 0.06) * s, 0.52 * s, 0.12 * s, 0.05 * s), fill(H.trim));
+  if (r.fly > 0) wingsArt(c, 0, -chest * s, 0.95 * s, Math.sin(clock * 11) * 0.35);
+  // body: wide shoulders, a narrow waist
+  const top = chest + 0.14, tall = top - hip + 0.1;
+  c.save();
+  c.rotate(turn, 0, -chest * s);
+  const torso = shape('torso', () => [-0.35, 0, 0.35, 0, 0.86, 0.09, 1, 0.3, 0.8, 0.62, 0.74, 0.98, 0, 1.02, -0.74, 0.98, -0.8, 0.62, -1, 0.3, -0.86, 0.09]);
+  unit(c, 0, -top * s, 0.31 * s, tall * s, () => c.drawPath(torso, pillarPaint(H.shirt)));
+  block(c, -0.23 * s, -(hip + 0.05) * s, 0.46 * s, 0.11 * s, 0.045 * s, H.trim);
   if (!slide) {
-    c.drawRRect(rrect(-0.2 * s, -(top - 0.04) * s, 0.4 * s, 0.42 * s, 0.1 * s), fill(H.pack));
-    c.drawRRect(rrect(-0.14 * s, -(top - 0.22) * s, 0.28 * s, 0.18 * s, 0.05 * s), fill(mix(H.pack, '#FFFFFF', 0.22)));
+    // the backpack: straps, a rolled blanket, a lid, a pocket with a buckle
+    c.drawLine(-0.16 * s, -(top - 0.02) * s, -0.17 * s, -(top - 0.3) * s, stroke(darker(H.pack, 0.45), 0.05 * s));
+    c.drawLine(0.16 * s, -(top - 0.02) * s, 0.17 * s, -(top - 0.3) * s, stroke(darker(H.pack, 0.45), 0.05 * s));
+    glow(c, 0.05 * s, -(top - 0.3) * s, 0.32 * s, '#0A0818', 0.45);
+    block(c, -0.2 * s, -(top - 0.07) * s, 0.4 * s, 0.42 * s, 0.09 * s, H.pack);
+    block(c, -0.21 * s, -(top - 0.06) * s, 0.42 * s, 0.17 * s, 0.07 * s, lighter(H.pack, 0.12));
+    block(c, -0.135 * s, -(top - 0.27) * s, 0.27 * s, 0.17 * s, 0.045 * s, lighter(H.pack, 0.2));
+    c.drawRRect(rrect(-0.03 * s, -(top - 0.19) * s, 0.06 * s, 0.075 * s, 0.015 * s), fill('#F3D27A'));
+    tube(c, -0.19 * s, -(top + 0.01) * s, 0.19 * s, -(top + 0.01) * s, 0.065 * s, 0.065 * s, H.trim);
   }
-  headArt(c, 0, -head * s, 0.21 * s, H, skin, ph);
+  c.restore();
+  headArt(c, 0, -head * s, 0.2 * s, H, skin, ph);
   c.restore();
   // what the hero carries right now
   const mid = y - (slide ? 0.45 : 0.95) * k;
   if (r.shield) {
-    c.drawCircle(sx, mid, 1.05 * k, fill('#4FC3FF', 0.16));
-    c.drawCircle(sx, mid, 1.05 * k, stroke('#9BE4FF', 0.06 * k, 0.6 + 0.3 * Math.sin(clock * 5)));
+    ball(c, sx, mid, 1.05 * k, '#7CD4FF', 1.05 * k, 0.24);
+    c.drawCircle(sx, mid, 1.05 * k, stroke('#C8F1FF', 0.05 * k, 0.6 + 0.3 * Math.sin(clock * 5)));
+    c.drawOval(rect(sx - 0.72 * k, mid - 0.82 * k, 0.6 * k, 0.3 * k), fill('#FFFFFF', 0.4));
   }
   if (r.magnet > 0) for (let q = 0; q < 3; q++) {
     const t = (clock * 1.4 + q / 3) % 1;
@@ -1006,44 +1304,59 @@ function heroArt(c: SkCanvas, r: Run, at: { X: number; Y: number }, lk: Look) {
   }
 }
 function headArt(c: SkCanvas, x: number, y: number, R: number, H: (typeof HEROES)[number], skin: string, ph: number) {
-  c.drawRect(rect(x - R * 0.35, y + R * 0.7, R * 0.7, R * 0.6), fill(skin));
-  c.drawCircle(x - R * 0.98, y + R * 0.1, R * 0.22, fill(skin));
-  c.drawCircle(x + R * 0.98, y + R * 0.1, R * 0.22, fill(skin));
-  c.drawCircle(x, y, R, fill(H.hair));
+  tube(c, x, y + R * 0.6, x, y + R * 1.25, R * 0.38, R * 0.42, darker(skin, 0.16));
+  for (const d of [-1, 1]) ball(c, x + d * R * 0.98, y + R * 0.12, R * 0.2, skin, R * 0.27);
+  // hair: a full head with a few strands at the neck
+  const hair = shape('hair', () => [0, -1.05, 0.62, -0.88, 1, -0.3, 0.96, 0.35, 0.72, 0.86, 0.45, 0.72, 0.2, 1, -0.05, 0.76, -0.3, 0.98, -0.5, 0.74, -0.75, 0.84, -0.97, 0.35, -1, -0.3, -0.62, -0.88]);
+  unit(c, x, y, R, R, () => c.drawPath(hair, ballPaint(H.hair)));
   const k = H.hat;
+  /** A hat pulled over the head: w and h in heads, dy up from the middle. */
+  const cap = (name: string, w: number, h: number, dy: number, hex: string) => unit(c, x, y - dy * R, w * R, h * R, () => c.drawPath(shape('cap' + name, () => [0, -1, 0.7, -0.76, 0.98, -0.1, 1, 0.7, 0.5, 0.92, 0, 0.97, -0.5, 0.92, -1, 0.7, -0.98, -0.1, -0.7, -0.76]), ballPaint(hex)));
   if (k === 'band') {
-    c.drawRRect(rrect(x - R, y - R * 0.25, R * 2, R * 0.42, R * 0.15), fill(H.hatColor));
-    c.drawLine(x + R * 0.2, y, x + R * (0.9 + 0.3 * Math.sin(ph)), y + R * 1.1, stroke(H.hatColor, R * 0.25));
-    c.drawLine(x + R * 0.1, y, x + R * (0.3 + 0.3 * Math.sin(ph + 1)), y + R * 1.3, stroke(H.hatColor, R * 0.22));
+    tube(c, x + R * 0.25, y - R * 0.02, x + R * (0.95 + 0.3 * Math.sin(ph)), y + R * 1.05, R * 0.16, R * 0.09, H.hatColor);
+    tube(c, x + R * 0.1, y - R * 0.02, x + R * (0.35 + 0.3 * Math.sin(ph + 1)), y + R * 1.3, R * 0.15, R * 0.08, darker(H.hatColor, 0.2));
+    unit(c, x, y - R * 0.05, R * 1.02, R * 0.22, () => c.drawRRect(rrect(-1, -1, 2, 2, 0.12, 0.7), pillarPaint(H.hatColor)));
+    ball(c, x + R * 0.16, y - R * 0.04, R * 0.2, lighter(H.hatColor, 0.15));
   } else if (k === 'explorer') {
-    c.drawOval(rect(x - R * 1.7, y - R * 0.55, R * 3.4, R * 0.9), fill(H.hatColor));
-    c.drawRRect(rrect(x - R * 0.95, y - R * 1.35, R * 1.9, R * 1.2, R * 0.5), fill(mix(H.hatColor, '#FFFFFF', 0.12)));
-    c.drawRect(rect(x - R * 0.95, y - R * 0.5, R * 1.9, R * 0.25), fill('#4A2C17'));
+    cap('soft', 0.98, 0.72, 0.68, lighter(H.hatColor, 0.12));
+    unit(c, x, y - R * 0.1, R * 1.72, R * 0.42, () => c.drawCircle(0, 0, 1, ballPaint(H.hatColor)));
+    unit(c, x, y - R * 0.42, R * 0.99, R * 0.13, () => c.drawRRect(rrect(-1, -1, 2, 2, 0.1, 0.5), pillarPaint('#4A2C17')));
   } else if (k === 'cap') {
-    c.drawRRect(rrect(x - R * 1.02, y - R * 1.1, R * 2.04, R * 1.2, R * 0.7), fill(H.hatColor));
-    c.drawCircle(x, y - R * 1.08, R * 0.16, fill(H.trim));
+    cap('soft', 1.06, 0.72, 0.5, H.hatColor);
+    ball(c, x, y - R * 1.2, R * 0.15, H.trim);
+    c.drawLine(x, y - R * 1.1, x, y + R * 0.05, stroke('#0A0818', R * 0.05, 0.4));
   } else if (k === 'hood') {
-    c.drawCircle(x, y - R * 0.05, R * 1.22, fill(H.hatColor));
-    tri(c, x - R * 0.7, y - R * 0.9, x + R * 0.7, y - R * 0.9, x + R * 0.2 * Math.sin(ph), y - R * 1.9, H.hatColor);
+    unit(c, x, y, R, R, () => c.drawPath(shape('hood', () => [0.25, -1.75, 0.75, -1, 1.2, -0.3, 1.25, 0.5, 0.9, 1.1, 0, 1.25, -0.9, 1.1, -1.25, 0.5, -1.2, -0.3, -0.7, -1.05]), ballPaint(H.hatColor)));
+    c.drawLine(x + R * 0.2, y - R * 1.3, x, y + R * 1.05, stroke('#0A0818', R * 0.06, 0.35));
   } else if (k === 'bun') {
-    c.drawCircle(x, y - R * 1.15, R * 0.5, fill(H.hair));
-    c.drawRRect(rrect(x - R * 0.55, y - R * 0.98, R * 1.1, R * 0.3, R * 0.1), fill(H.hatColor));
+    ball(c, x, y - R * 1.2, R * 0.5, H.hair);
+    tube(c, x - R * 0.42, y - R * 0.86, x + R * 0.42, y - R * 0.86, R * 0.13, R * 0.13, H.hatColor);
   } else if (k === 'goggles') {
-    c.drawRRect(rrect(x - R * 1.05, y - R * 1.05, R * 2.1, R * 1.35, R * 0.8), fill(H.hatColor));
-    c.drawRect(rect(x - R * 1.05, y - R * 0.35, R * 2.1, R * 0.22), fill('#E9C25C'));
+    cap('soft', 1.08, 0.8, 0.42, H.hatColor);
+    unit(c, x, y - R * 0.22, R * 1.1, R * 0.13, () => c.drawRRect(rrect(-1, -1, 2, 2, 0.1, 0.5), pillarPaint('#E9C25C')));
   } else if (k === 'horns') {
-    c.drawRRect(rrect(x - R * 1.05, y - R * 1.15, R * 2.1, R * 1.25, R * 0.8), fill(H.hatColor));
-    for (const d of [-1, 1]) tri(c, x + d * R * 0.8, y - R * 0.6, x + d * R * 0.95, y - R * 0.1, x + d * R * 1.75, y - R * 1.3, '#F6EBD0');
+    for (const d of [-1, 1]) {
+      tube(c, x + d * R * 0.85, y - R * 0.45, x + d * R * 1.45, y - R * 0.6, R * 0.24, R * 0.18, '#F0E2BE');
+      tube(c, x + d * R * 1.45, y - R * 0.6, x + d * R * 1.65, y - R * 1.35, R * 0.18, R * 0.03, '#F0E2BE');
+    }
+    cap('soft', 1.08, 0.78, 0.45, H.hatColor);
+    unit(c, x, y + R * 0.12, R * 1.1, R * 0.14, () => c.drawRRect(rrect(-1, -1, 2, 2, 0.1, 0.5), pillarPaint(darker(H.hatColor, 0.2))));
   } else if (k === 'mask') {
-    for (let q = -2; q <= 2; q++) tri(c, x + (q * 0.4 - 0.25) * R, y - R * 0.6, x + (q * 0.4 + 0.25) * R, y - R * 0.6, x + q * 0.6 * R, y - (1.9 - Math.abs(q) * 0.25) * R, q % 2 ? '#FFD23F' : H.hatColor);
-    c.drawRRect(rrect(x - R, y - R * 0.3, R * 2, R * 0.3, R * 0.1), fill('#FFD23F'));
+    for (let q = -2; q <= 2; q++) tube(c, x + q * 0.3 * R, y - R * 0.6, x + q * 0.6 * R, y - (1.85 - Math.abs(q) * 0.25) * R, R * 0.19, R * 0.05, q % 2 ? '#FFD23F' : H.hatColor);
+    unit(c, x, y - R * 0.15, R * 1.03, R * 0.16, () => c.drawRRect(rrect(-1, -1, 2, 2, 0.1, 0.6), pillarPaint('#FFD23F')));
   } else if (k === 'crown') {
-    c.drawRect(rect(x - R * 0.95, y - R * 1.1, R * 1.9, R * 0.5), fill(H.hatColor));
-    for (let q = -1; q <= 1; q++) tri(c, x + (q * 0.63 - 0.32) * R, y - R * 1.05, x + (q * 0.63 + 0.32) * R, y - R * 1.05, x + q * 0.63 * R, y - R * 1.8, H.hatColor);
-    c.drawCircle(x, y - R * 0.85, R * 0.16, fill('#E5383B'));
+    unit(c, x, y - R * 1.12, R, R * 0.62, () => c.drawPath(shape('crown', () => [-1, 0.9, -1.1, -0.6, -0.55, 0.1, 0, -1, 0.55, 0.1, 1.1, -0.6, 1, 0.9], true), pillarPaint(H.hatColor)));
+    ball(c, x, y - R * 0.84, R * 0.16, '#E5383B');
   } else {
-    c.drawRRect(rrect(x - R * 1.02, y - R * 0.95, R * 2.04, R * 1.9, R * 0.45), fill(H.hatColor));
+    // a robot head
     c.drawLine(x, y - R * 0.9, x, y - R * 1.6, stroke('#5E6E82', R * 0.16));
-    c.drawCircle(x, y - R * 1.7, R * 0.26, fill(Math.sin(clock * 8) > 0 ? '#FF4FA3' : '#FFD0E6'));
+    block(c, x - R * 1.02, y - R * 0.95, R * 2.04, R * 1.9, R * 0.45, H.hatColor);
+    c.drawLine(x - R * 0.6, y + R * 0.35, x + R * 0.6, y + R * 0.35, stroke('#5E6E82', R * 0.12));
+    const on = Math.sin(clock * 8) > 0;
+    if (on) glow(c, x, y - R * 1.7, R * 0.8, '#FF4FA3', 0.8);
+    ball(c, x, y - R * 1.7, R * 0.24, on ? '#FF4FA3' : '#C77FA0');
   }
 }
+
+/** For scripts/make-art.mjs, which draws the icon, the hero cards and the menu picture with the same code. */
+export const forArt = { aim, heroArt, giant };

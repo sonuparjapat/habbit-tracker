@@ -71,7 +71,7 @@ No internet needed and no sign-up. Your progress stays on your phone.
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (8, 1080×1920) | `screenshots/01-giant.png` … `08-stars.png` (upload in this order) |
+| Phone screenshots (8, 1080×1920) | `screenshots/01-boss.png` … `08-stars.png` (upload in this order) |
 
 **Store settings:** Category **Action** · Tags: running, action, casual, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 
