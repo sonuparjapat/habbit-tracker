@@ -107,6 +107,14 @@ export const GAMES = [
     ads: false,
     updated: '23 December 2026',
   },
+  {
+    slug: 'ruin-runner',
+    name: 'Ruin Runner',
+    packageName: 'com.ajay84sia.ruinrunner',
+    tagline: 'Run, jump, slide and turn through 600 levels of ruins, rail yards and neon streets, and outrun the Stone Giant.',
+    ads: false,
+    updated: '29 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);
