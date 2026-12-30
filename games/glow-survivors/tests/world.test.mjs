@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 const COLOR = Symbol('color');
 let calls = 0;
+let depth = 0;
 const fail = (what, args) => {
   throw new Error(`${what} got a bad value: ${JSON.stringify(args, (_, v) => (v === undefined ? 'UNDEFINED' : typeof v === 'number' && !Number.isFinite(v) ? String(v) : v))}`);
 };
@@ -16,6 +17,7 @@ const num = (what, args) => {
 };
 const isPaint = (p) => p && p.__paint === true;
 const isRect = (r) => r && r.__rect === true;
+const isPicture = (p) => p && p.__picture === true;
 const isPath = (p) => p && p.__path === true;
 
 function makePaint() {
@@ -46,16 +48,21 @@ const canvas = {
   drawCircle(x, y, rad, p) { calls++; num('drawCircle', [x, y, rad]); if (!isPaint(p)) fail('drawCircle paint', [p]); },
   drawLine(a, b, c, d, p) { calls++; num('drawLine', [a, b, c, d]); if (!isPaint(p)) fail('drawLine paint', [p]); },
   drawPath(path, p) { calls++; if (!isPath(path) || !isPaint(p)) fail('drawPath', [path, !!p]); },
-  save() {},
-  restore() {},
+  drawPicture(p) { calls++; if (!isPicture(p)) fail('drawPicture', [p]); },
+  drawImageRect(i, a, b, p) { calls++; if (!i || !i.__image || !isRect(a) || !isRect(b) || !isPaint(p)) fail('drawImageRect', [!!i, a, b, !!p]); },
+  clipPath(p, op, aa) { calls++; if (!isPath(p) || typeof op !== 'number' || typeof aa !== 'boolean') fail('clipPath', [!!p, op, aa]); },
+  save() { depth++; },
+  restore() { depth--; if (depth < 0) fail('restore without save', []); },
   rotate(deg, x, y) { num('rotate', [deg, x, y]); },
-  scale(x, y) { num('scale', [x, y]); },
+  scale(x, y) { num('scale', [x, y]); if (x === 0 || y === 0) fail('scale by zero', [x, y]); },
   translate(x, y) { num('translate', [x, y]); },
 };
 const Skia = {
   Paint: makePaint,
   Color(hex) {
     if (typeof hex !== 'string') return hex; // like the real one: anything else is passed straight on
+    if (!/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(hex)) fail('Color', [hex]);
+    if (hex.toUpperCase() === '#FF00FF') fail('a missing colour (drawn as pink)', [hex]);
     const c = new Float32Array(4);
     c[COLOR] = true;
     return c;
@@ -63,9 +70,17 @@ const Skia = {
   XYWHRect(x, y, w, h) { num('XYWHRect', [x, y, w, h]); return { __rect: true }; },
   RRectXY(r, rx, ry) { if (!isRect(r)) fail('RRectXY', [r]); num('RRectXY', [rx, ry]); return { __rrect: true }; },
   PathBuilder: { Make: makeBuilder },
+  Surface: { Make(w, h) { num('Surface', [w, h]); return { getCanvas: () => canvas, flush() {}, makeImageSnapshot: () => ({ __image: true }) }; } },
   Shader: {
-    MakeLinearGradient(a, b, cols) {
-      num('gradient', [a.x, a.y, b.x, b.y]);
+    MakeRadialGradient(p, r, cols, pos) {
+      num('radial', [p.x, p.y, r, ...pos]);
+      if (pos.length !== cols.length) fail('radial stops', [cols.length, pos.length]);
+      for (const c of cols) if (!c || c[COLOR] !== true) fail('radial colour', [c]);
+      return { __shader: true };
+    },
+    MakeLinearGradient(a, b, cols, pos) {
+      num('gradient', [a.x, a.y, b.x, b.y, ...pos]);
+      if (pos.length !== cols.length) fail('gradient stops', [cols.length, pos.length]);
       for (const c of cols) if (!c || c[COLOR] !== true) fail('gradient colour', [c]);
       return { __shader: true };
     },
@@ -76,9 +91,12 @@ mock.module('@shopify/react-native-skia', {
     Skia,
     PaintStyle: { Fill: 0, Stroke: 1 },
     TileMode: { Clamp: 0 },
+    ClipOp: { Difference: 0, Intersect: 1 },
     createPicture(fn, rect) {
       if (!isRect(rect)) fail('createPicture rect', [rect]);
+      const before = depth;
       fn(canvas);
+      if (depth !== before) fail('save and restore do not match', [before, depth]);
       return { __picture: true };
     },
   },

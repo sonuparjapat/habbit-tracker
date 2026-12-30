@@ -1,145 +1,17 @@
 /**
- * Draws one frame of the night (ground, enemies, gems, shots and the hero) into a Skia picture.
+ * Draws one frame of the night into a Skia picture: the ground (ground.ts), the monsters and the
+ * hero (monsters.ts), and here the gems, shots, orbs, effects and the light.
  * Plain TypeScript (no JSX), so tests/world.test.mjs can draw it with a strict fake Skia.
  */
-import { createPicture, PaintStyle, Skia, type SkCanvas, type SkPaint, type SkPath, type SkPicture } from '@shopify/react-native-skia';
-import { METEOR, ORBIT, has, heroR, lvlOf, worldOf, type Enemy, type PowerKind, type World } from '../engine/glow.ts';
-import { BOSSES } from '../engine/twists.ts';
-import { C, ENEMY, worldTheme } from '../theme.ts';
+import { createPicture, Skia, TileMode, type SkCanvas, type SkPaint, type SkPicture } from '@shopify/react-native-skia';
+import { METEOR, ORBIT, has, heroR, lvlOf, worldOf, type PowerKind, type World } from '../engine/glow.ts';
+import { C, WORLDS } from '../theme.ts';
+import { drawGround, spot } from './ground.ts';
+import { ball, darker, fill, glow, lighter, linePaint, mix, outline, rock, setLight, setup, stamp, stroke, unit, ballPaint } from './light.ts';
+import { darkEyes, drawHero, drawMonster } from './monsters.ts';
 
 /** The playing field. The engine runs in world units; this draws them with Skia, one picture per frame. */
 export type View2 = { w: number; h: number; scale: number; lowFx: boolean; glow?: string };
-
-// Paints and paths are made once and reused every frame (making them 60 times a second would be slow)
-let fillP: SkPaint | null = null;
-let strokeP: SkPaint | null = null;
-let diamond: SkPath | null = null;
-const colors = new Map<string, Float32Array>();
-const col = (hex: string) => {
-  // a missing colour must never reach native Skia (it crashes the app there, while the web version ignores it)
-  if (typeof hex !== 'string') hex = '#FF00FF';
-  let c = colors.get(hex);
-  if (!c) {
-    c = Skia.Color(hex);
-    colors.set(hex, c);
-  }
-  return c;
-};
-function setup() {
-  if (fillP) return;
-  fillP = Skia.Paint();
-  fillP.setAntiAlias(true);
-  strokeP = Skia.Paint();
-  strokeP.setAntiAlias(true);
-  strokeP.setStyle(PaintStyle.Stroke);
-  diamond = Skia.PathBuilder.Make().moveTo(0, -1).lineTo(1, 0).lineTo(0, 1).lineTo(-1, 0).close().build();
-}
-const fill = (hex: string, a = 1) => {
-  fillP!.setColor(col(hex));
-  fillP!.setAlphaf(a);
-  return fillP!;
-};
-const stroke = (hex: string, width: number, a = 1) => {
-  strokeP!.setColor(col(hex));
-  strokeP!.setStrokeWidth(width);
-  strokeP!.setAlphaf(a);
-  return strokeP!;
-};
-
-/** Two little eyes that look at the hero: they make every enemy a character, not a dot. */
-function eyes(c: SkCanvas, sx: number, sy: number, r: number, look: number, gap = 0.34) {
-  const lx = Math.cos(look) * r * 0.12;
-  const ly = Math.sin(look) * r * 0.12;
-  for (const side of [-1, 1]) {
-    c.drawCircle(sx + side * r * gap, sy - r * 0.08, r * 0.26, fill('#FFFFFF', 0.95));
-    c.drawCircle(sx + side * r * gap + lx, sy - r * 0.08 + ly, r * 0.13, fill('#14061F'));
-  }
-}
-
-function drawEnemy(c: SkCanvas, e: Enemy, sx: number, sy: number, k: number, lowFx: boolean, look: number, frozen: boolean) {
-  const r = e.r * k;
-  const own = e.kind === 'boss' ? (BOSSES[e.boss]?.color ?? ENEMY.boss) : ENEMY[e.kind];
-  const color = e.hurt > 0 ? '#FFFFFF' : frozen ? '#A8E6FF' : own;
-  if (!lowFx && e.kind !== 'mini') c.drawCircle(sx, sy, r * 1.6, fill(own, 0.16)); // soft glow
-  switch (e.kind) {
-    case 'tank': {
-      c.drawRRect(Skia.RRectXY(Skia.XYWHRect(sx - r, sy - r, r * 2, r * 2), r * 0.3, r * 0.3), fill(color));
-      c.drawRRect(Skia.RRectXY(Skia.XYWHRect(sx - r * 0.55, sy - r * 0.55, r * 1.1, r * 1.1), r * 0.2, r * 0.2), fill('#1B0B33', 0.5));
-      break;
-    }
-    case 'shooter': {
-      c.save();
-      c.translate(sx, sy);
-      c.scale(r * 1.15, r * 1.15);
-      c.drawPath(diamond!, fill(color));
-      c.restore();
-      c.drawCircle(sx, sy, r * 0.28, fill('#0B0A1F'));
-      break;
-    }
-    case 'dasher': {
-      c.drawCircle(sx, sy, r, fill(color));
-      eyes(c, sx, sy, r, look, 0.3);
-      if (e.state === 1) c.drawCircle(sx, sy, r * (1.5 + 0.4 * Math.sin(e.timer * 30)), stroke('#FFFFFF', 2, 0.9)); // winding up
-      if (e.state === 2) c.drawCircle(sx, sy, r * 1.25, stroke('#FFFFFF', 2, 0.6));
-      break;
-    }
-    case 'splitter': {
-      c.drawCircle(sx - r * 0.35, sy, r * 0.8, fill(color));
-      c.drawCircle(sx + r * 0.35, sy, r * 0.8, fill(color));
-      c.drawLine(sx, sy - r * 0.8, sx, sy + r * 0.8, stroke('#3A3000', 2, 0.6));
-      break;
-    }
-    case 'boss': {
-      c.drawCircle(sx, sy, r * 1.35, fill(color, 0.18));
-      c.drawCircle(sx, sy, r, fill(color));
-      c.drawCircle(sx, sy, r * 0.7, stroke('#FFFFFF', 3, 0.5));
-      if (e.boss === 1 && e.state === 1) c.drawCircle(sx, sy, r * (1.5 + 0.25 * Math.sin(e.timer * 30)), stroke('#FFFFFF', 4, 0.9)); // about to charge
-      if (e.boss === 2) for (const side of [-1, 1]) c.drawCircle(sx + side * r * 1.15, sy - r * 0.25, r * 0.5, fill(color, 0.45)); // the Queen's wings
-      if (e.boss === 3)
-        for (let j = 0; j < 6; j++) {
-          const a = e.state * 2 + (j * Math.PI) / 3;
-          c.drawCircle(sx + Math.cos(a) * r * 1.25, sy + Math.sin(a) * r * 1.25, r * 0.16, fill('#FFFFFF', 0.85)); // spinning blades
-        }
-      // angry eyes and a crown of spikes
-      eyes(c, sx, sy, r, look, 0.32);
-      c.drawLine(sx - r * 0.55, sy - r * 0.45, sx - r * 0.15, sy - r * 0.3, stroke('#1A0010', 4, 0.9));
-      c.drawLine(sx + r * 0.55, sy - r * 0.45, sx + r * 0.15, sy - r * 0.3, stroke('#1A0010', 4, 0.9));
-      for (let j = 0; j < 5; j++) {
-        const a = -Math.PI / 2 + (j - 2) * 0.42;
-        c.drawCircle(sx + Math.cos(a) * r * 1.08, sy + Math.sin(a) * r * 1.08, r * 0.13, fill('#FFD23D'));
-      }
-      break;
-    }
-    case 'imp': {
-      // a golden runaway with little horns and a trail of sparkles
-      if (!lowFx) for (let j = 1; j <= 3; j++) c.drawCircle(sx + Math.cos(look) * r * j * 0.9, sy + Math.sin(look) * r * j * 0.9, r * (0.34 - j * 0.07), fill('#FFE9A8', 0.7 - j * 0.15));
-      for (const side of [-1, 1]) c.drawLine(sx + side * r * 0.45, sy - r * 0.7, sx + side * r * 0.8, sy - r * 1.35, stroke(color, r * 0.28));
-      c.drawCircle(sx, sy, r, fill(color));
-      eyes(c, sx, sy, r, look);
-      break;
-    }
-    case 'runner': {
-      // leans the way it runs, with speed lines behind
-      const back = -e.state;
-      if (!lowFx) for (const dy of [-0.5, 0, 0.5]) c.drawLine(sx + back * r * 1.1, sy + dy * r, sx + back * r * 2.3, sy + dy * r, stroke(color, 2, 0.5));
-      c.drawCircle(sx, sy, r, fill(color));
-      eyes(c, sx, sy, r, e.state > 0 ? 0 : Math.PI);
-      break;
-    }
-    default: {
-      c.drawCircle(sx, sy, r, fill(color));
-      if (e.kind === 'mini') c.drawCircle(sx, sy, r * 0.38, fill('#1A0010', 0.55));
-      else eyes(c, sx, sy, r, look);
-    }
-  }
-  // a soft shine on the top left gives every enemy a rounded, solid look
-  if (e.kind !== 'mini') c.drawCircle(sx - r * 0.35, sy - r * 0.42, r * 0.22, fill('#FFFFFF', 0.35));
-  if (e.kind === 'tank' || e.kind === 'boss') {
-    const f = Math.max(0, e.hp / e.maxHp);
-    c.drawRect(Skia.XYWHRect(sx - r, sy - r - 8, r * 2, 4), fill('#000000', 0.5));
-    c.drawRect(Skia.XYWHRect(sx - r, sy - r - 8, r * 2 * f, 4), fill(own));
-  }
-}
 
 const RAINBOW = ['#FF5A7A', '#FFB03D', '#FFF27A', '#5CF2A6', '#4FE3FF', '#C98CFF'];
 export const POWER: Record<PowerKind, string> = { star: '#FFC83D', freeze: '#4FC3FF', nova: '#FF5A3D', magnet: '#B04FFF', heart: '#FF4F7B' };
@@ -184,242 +56,255 @@ function powerSign(c: SkCanvas, kind: PowerKind, x: number, y: number, r: number
   }
 }
 
-/** 0..1 from a number: the same input always gives the same answer, so decorations stay put. */
-const spot = (n: number) => {
-  const t = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return t - Math.floor(t);
-};
+
+/** A cut gem. Bigger ones have their own colour. */
+function gem(c: SkCanvas, hex: string) {
+  c.drawPath(outline([0, -100, -74, -20, -26, -20]), fill(lighter(hex, 0.75)));
+  c.drawPath(outline([0, -100, -26, -20, 26, -20]), fill(mix(hex, '#FFFFFF', 0.55)));
+  c.drawPath(outline([0, -100, 26, -20, 74, -20]), fill(hex));
+  c.drawPath(outline([-74, -20, -26, -20, 0, 100]), fill(hex));
+  c.drawPath(outline([-26, -20, 26, -20, 0, 100]), linePaint(0, -20, 0, 100, [lighter(hex, 0.4), darker(hex, 0.2)]));
+  c.drawPath(outline([26, -20, 74, -20, 0, 100]), fill(darker(hex, 0.45)));
+}
+const SMALL = { box: [-130, -130, 260, 260] };
+
+/** Darkness with a soft hole of light around the hero (radius 1 = where it is fully dark). */
+let nightP: SkPaint | null = null;
+function lightsOut(c: SkCanvas, x: number, y: number, r: number, far: number) {
+  if (!nightP) {
+    nightP = Skia.Paint();
+    nightP.setAntiAlias(true);
+    const at = ['#04030F00', '#04030F00', '#04030F60', '#04030FC8', '#04030FEE'].map((h) => Skia.Color(h));
+    nightP.setShader(Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, 1, at, [0, 0.55, 0.7, 0.86, 1], TileMode.Clamp));
+  }
+  const big = far / r + 2, p = nightP;
+  unit(c, x, y, r, r, () => c.drawRect(Skia.XYWHRect(-big, -big, big * 2, big * 2), p));
+}
+/** A lightning bolt from one point to another, with a new shape every moment. */
+function bolt(c: SkCanvas, x0: number, y0: number, x1: number, y1: number, seed: number, a: number, k: number) {
+  const pb = Skia.PathBuilder.Make(), n = 6, len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+  pb.moveTo(x0, y0);
+  for (let i = 1; i < n; i++) {
+    const off = (spot(seed + i * 3.3) - 0.5) * Math.min(26 * k, len * 0.3);
+    pb.lineTo(x0 + ((x1 - x0) * i) / n + nx * off, y0 + ((y1 - y0) * i) / n + ny * off);
+  }
+  pb.lineTo(x1, y1);
+  const p = pb.build();
+  c.drawPath(p, stroke('#FFE45A', 9 * k, 0.22 * a));
+  c.drawPath(p, stroke('#FFF27A', 3.4 * k, 0.8 * a));
+  c.drawPath(p, stroke('#FFFFFF', 1.4 * k, a));
+  glow(c, x1, y1, 15 * k, '#FFF27A', 0.8 * a);
+}
 
 export function drawWorld(w: World, v: View2): SkPicture {
   setup();
-  return createPicture((c) => {
-    const k = v.scale;
-    const px = w.player.x;
-    const py = w.player.y;
-    const ox = v.w / 2 - px * k;
-    const oy = v.h / 2 - py * k;
-    // a short shake right after the hero is hit
-    const kick = Math.max(0, w.player.iframes - 0.5) * 40;
-    const ox2 = kick > 0 ? Math.sin(w.t * 90) * kick : 0;
-    const oy2 = kick > 0 ? Math.cos(w.t * 77) * kick : 0;
-    const theme = worldTheme(w.cfg.mode === 'night' ? worldOf(w.cfg.night) : w.cfg.mode === 'daily' ? 2 : 7);
-    const X = (x: number) => x * k + ox + ox2;
-    const Y = (y: number) => y * k + oy + oy2;
-
-    // deep space: soft nebula clouds and far stars move slower than the field, so they feel far away
-    if (!v.lowFx) {
-      const NEB = theme.neb;
-      const spanX = v.w + 700;
-      const spanY = v.h + 700;
-      for (let i = 0; i < 3; i++) {
-        const cx = ((((i * 430 - px * k * 0.08) % spanX) + spanX) % spanX) - 350;
-        const cy = ((((i * 290 + 120 - py * k * 0.08) % spanY) + spanY) % spanY) - 350;
-        c.drawCircle(cx, cy, 240, fill(NEB[i], 0.28));
-        c.drawCircle(cx + 90, cy + 40, 160, fill(NEB[(i + 1) % 3], 0.18));
-      }
-      for (let i = 0; i < 46; i++) {
-        const sx = ((((spot(i) * spanX - px * k * 0.22) % v.w) + v.w) % v.w);
-        const sy = ((((spot(i * 2.7) * spanY - py * k * 0.22) % v.h) + v.h) % v.h);
-        c.drawCircle(sx, sy, spot(i * 5.1) > 0.85 ? 1.6 : 1, fill('#FFFFFF', 0.25 + spot(i * 3.3) * 0.4));
-      }
-    }
-
-    // ground decorations: dim crystal clusters and old stone rings, fixed in the world (never touch anything)
-    const cell = 260;
-    for (let gx = Math.floor((px - v.w / 2 / k) / cell) - 1; gx <= Math.ceil((px + v.w / 2 / k) / cell); gx++) {
-      for (let gy = Math.floor((py - v.h / 2 / k) / cell) - 1; gy <= Math.ceil((py + v.h / 2 / k) / cell); gy++) {
-        const r = spot(gx * 31.7 + gy * 17.3);
-        if (r < 0.55) continue;
-        const dx = X(gx * cell + spot(gx * 3.1 + gy) * cell * 0.7);
-        const dy = Y(gy * cell + spot(gy * 5.7 + gx) * cell * 0.7);
-        if (r < 0.8) {
-          for (let j = 0; j < 3; j++) {
-            const hgt = (16 + j * 7) * k;
-            const bx = dx + (j - 1) * 9 * k;
-            const tri = Skia.PathBuilder.Make();
-            tri.moveTo(bx - 5 * k, dy);
-            tri.lineTo(bx, dy - hgt);
-            tri.lineTo(bx + 5 * k, dy);
-            tri.close();
-            c.drawPath(tri.build(), fill(j === 1 ? theme.rock[0] : theme.rock[1], 0.55));
-          }
-        } else {
-          c.drawCircle(dx, dy, 26 * k, stroke(theme.rock[1], 3 * k, 0.5)); // an old stone ring
-          for (let j = 0; j < 5; j++) {
-            const a = (j / 5) * Math.PI * 2 + r;
-            c.drawCircle(dx + Math.cos(a) * 26 * k, dy + Math.sin(a) * 26 * k, 4 * k, fill(theme.rock[0], 0.6));
-          }
-        }
-      }
-    }
-
-    // background: a field of dots that scrolls with the hero, so movement is always visible
-    const gap = 46;
-    const startX = Math.floor((px - v.w / 2 / k) / gap) * gap;
-    const startY = Math.floor((py - v.h / 2 / k) / gap) * gap;
-    const dot = fill(C.grid, 1);
-    for (let gx = startX; gx < px + v.w / 2 / k + gap; gx += gap) for (let gy = startY; gy < py + v.h / 2 / k + gap; gy += gap) c.drawCircle(X(gx), Y(gy), 2 * k, dot);
-
-    // a cold sheen when the floor is ice
-    if (has(w, 'ice')) {
-      c.drawRect(Skia.XYWHRect(0, 0, v.w, v.h), fill('#6FD3FF', 0.1));
-      for (let i = 0; i < 12; i++) {
-        const sx = (((spot(i * 4.3) * v.w * 1.4 - px * k) % (v.w * 1.4)) + v.w * 1.4) % (v.w * 1.4) - v.w * 0.2;
-        const sy = (((spot(i * 9.1) * v.h * 1.4 - py * k) % (v.h * 1.4)) + v.h * 1.4) % (v.h * 1.4) - v.h * 0.2;
-        c.drawLine(sx, sy, sx + 46 * k, sy - 20 * k, stroke('#C9F2FF', 2, 0.35));
-      }
-    }
-
-    // meteor targets: a red circle that fills up as the fire falls
-    for (const m of w.meteors) {
-      const p = 1 - m.t / METEOR.warn;
-      c.drawCircle(X(m.x), Y(m.y), METEOR.r * k, fill('#FF3B2E', 0.16));
-      c.drawCircle(X(m.x), Y(m.y), METEOR.r * k * Math.max(0.05, p), fill('#FF3B2E', 0.28));
-      c.drawCircle(X(m.x), Y(m.y), METEOR.r * k, stroke('#FF6A5A', 2.5, 0.9));
-      const fall = (1 - p) * 260 * k;
-      c.drawLine(X(m.x) + fall * 0.4, Y(m.y) - fall, X(m.x) + fall * 0.4 + 14 * k, Y(m.y) - fall - 36 * k, stroke('#FFB03D', 7 * k, 0.7));
-      c.drawCircle(X(m.x) + fall * 0.4, Y(m.y) - fall, 8 * k, fill('#FFE08A'));
-    }
-
-    // power orbs: big, bright, each with its own sign; they blink before they go
-    for (const o of w.drops) {
-      if (o.life < 3 && Math.floor(o.life * 6) % 2 === 0) continue;
-      const dx = X(o.x);
-      const dy = Y(o.y) + Math.sin(w.t * 5) * 3 * k;
-      const oc = POWER[o.kind];
-      const r = 13 * k;
-      c.drawCircle(dx, dy, r * (1.7 + 0.2 * Math.sin(w.t * 6)), fill(oc, 0.22));
-      c.drawCircle(dx, dy, r, fill(oc));
-      c.drawCircle(dx, dy, r, stroke('#FFFFFF', 2.5, 0.95));
-      powerSign(c, o.kind, dx, dy, r);
-    }
-
-    // gems
-    for (const g of w.gems) {
-      const big = g.v >= 10 ? 1.9 : g.v >= 3 ? 1.4 : 1;
-      const gc = g.v >= 10 ? '#FFC83D' : g.v >= 3 ? '#4FE3FF' : '#3DFFB0'; // bigger gems have their own colour
-      const gx = X(g.x);
-      const gy = Y(g.y) + Math.sin(w.t * 4 + g.x) * 1.5 * k; // a gentle bob
-      if (!v.lowFx) c.drawCircle(gx, gy, 9 * k * big, fill(gc, 0.16));
-      c.save();
-      c.translate(gx, gy);
-      c.scale(4 * k * big, 5.4 * k * big);
-      c.drawPath(diamond!, fill(gc));
-      c.restore();
-      c.drawCircle(gx - 1.2 * k * big, gy - 1.6 * k * big, 1.1 * k * big, fill('#FFFFFF', 0.85));
-    }
-
-    // enemy shots
-    for (const s of w.eshots) {
-      c.drawCircle(X(s.x), Y(s.y), 4.5 * k, fill('#FF8A3D'));
-      if (!v.lowFx) c.drawCircle(X(s.x), Y(s.y), 8 * k, fill('#FF8A3D', 0.2));
-    }
-
-    // enemies
-    for (const e of w.enemies) {
-      const sx = X(e.x);
-      const sy = Y(e.y);
-      if (sx < -40 || sy < -40 || sx > v.w + 40 || sy > v.h + 40) continue; // off screen: skip
-      drawEnemy(c, e, sx, sy, k, v.lowFx, Math.atan2(py - e.y, px - e.x), w.freeze > 0);
-    }
-
-    // effects
-    for (const f of w.fx) {
-      const p = f.t / f.max;
-      if (f.kind === 'ring') c.drawCircle(X(f.x), Y(f.y), f.r * k * (0.25 + 0.75 * p), stroke('#9CF3FF', 3, 0.7 * (1 - p)));
-      else if (f.kind === 'pop') c.drawCircle(X(f.x), Y(f.y), f.r * k * (0.6 + p), fill('#FFFFFF', 0.5 * (1 - p)));
-      else if (f.kind === 'boom') {
-        c.drawCircle(X(f.x), Y(f.y), f.r * k * (0.7 + 0.4 * p), fill('#FF8A3D', 0.65 * (1 - p)));
-        c.drawCircle(X(f.x), Y(f.y), f.r * k * (0.4 + 0.3 * p), fill('#FFF2C2', 0.8 * (1 - p)));
-      } else if (f.kind === 'bolt') c.drawLine(X(f.x), Y(f.y), X(f.x2 ?? f.x), Y(f.y2 ?? f.y), stroke('#FFF27A', 3, 1 - p));
-    }
-
-    // hero shots
-    for (const s of w.shots) {
-      c.drawLine(X(s.x), Y(s.y), X(s.x - s.vx * 0.03), Y(s.y - s.vy * 0.03), stroke('#FFF27A', 3 * k, 0.8));
-      c.drawCircle(X(s.x), Y(s.y), 3.6 * k, fill('#FFFFFF'));
-    }
-
-    // orbit orbs
-    if (w.weapons.orbit > 0) {
-      const n = ORBIT.count[lvlOf(w, 'orbit')];
-      for (let i = 0; i < n; i++) {
-        const a = w.orbit + (i * Math.PI * 2) / n;
-        const sx = X(px + Math.cos(a) * ORBIT.radius);
-        const sy = Y(py + Math.sin(a) * ORBIT.radius);
-        c.drawCircle(sx, sy, 7 * k, fill('#9CF3FF'));
-        if (!v.lowFx) c.drawCircle(sx, sy, 12 * k, fill('#4FE3FF', 0.22));
-      }
-    }
-
-    // outside the ring of light the night burns: one very thick ring covers everything beyond its edge
-    const far = Math.hypot(v.w, v.h);
-    if (has(w, 'ring')) {
-      const R = w.ring.r * k;
-      const T = far + Math.hypot(w.ring.x - px, w.ring.y - py) * k;
-      c.drawCircle(X(w.ring.x), Y(w.ring.y), R + T / 2, stroke('#FF2E4D', T, 0.24));
-      c.drawCircle(X(w.ring.x), Y(w.ring.y), R, stroke('#FFE9A8', 4, 0.75 + 0.25 * Math.sin(w.t * 5)));
-    }
-
-    // lights out: three soft steps into the dark around the hero, and only eyes beyond them
-    if (has(w, 'dark')) {
-      for (const [R, a] of [
-        [105, 0.45],
-        [128, 0.55],
-        [152, 0.72],
-      ])
-        c.drawCircle(X(px), Y(py), R * k + far / 2, stroke('#04030F', far, a));
-      for (const e of w.enemies) {
-        const d = Math.hypot(e.x - px, e.y - py);
-        if (d < 128 || d > 420) continue;
-        for (const side of [-1, 1]) c.drawCircle(X(e.x) + side * e.r * 0.36 * k, Y(e.y), Math.max(1.4, e.r * 0.15 * k), fill(e.kind === 'imp' ? '#FFD85A' : '#FF5A6E', 0.8));
-      }
-      for (const o of w.drops) if (Math.hypot(o.x - px, o.y - py) > 110) c.drawCircle(X(o.x), Y(o.y), 6 * k, fill(POWER[o.kind], 0.9));
-    }
-
-    // the stampede is coming: red arrows down the side it comes from
-    if (w.herd.warn > 0 && Math.floor(w.herd.warn * 6) % 2 === 0) {
-      const ex = w.herd.side > 0 ? v.w : 0;
-      const s = -w.herd.side; // the way the arrows point
-      c.drawRect(Skia.XYWHRect(w.herd.side > 0 ? v.w - 10 : 0, 0, 10, v.h), fill('#FF3B2E', 0.8));
-      for (let j = 1; j <= 5; j++) {
-        const ay = (v.h * j) / 6;
-        const tri = Skia.PathBuilder.Make();
-        tri.moveTo(ex + s * 18, ay - 15);
-        tri.lineTo(ex + s * 42, ay);
-        tri.lineTo(ex + s * 18, ay + 15);
-        tri.close();
-        c.drawPath(tri.build(), fill('#FF5A4D'));
-      }
-    }
-
-    // the hero (blinks while protected after a hit)
-    const blink = w.player.iframes > 0 && Math.floor(w.t * 16) % 2 === 0;
-    const PR = heroR(w);
-    // unstoppable: the hero shimmers through every colour
-    const hero = w.star > 0 ? RAINBOW[Math.floor(w.t * 12) % RAINBOW.length] : (v.glow ?? C.hero);
-    if (w.star > 0) {
-      c.drawCircle(X(px), Y(py), PR * 3 * k, fill(hero, 0.3));
-      c.drawCircle(X(px), Y(py), PR * (2.4 + 0.3 * Math.sin(w.t * 20)) * k, stroke('#FFFFFF', 3, w.star < 1.5 ? 0.35 : 0.9));
-    }
-    if (w.flipped) for (let i = 0; i < 6; i++) c.drawCircle(X(px) + Math.cos(-w.t * 5 + i) * PR * 3 * k, Y(py) + Math.sin(-w.t * 5 + i) * PR * 3 * k, 3 * k, fill('#C98CFF')); // the spell swirls round you
-    if (!blink) {
-      const pulse = 1 + Math.sin(w.t * 5) * 0.08;
-      c.drawCircle(X(px), Y(py), PR * 2.6 * k * pulse, fill(hero, 0.12));
-      c.drawCircle(X(px), Y(py), PR * 1.6 * k, fill(hero, 0.3));
-      c.drawCircle(X(px), Y(py), PR * 1.9 * k * pulse, stroke(hero, 1.5, 0.5));
-      c.drawCircle(X(px), Y(py), PR * k, fill('#FFFFFF'));
-      c.drawCircle(X(px), Y(py), PR * 0.72 * k, fill(hero));
-      c.drawCircle(X(px) - PR * 0.3 * k, Y(py) - PR * 0.32 * k, PR * 0.2 * k, fill('#FFFFFF', 0.8));
-      c.drawCircle(X(px + Math.cos(w.player.face) * PR * 0.4), Y(py + Math.sin(w.player.face) * PR * 0.4), PR * 0.28 * k, fill('#0B0A1F'));
-    }
-
-    // low health: the screen edges glow red and pulse
-    const hpf = w.player.hp / w.player.maxHp;
-    if (hpf < 0.3 && w.state === 'play') {
-      const a = (0.3 - hpf) * 1.6 * (0.6 + 0.4 * Math.sin(w.t * 8));
-      for (let i = 0; i < 4; i++) c.drawRect(Skia.XYWHRect(i * 6, i * 6, v.w - i * 12, v.h - i * 12), stroke(C.bad, 12, a * (1 - i * 0.22)));
-    }
-  }, Skia.XYWHRect(0, 0, v.w, v.h));
+  setLight(true);
+  return createPicture((c) => paint(c, w, v), Skia.XYWHRect(0, 0, v.w, v.h));
 }
 
+function paint(c: SkCanvas, w: World, v: View2) {
+  const k = v.scale, px = w.player.x, py = w.player.y;
+  // a short shake right after the hero is hit
+  const kick = Math.max(0, w.player.iframes - 0.5) * 40;
+  const ox = v.w / 2 - px * k + (kick > 0 ? Math.sin(w.t * 90) * kick : 0), oy = v.h / 2 - py * k + (kick > 0 ? Math.cos(w.t * 77) * kick : 0);
+  const X = (x: number) => x * k + ox, Y = (y: number) => y * k + oy;
+  const hx = X(px), hy = Y(py), far = Math.hypot(v.w, v.h);
+  const world = (w.cfg.mode === 'night' ? worldOf(w.cfg.night) : w.cfg.mode === 'daily' ? 2 : 7) % WORLDS.length;
+  const PR = heroR(w), own = v.glow ?? C.hero;
+  // unstoppable: the hero shimmers through every colour
+  const hero = w.star > 0 ? RAINBOW[Math.floor(w.t * 12) % RAINBOW.length] : own;
+  const inView = (x: number, y: number, room: number) => x > -room && y > -room && x < v.w + room && y < v.h + room;
+
+  drawGround(c, world, v.w, v.h, k, px, py, X, Y, v.lowFx);
+  // his light on the ground, and the night around it
+  glow(c, hx, hy, 190 * k, mix(hero, '#FFFFFF', 0.25), 0.3);
+  glow(c, hx, hy, 80 * k, mix(hero, '#FFFFFF', 0.4), 0.26);
+  stamp(c, `corner${Math.round(v.w)}x${Math.round(v.h)}`, v.w / 2, v.h / 2, 100, (s) => {
+    const r = far / 2;
+    s.scale(v.w / far, v.h / far);
+    s.drawRect(Skia.XYWHRect(-r, -r, far, far), cornerPaint(r));
+  }, { box: [-v.w / 2, -v.h / 2, v.w, v.h] });
+
+  // a cold sheen when the floor is ice
+  if (has(w, 'ice')) {
+    c.drawRect(Skia.XYWHRect(0, 0, v.w, v.h), fill('#7FD3FF', 0.16));
+    for (let i = 0; i < 12; i++) {
+      const sx = ((((spot(i * 4.3) * v.w * 1.4 - px * k) % (v.w * 1.4)) + v.w * 1.4) % (v.w * 1.4)) - v.w * 0.2, sy = ((((spot(i * 9.1) * v.h * 1.4 - py * k) % (v.h * 1.4)) + v.h * 1.4) % (v.h * 1.4)) - v.h * 0.2;
+      c.drawPath(outline([sx, sy, sx + 60 * k, sy - 26 * k, sx + 70 * k, sy - 26 * k, sx + 10 * k, sy]), fill('#E4F8FF', 0.2));
+      c.drawLine(sx + 18 * k, sy + 2 * k, sx + 62 * k, sy - 18 * k, stroke('#F2FCFF', 1.5, 0.4));
+    }
+  }
+
+  // meteor targets: a red circle that fills up as the fire falls
+  for (const m of w.meteors) {
+    const p = 1 - m.t / METEOR.warn, mx = X(m.x), my = Y(m.y), R = METEOR.r * k;
+    c.drawCircle(mx, my, R, fill('#FF2E1E', 0.2));
+    glow(c, mx, my, R * Math.max(0.1, p), '#FF5A2E', 0.7);
+    c.drawCircle(mx, my, R, stroke('#FF7A5A', 2.5, 0.95));
+    for (let i = 0; i < 4; i++) c.drawLine(mx + Math.cos(i * 1.571 + w.t) * R * 0.86, my + Math.sin(i * 1.571 + w.t) * R * 0.86, mx + Math.cos(i * 1.571 + w.t) * R * 1.14, my + Math.sin(i * 1.571 + w.t) * R * 1.14, stroke('#FFD0B0', 3, 0.9));
+  }
+
+  // gems
+  for (const g of w.gems) {
+    const big = g.v >= 10 ? 1.9 : g.v >= 3 ? 1.4 : 1, hex = g.v >= 10 ? '#FFC83D' : g.v >= 3 ? '#4FE3FF' : '#3DFFB0';
+    const gx = X(g.x), gy = Y(g.y) + Math.sin(w.t * 4 + g.x) * 1.5 * k; // a gentle bob
+    if (!inView(gx, gy, 20)) continue;
+    if (!v.lowFx) glow(c, gx, gy, 13 * k * big, hex, 0.42);
+    stamp(c, `gem${hex}`, gx, gy, 5.6 * k * big, (s) => gem(s, hex), SMALL);
+  }
+
+  // power orbs: glass balls, each with its own sign; they blink before they go
+  for (const o of w.drops) {
+    if (o.life < 3 && Math.floor(o.life * 6) % 2 === 0) continue;
+    const dx = X(o.x), dy = Y(o.y) + Math.sin(w.t * 5) * 3 * k, hex = POWER[o.kind], r = 13 * k;
+    glow(c, dx, Y(o.y) + r * 1.2, r, '#020108', 0.6, r * 0.34);
+    glow(c, dx, dy, r * (2.2 + 0.25 * Math.sin(w.t * 6)), hex, 0.55);
+    stamp(c, `power${o.kind}`, dx, dy, r, (s) => {
+      ball(s, 0, 0, 100, hex);
+      glow(s, 14, 46, 62, lighter(hex, 0.8), 0.6, 40);
+      powerSign(s, o.kind, 0, 0, 100);
+      s.drawCircle(0, 0, 96, stroke('#FFFFFF', 9, 0.85));
+      s.drawOval(Skia.XYWHRect(-66, -78, 62, 30), fill('#FFFFFF', 0.55));
+    }, SMALL);
+  }
+
+  // monsters
+  for (const e of w.enemies) {
+    const sx = X(e.x), sy = Y(e.y);
+    if (!inView(sx, sy, e.r * 2 * k + 10)) continue; // off screen: skip
+    drawMonster(c, e, sx, sy, k, v.lowFx, Math.atan2(py - e.y, px - e.x), w.freeze > 0, own, Math.min(1, 1.25 - Math.hypot(e.x - px, e.y - py) / 200), w.t);
+  }
+
+  // their shots: balls of fire, always drawn above the monsters so they are easy to see
+  for (const s of w.eshots) {
+    const sx = X(s.x), sy = Y(s.y);
+    if (!inView(sx, sy, 20)) continue;
+    if (!v.lowFx) glow(c, sx, sy, 13 * k, '#FF7A2E', 0.6);
+    stamp(c, 'eshot', sx, sy, 5 * k, (p) => {
+      p.drawCircle(0, 0, 100, linePaint(-60, -70, 60, 80, ['#FFF6D0', '#FFB04A', '#FF6A1E', '#B8300E']));
+      glow(p, -12, -14, 58, '#FFFFFF', 0.85);
+    }, SMALL);
+  }
+
+  // effects
+  for (const f of w.fx) {
+    const p = f.t / f.max, fx = X(f.x), fy = Y(f.y), R = f.r * k;
+    if (f.kind === 'ring') {
+      const q = R * (0.25 + 0.75 * p);
+      c.drawCircle(fx, fy, q, stroke('#4FE3FF', 14 * k * (1 - p) + 2, 0.24 * (1 - p)));
+      c.drawCircle(fx, fy, q, stroke('#C9F8FF', 2.6 * k, 0.9 * (1 - p)));
+      c.drawCircle(fx, fy, q * 0.86, stroke('#9CF3FF', 1.4 * k, 0.4 * (1 - p)));
+    } else if (f.kind === 'pop') {
+      glow(c, fx, fy, R * (1 + p), '#FFFFFF', 0.8 * (1 - p));
+      if (!v.lowFx) for (let i = 0; i < 6; i++) {
+        const a = i * 1.047 + f.x, d = R * (0.5 + 1.5 * p);
+        c.drawLine(fx + Math.cos(a) * d, fy + Math.sin(a) * d, fx + Math.cos(a) * (d + R * 0.5 * (1 - p)), fy + Math.sin(a) * (d + R * 0.5 * (1 - p)), stroke('#FFF2C2', 2 * k, 0.9 * (1 - p)));
+      }
+    } else if (f.kind === 'boom') {
+      glow(c, fx, fy, R * (1.2 + 0.6 * p), '#FF5A1E', 0.95 * (1 - p));
+      for (let i = 0; i < 6; i++) glow(c, fx + Math.cos(i * 1.047 + f.x) * R * (0.25 + 0.6 * p), fy + Math.sin(i * 1.047 + f.x) * R * (0.25 + 0.6 * p), R * 0.5, i % 2 ? '#FFB04A' : '#FF7A2E', 0.8 * (1 - p));
+      glow(c, fx, fy, R * (0.6 + 0.3 * p), '#FFF6D0', 1 - p);
+      c.drawCircle(fx, fy, R * (0.7 + 0.5 * p), stroke('#FFE0A0', 2.5 * k, 0.7 * (1 - p)));
+    } else if (f.kind === 'bolt') bolt(c, fx, fy, X(f.x2 ?? f.x), Y(f.y2 ?? f.y), Math.floor(w.t * 30) + f.x, 1 - p, k);
+  }
+
+  // hero shots: sparks with a tail
+  for (const s of w.shots) {
+    const sx = X(s.x), sy = Y(s.y);
+    if (!inView(sx, sy, 30)) continue;
+    stamp(c, 'spark', sx, sy, 5 * k, (p) => {
+      p.drawPath(outline([0, -70, -330, 0, 0, 70]), linePaint(-330, 0, 0, 0, ['#FFE45A00', '#FFE45AA0', '#FFF6C0']));
+      glow(p, 0, 0, 190, '#FFE45A', 0.6);
+      p.drawCircle(0, 0, 70, fill('#FFFFFF'));
+    }, { turn: Math.atan2(s.vy, s.vx), box: [-340, -200, 560, 400] });
+  }
+
+  // the orbs that circle the hero, each with a tail of light
+  if (w.weapons.orbit > 0) {
+    const n = ORBIT.count[lvlOf(w, 'orbit')], R = ORBIT.radius;
+    for (let i = 0; i < n; i++) {
+      const a = w.orbit + (i * Math.PI * 2) / n;
+      if (!v.lowFx) for (let j = 5; j >= 1; j--) glow(c, X(px + Math.cos(a - j * 0.1) * R), Y(py + Math.sin(a - j * 0.1) * R), (9 - j) * k, '#4FE3FF', 0.5 - j * 0.07);
+      const sx = X(px + Math.cos(a) * R), sy = Y(py + Math.sin(a) * R);
+      glow(c, sx, sy, 17 * k, '#4FE3FF', 0.5);
+      stamp(c, 'orb', sx, sy, 7 * k, (p) => {
+        ball(p, 0, 0, 100, '#4FD8FF');
+        glow(p, 12, 30, 66, '#FFFFFF', 0.7);
+        p.drawOval(Skia.XYWHRect(-60, -72, 56, 30), fill('#FFFFFF', 0.85));
+      }, SMALL);
+    }
+  }
+
+  // outside the ring of light the night burns: one very thick ring covers everything beyond its edge
+  if (has(w, 'ring')) {
+    const R = w.ring.r * k, wide = far + Math.hypot(w.ring.x - px, w.ring.y - py) * k, rx = X(w.ring.x), ry = Y(w.ring.y), beat = 0.75 + 0.25 * Math.sin(w.t * 5);
+    c.drawCircle(rx, ry, R + wide / 2, stroke('#FF2E3D', wide, 0.27));
+    c.drawCircle(rx, ry, R + 9, stroke('#FF6A2E', 18, 0.3 * beat));
+    c.drawCircle(rx, ry, R - 6, stroke('#FFE9A8', 14, 0.16 * beat));
+    c.drawCircle(rx, ry, R, stroke('#FFF3C8', 3.5, beat));
+  }
+
+  // falling fire, above everything on the ground
+  for (const m of w.meteors) {
+    const fall = (m.t / METEOR.warn) * 260 * k, fx = X(m.x) + fall * 0.4, fy = Y(m.y) - fall;
+    glow(c, fx, fy, 30 * k, '#FF7A2E', 0.6);
+    stamp(c, 'meteor', fx, fy, 10 * k, (s) => {
+      s.drawPath(outline([-84, 10, 100, -420, 84, 30]), linePaint(-10, 0, 130, -400, ['#FFC46A', '#FF6A1EB0', '#FF3A0E00']));
+      s.drawPath(outline([-46, 0, 70, -290, 50, 10]), linePaint(0, 0, 90, -280, ['#FFF6D0', '#FFB04A00']));
+      unit(s, 0, 0, 100, 96, () => s.drawPath(rock(1), ballPaint('#7A4030')));
+      for (const l of [[-60, -10, -20, 20], [-20, 20, 10, 66], [30, -50, 50, -4]]) s.drawLine(l[0], l[1], l[2], l[3], stroke('#FFC46A', 11));
+    }, { box: [-140, -440, 340, 580] });
+  }
+
+  // lights out: only his own glow, and eyes in the dark beyond it
+  if (has(w, 'dark')) {
+    lightsOut(c, hx, hy, 160 * k, far + kick);
+    for (const e of w.enemies) {
+      const d = Math.hypot(e.x - px, e.y - py);
+      if (d > 128 && d < 420) darkEyes(c, X(e.x), Y(e.y), e.r * k, e.kind === 'imp');
+    }
+    for (const o of w.drops)
+      if (Math.hypot(o.x - px, o.y - py) > 110) {
+        glow(c, X(o.x), Y(o.y), 17 * k, POWER[o.kind], 0.7);
+        c.drawCircle(X(o.x), Y(o.y), 5 * k, fill(lighter(POWER[o.kind], 0.4)));
+      }
+  }
+
+  // the stampede is coming: red arrows down the side it comes from
+  if (w.herd.warn > 0 && Math.floor(w.herd.warn * 6) % 2 === 0) {
+    const right = w.herd.side > 0, ex = right ? v.w : 0, s = -w.herd.side; // the way the arrows point
+    c.drawRect(Skia.XYWHRect(right ? v.w - 70 : 0, 0, 70, v.h), linePaint(ex, 0, ex + s * 70, 0, ['#FF3B2EC0', '#FF3B2E00']));
+    for (let j = 1; j <= 5; j++) {
+      const ay = (v.h * j) / 6;
+      c.drawPath(outline([ex + s * 16, ay - 17, ex + s * 46, ay, ex + s * 16, ay + 17, ex + s * 25, ay]), fill('#3A0A08', 0.7));
+      c.drawPath(outline([ex + s * 18, ay - 15, ex + s * 43, ay, ex + s * 18, ay + 15, ex + s * 26, ay]), linePaint(0, ay - 15, 0, ay + 15, ['#FFC0B0', '#FF4A3A']));
+    }
+  }
+
+  // the hero (blinks while protected after a hit)
+  if (w.star > 0) {
+    glow(c, hx, hy, PR * 5 * k, hero, 0.6);
+    c.drawCircle(hx, hy, PR * (2.6 + 0.3 * Math.sin(w.t * 20)) * k, stroke('#FFFFFF', 3, w.star < 1.5 ? 0.35 : 0.9));
+  }
+  if (w.flipped)
+    for (let i = 0; i < 6; i++) {
+      const a = -w.t * 5 + i * 1.047;
+      glow(c, hx + Math.cos(a) * PR * 3 * k, hy + Math.sin(a) * PR * 3 * k, 8 * k, '#C98CFF', 0.8); // the spell swirls round you
+      c.drawCircle(hx + Math.cos(a) * PR * 3 * k, hy + Math.sin(a) * PR * 3 * k, 2.2 * k, fill('#F4E4FF'));
+    }
+  if (!(w.player.iframes > 0 && Math.floor(w.t * 16) % 2 === 0)) drawHero(c, hx, hy, PR * k, hero, w.player.face, w.t);
+
+  // low health: the screen edges glow red and pulse
+  const hpf = w.player.hp / w.player.maxHp;
+  if (hpf < 0.3 && w.state === 'play') {
+    const a = (0.3 - hpf) * 1.6 * (0.6 + 0.4 * Math.sin(w.t * 8));
+    for (let i = 0; i < 4; i++) c.drawRect(Skia.XYWHRect(i * 6, i * 6, v.w - i * 12, v.h - i * 12), stroke(C.bad, 12, a * (1 - i * 0.22)));
+  }
+}
+/** The edges of the screen lie in the dark. */
+function cornerPaint(r: number) {
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  p.setShader(Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, r, ['#05031200', '#05031250', '#050312B0'].map((h) => Skia.Color(h)), [0.36, 0.7, 1], TileMode.Clamp));
+  return p;
+}

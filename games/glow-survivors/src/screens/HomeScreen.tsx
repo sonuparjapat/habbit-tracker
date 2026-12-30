@@ -1,9 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeroOrb } from '../components/HeroOrb';
 import { IconBtn, Screen, Split, TurnBtn } from '../components/ui';
 import { NIGHTS, WORLD_SIZE, isHard, worldOf } from '../engine/glow';
+import { ISLAND_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { totalStars, todayKey, useSave } from '../store';
 import { C, FONT, WORLDS, worldTheme } from '../theme';
@@ -39,6 +41,11 @@ function Tile({ icon, title, sub, onPress, hot, disabled, label }: { icon: strin
 
 export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSettings, onLearn }: Props) {
   const save = useSave();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // the island takes the room that the title, the world pill and the buttons leave free
+  const room = height - insets.top - insets.bottom - (width > height ? 222 : 462);
+  const big = Math.max(0.5, Math.min(1.1, room / 190, (width - 32) / 330));
   const night = Math.min(NIGHTS, save.unlocked);
   const doneToday = save.daily.last === todayKey();
   const allCleared = save.unlocked > NIGHTS;
@@ -54,11 +61,10 @@ export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSet
         <Text style={[styles.logo, { textShadowColor: glow }]}>GLOW</Text>
         <Text style={styles.logo2}>SURVIVORS</Text>
       </Animated.View>
-      <View style={styles.heroWrap}>
-        {/* the current world's nebula behind the hero */}
-        <View style={[styles.neb, { backgroundColor: theme.neb[0], left: 10, top: 20 }]} />
-        <View style={[styles.neb, { backgroundColor: theme.neb[1], right: 0, bottom: 10, width: 120, height: 120 }]} />
-        <HeroOrb color={glow} size={140} />
+      <View style={{ width: 330 * big, height: 190 * big, alignItems: 'center' }}>
+        {/* a floating island of the current world, with two of its monsters */}
+        <Image source={ISLAND_ART[world % WORLDS.length]} style={{ position: 'absolute', left: 0, bottom: 0, width: 330 * big, height: 165 * big }} accessible={false} />
+        <HeroOrb look={save.glow} size={132 * big} />
       </View>
       <View style={[styles.worldPill, { borderColor: theme.glow }]} accessible accessibilityLabel={`World ${world + 1}, ${theme.name}: ${inWorld} of ${WORLD_SIZE} nights cleared`}>
         <Text style={styles.worldText}>
@@ -104,7 +110,7 @@ export function HomeScreen({ onPlay, onNights, onEndless, onDaily, onShop, onSet
         />
       </View>
       <View style={styles.tiles}>
-        <Tile icon="🗺" title="Night map" sub={`${Math.min(NIGHTS, save.unlocked - 1)} of ${NIGHTS} cleared`} onPress={onNights} label="All nights" />
+        <Tile icon="🗺" title="Night map" sub={`${Math.min(NIGHTS, save.unlocked - 1)}/${NIGHTS} cleared`} onPress={onNights} label="All nights" />
         <Tile icon="✦" title="Upgrades" sub="Power and glows" onPress={onShop} />
         <Tile icon="🎓" title="How to play" sub="Coached night" onPress={onLearn} label="How to play: a coached night" />
       </View>
@@ -147,8 +153,6 @@ const styles = StyleSheet.create({
   coin: { width: 15, height: 15, borderRadius: 8, backgroundColor: C.gold, borderWidth: 2, borderColor: '#E59A00' },
   logo: { fontFamily: FONT.bold, fontSize: 46, color: '#FFFFFF', letterSpacing: 8, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 18, lineHeight: 50 },
   logo2: { fontFamily: FONT.bold, fontSize: 20, color: '#B9B4FF', letterSpacing: 7, marginTop: -2 },
-  heroWrap: { width: 230, height: 150, alignItems: 'center', justifyContent: 'center' },
-  neb: { position: 'absolute', width: 130, height: 130, borderRadius: 65, opacity: 0.5 },
   worldPill: { alignItems: 'center', gap: 6, backgroundColor: 'rgba(20,18,60,0.7)', borderRadius: 16, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 8 },
   worldText: { fontFamily: FONT.bold, fontSize: 14, color: '#FFFFFF' },
   worldTrack: { flexDirection: 'row', gap: 3 },

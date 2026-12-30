@@ -7,7 +7,8 @@ Everything needed to publish **Glow Survivors** (`com.ajay84sia.glowsurvivors`) 
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/glow-survivors` → `npx eas-cli@latest init`
 - [ ] **Phone test is important for this game** (it was only tested in a browser): `npx eas-cli@latest build -p android --profile preview` → install the APK and check: smooth movement (if it stutters, turn on Settings → Smooth mode), the three controls (joystick, buttons, tilt; tilt only works on a real phone, so check the direction feels right), night 1, then nights 2 to 13 (each brings a new event with a NEW card: orbs, gold imp, stampede, meteors, darkness, giants, ice, ring of light, rush, flipped controls, twin bosses, tiny hero), a boss fight, pause, the level-up cards, the shop, the daily run and endless mode. Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
-- [ ] Also check the new look on the phone: the menu (world pill, big Play button, five tiles), the night map (arrows between worlds, Hard boss night), Upgrades (hero glows, locked ones show a lock), the HUD (level badge, health number), the result card, and the new direction pad: hold between ▲ and ▶ with ONE thumb and the hero must go diagonally
+- [ ] **New realistic look (30 Dec 2026), check on the phone:** monsters with faces, shadows and light, the eight kinds of ground, meteors, lightning and the four bosses; it must feel smooth in a big crowd, upright and sideways
+- [ ] Also check the menus on the phone: the menu (the hero on a floating island, world pill, big Play button, five tiles), the night map (arrows between worlds, Hard boss night), Upgrades (hero glows, locked ones show a lock), the HUD (level badge, health number), the result card, and the new direction pad: hold between ▲ and ▶ with ONE thumb and the hero must go diagonally
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -40,7 +41,7 @@ Sparks, a ring of orbiting orbs, a shock pulse and chain lightning, plus might, 
 Every night ends with a boss. Each world has its own colours and climbs to a Hard boss night, with dashers, tanks, splitters and shooters. Clear the night for up to three stars.
 
 🌪️ EVERY NIGHT IS A SURPRISE
-Meteor showers, stampedes, icy floors, total darkness, giant enemies, a shrinking ring of light, upside-down controls... The first nights each bring something new, and later nights mix them. Four different bosses charge, spin and call their swarm. Grab power orbs to freeze time or turn unstoppable!
+Meteor showers, stampedes, icy floors, total darkness, nights where you are a giant, a shrinking ring of light, upside-down controls... The first nights each bring something new, and later nights mix them. Four different bosses charge, spin and call their swarm. Grab power orbs to freeze time or turn unstoppable!
 
 ✨ EARN NEW GLOWS
 Clear a world to earn its glow colour for your hero.
@@ -75,7 +76,7 @@ Music, sounds and vibration can each be switched off, and Smooth mode keeps olde
 | Privacy policy | `https://web-five-tau-42.vercel.app/games/glow-survivors/privacy` |
 | App access | **All functionality is available without special access** |
 | Ads | **No, my app does not contain ads** (change to Yes when ads are added) |
-| Content rating | Category **Action/Game**. Violence: answer honestly that the game has fantasy violence against abstract glowing shapes (no blood, no humans, no realistic imagery). Everything else **No**. Expect Everyone 10+ or similar |
+| Content rating | Category **Action/Game**. Violence: answer honestly that the game has fantasy violence against small cartoon monsters (no blood, no humans, no realistic imagery). Everything else **No**. Expect Everyone 10+ or similar |
 | Target audience | **13–15, 16–17, 18+** |
 | Data safety | "Does your app collect or share any of the required user data types?" → **No** |
 | Account creation | **My app does not allow users to create an account** |

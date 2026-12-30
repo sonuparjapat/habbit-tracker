@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { HeroOrb } from '../components/HeroOrb';
 import { IconBtn, Screen } from '../components/ui';
 import { META_MAX, META_NAMES, metaCost, type Meta } from '../engine/glow';
+import { HERO_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { buyMeta, glowOpen, selectGlow, useSave } from '../store';
 import { C, FONT, WORLDS } from '../theme';
@@ -14,14 +15,13 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
   const save = useSave();
   const { width, height } = useWindowDimensions();
   const wide = width > height;
-  const glow = WORLDS[save.glow]?.glow ?? C.hero;
 
   const glows = (
     <View style={styles.panel}>
       <LinearGradient colors={['#2B2160', '#141236']} style={StyleSheet.absoluteFill} />
       <Text style={styles.head}>Hero glow</Text>
       <View style={{ alignItems: 'center' }}>
-        <HeroOrb color={glow} size={wide ? 130 : 150} />
+        <HeroOrb look={save.glow} size={wide ? 130 : 150} />
         <Text style={styles.glowName}>{WORLDS[save.glow]?.name ?? 'Violet Rift'}</Text>
       </View>
       <View style={styles.swatches}>
@@ -41,7 +41,8 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
                 }
               }}
               style={[styles.swatch, on && { borderColor: '#FFFFFF', borderWidth: 3 }, !open && { opacity: 0.35 }]}>
-              <View style={[styles.swatchIn, { backgroundColor: wd.glow, boxShadow: open ? `0 0 10px ${wd.glow}` : undefined }]}>{!open ? <Text style={styles.swatchLock}>🔒</Text> : null}</View>
+              <Image source={HERO_ART[i]} style={styles.swatchIn} />
+              {!open ? <Text style={styles.swatchLock}>🔒</Text> : null}
             </Pressable>
           );
         })}
@@ -133,9 +134,9 @@ const styles = StyleSheet.create({
   head: { fontFamily: FONT.bold, fontSize: 13, color: C.gold, letterSpacing: 2, textTransform: 'uppercase' },
   glowName: { fontFamily: FONT.bold, fontSize: 16, color: '#FFFFFF' },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
-  swatch: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)', padding: 4 },
-  swatchIn: { flex: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  swatchLock: { fontSize: 11 },
+  swatch: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#14113A' },
+  swatchIn: { width: 88, height: 88 },
+  swatchLock: { position: 'absolute', fontSize: 15 },
   hint: { fontFamily: FONT.body, fontSize: 12, color: C.soft, textAlign: 'center' },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(31,27,74,0.9)', borderRadius: 18, padding: 12, borderWidth: 1, borderColor: C.cardLight },
   icon: { width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(20,214,184,0.12)', borderWidth: 1.5, borderColor: 'rgba(20,214,184,0.5)', alignItems: 'center', justifyContent: 'center' },

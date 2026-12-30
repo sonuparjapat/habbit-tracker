@@ -1,10 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { IconBtn, Screen } from '../components/ui';
 import { NIGHTS, WORLD_SIZE, isHard, worldOf } from '../engine/glow';
 import { TWISTS, twistsOf } from '../engine/twists';
+import { ISLAND_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { useSave } from '../store';
 import { C, FONT, WORLDS, worldTheme } from '../theme';
@@ -95,6 +96,7 @@ export function NightsScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (
             </Pressable>
           );
         })}
+        {wide ? null : <Image source={ISLAND_ART[world % WORLDS.length]} style={{ width: Math.min(340, width - 32), height: Math.min(340, width - 32) / 2 }} accessible={false} />}
       </ScrollView>
     </Screen>
   );
@@ -107,7 +109,7 @@ const styles = StyleSheet.create({
   worldBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, padding: 8, borderRadius: 22, borderWidth: 1.5, overflow: 'hidden' },
   worldName: { fontFamily: FONT.bold, fontSize: 18, color: '#FFFFFF', textAlign: 'center' },
   worldSub: { fontFamily: FONT.body, fontSize: 12, color: '#DCD8FF', textAlign: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, paddingVertical: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingTop: 16, paddingBottom: 40 },
   node: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, backgroundColor: 'rgba(31,27,74,0.9)', overflow: 'hidden' },
   nodeLocked: { borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.04)' },
   num: { fontFamily: FONT.bold, fontSize: 22, color: '#FFFFFF' },

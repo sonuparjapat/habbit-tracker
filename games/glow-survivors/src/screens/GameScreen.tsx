@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AppState, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { createPicture, Skia, type SkPicture } from '@shopify/react-native-skia';
 import Animated, { FadeIn, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import {
   type PassiveId, type Result, type UpgradeId, type WeaponId, type World,
 } from '../engine/glow';
 import { BOSSES, TWISTS, type Twist } from '../engine/twists';
+import { BOSS_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishEndless, finishNight, markIntroSeen, markTwistSeen, todayKey, useSave } from '../store';
 import { C, FONT, WORLDS, worldTheme } from '../theme';
@@ -31,12 +32,13 @@ type Hud = {
   time: number;
   kills: number;
   boss: number | null; // boss health 0..1 once it is on screen
+  bossKind: number; // which boss (index into BOSSES)
   state: World['state'];
   options: UpgradeId[];
   levels: Record<string, number>; // owned weapons and passives with their levels
   msg: string;
 };
-const emptyHud = (): Hud => ({ hp: 100, maxHp: 100, xp: 0, level: 1, time: 0, kills: 0, boss: null, state: 'play', options: [], levels: {}, msg: '' });
+const emptyHud = (): Hud => ({ hp: 100, maxHp: 100, xp: 0, level: 1, time: 0, kills: 0, boss: null, bossKind: 0, state: 'play', options: [], levels: {}, msg: '' });
 
 /** World units to pixels: the screen always shows the same height of the world, so every phone plays alike. */
 const viewScale = (screenH: number) => screenH / VIEW_H;
@@ -181,7 +183,8 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
       frame++;
       if (frame % 6 === 0 || w.state !== lastState) {
         lastState = w.state;
-        const boss = w.enemies.find((e) => e.kind === 'boss');
+        // with twin bosses, the bar stays with the first one until it is beaten
+        const boss = w.enemies.filter((e) => e.kind === 'boss').sort((a, b) => a.id - b.id)[0];
         const levels: Record<string, number> = {};
         (Object.keys(w.weapons) as WeaponId[]).forEach((k) => w.weapons[k] > 0 && (levels[k] = w.weapons[k]));
         (Object.keys(w.passives) as PassiveId[]).forEach((k) => w.passives[k] > 0 && (levels[k] = w.passives[k]));
@@ -193,6 +196,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
           time: w.t,
           kills: w.kills,
           boss: boss ? boss.hp / boss.maxHp : null,
+          bossKind: boss ? boss.boss : 0,
           state: w.state,
           options: w.options.slice(),
           levels,
@@ -241,7 +245,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
     setTip(-1);
   };
   const tipKey = tip >= 0 ? COACH[tip].key : null;
-  const title = puzzle.kind === 'night' ? `${worldTheme(worldOf(puzzle.night)).name} · Night ${puzzle.night}` : puzzle.kind === 'endless' ? 'Endless' : 'Daily run';
+  const title = puzzle.kind === 'night' ? `Night ${puzzle.night}` : puzzle.kind === 'endless' ? 'Endless' : 'Daily run';
   const nightLen = puzzle.kind === 'endless' ? 0 : lengthWith(toughness(puzzle.kind === 'night' ? puzzle.night : configFor(puzzle, save.meta).night), tw);
   const untilBoss = Math.max(0, nightLen - hud.time);
   const hard = puzzle.kind === 'night' && isHard(puzzle.night);
@@ -259,6 +263,10 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
 
       {/* top bar */}
       <View style={[styles.top, { paddingTop: insets.top + 6, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 }]} pointerEvents="box-none">
+        {/* a soft shade, so the numbers stay easy to read when monsters pass behind them */}
+        <View style={[StyleSheet.absoluteFill, { bottom: -24 }]} pointerEvents="none">
+          <LinearGradient colors={['rgba(5,3,20,0.88)', 'rgba(5,3,20,0.6)', 'rgba(5,3,20,0)']} locations={[0, 0.6, 1]} style={{ flex: 1 }} />
+        </View>
         <View style={styles.row}>
           <Pressable
             accessibilityRole="button"
@@ -277,7 +285,7 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
             <Text style={styles.timer} accessibilityLabel={`Time ${fmt(hud.time)}`}>
               {fmt(hud.time)}
             </Text>
-            <Text style={styles.sub}>
+            <Text style={styles.sub} numberOfLines={1}>
               {title}
               {tw.length ? ` ${tw.map((t) => TWISTS[t].icon).join('')}` : ''}
               {hard ? <Text style={{ color: C.bad }}> · HARD</Text> : null}
@@ -310,7 +318,8 @@ export function GameScreen({ puzzle, onBack, onNext, coach = false }: { puzzle: 
         {hud.boss !== null ? (
           <View style={styles.bossTrack} pointerEvents="none">
             <LinearGradient colors={['#FF2E63', '#B04FFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.bossFill, { width: `${Math.max(0, hud.boss * 100)}%` }]} />
-            <Text style={styles.bossText}>☠ BOSS</Text>
+            <Text style={styles.bossText}>{BOSSES[hud.bossKind].name.toUpperCase()}</Text>
+            <Image source={BOSS_ART[hud.bossKind]} style={styles.bossFace} />
           </View>
         ) : null}
         {/* the coach sits in the top bar, away from the hero in the middle */}
@@ -547,8 +556,9 @@ const styles = StyleSheet.create({
   hpFill: { height: 12, borderRadius: 6 },
   hpShine: { position: 'absolute', left: 4, right: 4, top: 2, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' },
   hpNum: { fontFamily: FONT.bold, fontSize: 13, color: '#FFFFFF', minWidth: 30, textAlign: 'right' },
-  bossTrack: { height: 18, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(255,46,99,0.6)', backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden', justifyContent: 'center' },
-  bossFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  bossTrack: { height: 18, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(255,46,99,0.6)', backgroundColor: 'rgba(255,255,255,0.14)', justifyContent: 'center' },
+  bossFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 9 },
+  bossFace: { position: 'absolute', left: -5, top: -13, width: 42, height: 42 },
   bossText: { fontFamily: FONT.bold, fontSize: 11, color: '#FFFFFF', textAlign: 'center', letterSpacing: 2 },
   msg: { fontFamily: FONT.bold, fontSize: 22, color: C.gold, textAlign: 'center', marginTop: 8 },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 20, width: '100%', maxWidth: 420, borderWidth: 1.5, borderColor: 'rgba(124,108,255,0.5)', overflow: 'hidden', boxShadow: '0 16px 40px rgba(0,0,0,0.5)' },

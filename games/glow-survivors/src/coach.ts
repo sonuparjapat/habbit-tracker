@@ -18,8 +18,8 @@ const MOVE: Record<ControlMode, string> = {
 
 export const COACH: { key: CoachKey; text: (m: ControlMode) => string }[] = [
   { key: 'move', text: (m) => MOVE[m] },
-  { key: 'fire', text: () => 'Your weapons fire all by themselves! Stay close enough to hit the shapes, but don’t let them touch you.' },
-  { key: 'gems', text: () => 'Defeated shapes drop green gems. Walk over them to fill the bar at the very top.' },
+  { key: 'fire', text: () => 'Your weapons fire all by themselves! Stay close enough to hit the monsters, but don’t let them touch you.' },
+  { key: 'gems', text: () => 'Defeated monsters drop green gems. Walk over them to fill the bar at the very top.' },
   { key: 'level', text: () => 'When that bar is full you level up and pick 1 of 3 upgrades. Keep collecting!' },
   { key: 'boss', text: () => 'Survive until the boss arrives (the timer shows when), then defeat it to clear the night. Good luck!' },
 ];
