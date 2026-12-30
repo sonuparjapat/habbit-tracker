@@ -13,7 +13,7 @@ export const PRIVACY_URL = 'https://web-five-tau-42.vercel.app/games/hill-rush/p
 
 const ROWS: { key: Toggle; label: string; hint: string }[] = [
   { key: 'music', label: 'Music', hint: 'Driving background music' },
-  { key: 'sound', label: 'Sound effects', hint: 'Shots, pops and pickups' },
+  { key: 'sound', label: 'Sound effects', hint: 'Engine, coins and crashes' },
   { key: 'vibration', label: 'Vibration', hint: 'A buzz when you are hit and when you win' },
   { key: 'lowFx', label: 'Smooth mode', hint: 'Fewer decorations (clouds, snow, far hills): choose this if the game feels slow on your phone' },
 ];

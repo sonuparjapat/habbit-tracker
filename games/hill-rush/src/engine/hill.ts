@@ -226,6 +226,8 @@ export type Run = {
   airAngle: number; // rotation accumulated while in the air
   lastAngle: number;
   stuckT: number;
+  dryT: number; // seconds with an empty tank without getting any further
+  dryAt: number; // the distance when that count began
   stuckX: number;
   fuelWarned: boolean;
   fuels: number; // fuel cans picked up
@@ -257,7 +259,7 @@ export function createRun(cfg: RunConfig): Run {
   const run = {
     cfg, world, terrain, ground, grounded: [] as Fixture[], def, stage,
     t: 0, fuel: 0, maxFuel: 100 * (1 + 0.15 * lv.tank), dist: 0, coins: 0, flips: 0, bestAir: 0, over: null as EndReason | null, overAt: 0,
-    events: [] as RunEvent[], contacts: [0, 0], headHit: false, air: 0, airAngle: 0, lastAngle: 0, stuckT: 0, stuckX: startX, fuelWarned: false, fuels: 0, boosts: 0,
+    events: [] as RunEvent[], contacts: [0, 0], headHit: false, air: 0, airAngle: 0, lastAngle: 0, stuckT: 0, dryT: 0, dryAt: 0, stuckX: startX, fuelWarned: false, fuels: 0, boosts: 0,
     order, zone: null, zoneT: 0, met: [] as EventKey[], boulder: null, rival: null, races: 0, gust: 0,
   } as unknown as Run;
   run.fuel = run.maxFuel;
@@ -552,9 +554,15 @@ export function step(run: Run, pedalIn: number, dt = DT): void {
       }
     }
   }
+  // An empty tank: rolling on to new distance is fine, but rocking in a valley ends the drive after 3 seconds
+  if (run.fuel > 0 || run.dist > run.dryAt + 0.3) {
+    run.dryT = 0;
+    run.dryAt = run.dist;
+  } else run.dryT += dt;
   // game over: head touches the ground, fell through the world, no fuel and stopped, or stuck
   if (run.headHit) end(run, 'crash');
   else if (p.y < run.terrain.heightAt(p.x) - 6) end(run, 'crash');
+  else if (run.dryT > 3) end(run, 'fuel');
   else if (run.fuel <= 0 && Math.abs(run.chassis.getLinearVelocity().x) < 0.4 && Math.abs(run.chassis.getLinearVelocity().y) < 0.6) {
     run.stuckT += dt;
     if (run.stuckT > 1.4) end(run, 'fuel');
@@ -591,4 +599,15 @@ export function isStageOpen(stage: StageKey, best: Partial<Record<StageKey, numb
   const i = STAGE_KEYS.indexOf(stage);
   if (i === 0) return true;
   return (best[STAGE_KEYS[i - 1]] ?? 0) >= STAGES[stage].unlockAt;
+}
+
+/** Room the brake pedal needs at the left of the screen, in pixels (its width and the gap beside it). */
+export const PEDAL_ROOM = 140;
+/**
+ * The camera looks ahead of the car, more so at speed. This stops it looking so far ahead that the
+ * car slides back under the brake pedal. `left` = pixels at the left edge that must stay free.
+ */
+export function keepCarClear(camX: number, carX: number, def: VehicleDef, w: number, k: number, left: number) {
+  const back = def.wheelX + def.wheelR + 0.2; // metres from the middle of the car to the back of its wheel
+  return Math.min(camX, carX - back + (w / 2 - left) / k);
 }

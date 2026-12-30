@@ -1,11 +1,23 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { IconBtn, Screen, T } from '../components/ui';
 import { COMMON, EVENTS, EVENT_COLOR, type EventKey } from '../engine/events';
 import { STAGES, STAGE_KEYS, isStageOpen, type StageKey } from '../engine/hill';
 import { play, vibrate } from '../sound';
 import { useSave } from '../store';
 import { C, FONT } from '../theme';
+
+// Views of the places, made by scripts/make-art.mjs with the game's own drawing code
+const POSTCARD: Record<StageKey, ImageSourcePropType> = {
+  hills: require('../../assets/places/hills.webp'),
+  jungle: require('../../assets/places/jungle.webp'),
+  desert: require('../../assets/places/desert.webp'),
+  snow: require('../../assets/places/snow.webp'),
+  mars: require('../../assets/places/mars.webp'),
+  volcano: require('../../assets/places/volcano.webp'),
+  moon: require('../../assets/places/moon.webp'),
+  comet: require('../../assets/places/comet.webp'),
+};
 
 /** Choose where to drive. Each place opens when you reach a distance in the one before. */
 export function StagesScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (stage: StageKey) => void }) {
@@ -52,14 +64,7 @@ export function StagesScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (
                 onPlay(k);
               }}
               style={({ pressed }) => [styles.card, !open && styles.locked, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-              {/* a little postcard of the place: its sky, sun or moon, far hills and ground */}
-              <LinearGradient colors={[st.sky1, st.sky2]} style={StyleSheet.absoluteFill} />
-              <View style={[styles.sun, { backgroundColor: st.night ? '#F2F2FF' : '#FFF1A8' }]} />
-              <View style={[styles.far, { backgroundColor: st.hill }]} />
-              <View style={[styles.far2, { backgroundColor: st.hill }]} />
-              <View style={[styles.ground, { backgroundColor: st.ground }]}>
-                <View style={[styles.groundTop, { backgroundColor: st.top }]} />
-              </View>
+              <Image source={POSTCARD[k]} fadeDuration={0} resizeMode="cover" style={styles.photo} />
               <LinearGradient colors={['transparent', 'rgba(8,12,35,0.85)']} style={styles.scrim} />
               <View style={styles.mul}>
                 <Text style={styles.mulText}>coins ×{st.mul}</Text>
@@ -106,11 +111,7 @@ const styles = StyleSheet.create({
   evWins: { fontFamily: FONT.semi, fontSize: 13, color: C.gold },
   card: { flexGrow: 1, flexBasis: 260, height: 132, borderRadius: 22, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.22)', boxShadow: '0 6px 14px rgba(0,0,0,0.35)' },
   locked: { opacity: 0.75, borderColor: 'rgba(255,255,255,0.08)' },
-  sun: { position: 'absolute', right: 26, top: 14, width: 30, height: 30, borderRadius: 15 },
-  far: { position: 'absolute', left: -30, bottom: 40, width: 180, height: 80, borderRadius: 90, opacity: 0.85 },
-  far2: { position: 'absolute', right: -40, bottom: 34, width: 200, height: 70, borderRadius: 100, opacity: 0.7 },
-  ground: { position: 'absolute', left: -20, right: -20, bottom: -40, height: 86, borderTopLeftRadius: 200, borderTopRightRadius: 120 },
-  groundTop: { height: 10, borderTopLeftRadius: 200, borderTopRightRadius: 120 },
+  photo: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },
   info: { position: 'absolute', left: 14, right: 14, bottom: 10 },
   name: { fontFamily: FONT.bold, fontSize: 20, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 3 },

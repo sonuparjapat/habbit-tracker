@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drive } from './bot.mjs';
 import { applyRun, describe, freshMissions, makeMission } from '../src/missions.ts';
-import { STAGES, STAGE_KEYS, Terrain, UPGRADE_MAX, VEHICLE_KEYS, VEHICLES, createRun, dailySeed, isAirborne, isStageOpen, noLevels, resultOf, step, upgradeCost } from '../src/engine/hill.ts';
+import { STAGES, STAGE_KEYS, Terrain, UPGRADE_MAX, VEHICLE_KEYS, VEHICLES, createRun, dailySeed, isAirborne, isStageOpen, keepCarClear, PEDAL_ROOM, noLevels, resultOf, step, upgradeCost } from '../src/engine/hill.ts';
 
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const levels = (n) => ({ engine: n, tyres: n, suspension: n, tank: n });
@@ -204,4 +204,35 @@ test('total-distance missions add up across drives, one-drive missions do not', 
   assert.equal(r.state.slots[0].progress, 600, 'total adds up');
   assert.equal(r.state.slots[1].progress, 300, 'one-drive keeps the best single drive');
   assert.equal(r.completed.length, 0);
+});
+
+test('with an empty tank the drive ends soon: no long rocking in a valley', () => {
+  for (const stage of STAGE_KEYS)
+    for (const vehicle of VEHICLE_KEYS) {
+      const run = createRun({ seed: 1, stage, vehicle, levels: noLevels(), mode: 'free' });
+      for (let f = 0; f < 540 && !run.over; f++) step(run, run.chassis.getAngle() > 0.7 ? -0.6 : 0.85, 1 / 60);
+      if (run.over) continue;
+      for (const p of run.terrain.pickups) if (p.kind === 'fuel') p.taken = true;
+      let still = 0, best = run.dist;
+      for (let f = 0; f < 60 * 60 && !run.over; f++) {
+        run.fuel = 0;
+        step(run, 0, 1 / 60);
+        still = run.dist > best + 0.3 ? 0 : still + 1 / 60;
+        if (still === 0) best = run.dist;
+        assert.ok(still < 4, `${stage} / ${vehicle}: ${still.toFixed(1)} s without getting further`);
+      }
+      assert.ok(run.over, `${stage} / ${vehicle} ended`);
+    }
+});
+
+test('the car never slides back under the brake pedal, on any screen, at any speed', () => {
+  for (const [w, h, notch] of [[640, 360, 0], [800, 360, 40], [844, 390, 47], [932, 430, 59], [1280, 800, 0]])
+    for (const v of VEHICLE_KEYS)
+      for (const ahead of [0, 3, 8, 20]) {
+        const k = Math.min(w / 13, h / 8), def = VEHICLES[v], left = notch + PEDAL_ROOM;
+        const camX = keepCarClear(100 + ahead, 100, def, w, k, left);
+        const screenX = (100 - camX) * k + w / 2;
+        assert.ok(screenX - (def.wheelX + def.wheelR) * k >= left, `${v} on ${w}x${h}`);
+        assert.ok(screenX < w * 0.55, `${v} on ${w}x${h} still sees the road ahead`);
+      }
 });

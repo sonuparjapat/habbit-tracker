@@ -42,16 +42,20 @@ export function GarageScreen({ onBack }: { onBack: () => void }) {
   const showroom = (
     <View style={[styles.showroom, wide ? { flex: 0.9 } : { height: 300 }]}>
       <LinearGradient colors={['#2B2160', '#141236']} style={StyleSheet.absoluteFill} />
-      <View style={styles.spot} />
+      {/* soft light on the wall behind the car */}
+      <View style={styles.wallLight} />
       <Text style={styles.showName}>{v.name}</Text>
       <Text style={styles.showBlurb}>
         {v.blurb}
         {v.drive4 ? ' · 4×4' : ''}
       </Text>
       <View style={styles.stage}>
-        <View style={styles.turntable} />
-        <Animated.View key={save.vehicle} entering={ZoomIn.springify()} style={{ position: 'absolute', bottom: 22 }}>
-          <MiniCar id={save.vehicle} def={v} size={170} />
+        <View style={styles.turntable}>
+          <LinearGradient colors={['#A79BFF', '#4A3FA8', '#2A2468']} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={['#8F82F0', '#5A4DC0']} style={styles.tableTop} />
+        </View>
+        <Animated.View key={save.vehicle} entering={ZoomIn.springify()} style={{ position: 'absolute', bottom: 20 }}>
+          <MiniCar id={save.vehicle} def={v} size={190} rolling />
         </Animated.View>
       </View>
       {statsOf(v)}
@@ -82,7 +86,7 @@ export function GarageScreen({ onBack }: { onBack: () => void }) {
               style={({ pressed }) => [styles.carCard, chosen && styles.carChosen, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
               <LinearGradient colors={chosen ? ['#3A3290', '#1E1A55'] : ['#26408F', '#16245A']} style={StyleSheet.absoluteFill} />
               <View style={[{ height: 62, justifyContent: 'flex-end' }, !owned && { opacity: can ? 0.9 : 0.45 }]}>
-                <MiniCar id={k} def={d} size={76} />
+                <MiniCar id={k} def={d} size={92} />
               </View>
               <Text style={styles.carName} numberOfLines={1}>
                 {d.name}
@@ -168,11 +172,12 @@ const styles = StyleSheet.create({
   coin: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.gold, borderWidth: 2, borderColor: '#E59A00' },
   coinText: { fontFamily: FONT.bold, fontSize: 16, color: '#FFFFFF' },
   showroom: { borderRadius: 24, overflow: 'hidden', padding: 14, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
-  spot: { position: 'absolute', top: -60, width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(160,140,255,0.16)' },
+  wallLight: { position: 'absolute', top: '52%', width: 60, height: 10, borderRadius: 30, backgroundColor: 'rgba(176,160,255,0.3)', boxShadow: '0 0 80px 70px rgba(176,160,255,0.3)' },
   showName: { fontFamily: FONT.bold, fontSize: 22, color: '#FFFFFF' },
   showBlurb: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
   stage: { flex: 1, minHeight: 110, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end' },
-  turntable: { width: 200, height: 34, borderRadius: 100, backgroundColor: '#3A3478', borderWidth: 2, borderColor: '#7C6CFF', boxShadow: '0 0 24px rgba(124,108,255,0.55)', marginBottom: 4 },
+  turntable: { width: 220, height: 38, borderRadius: 110, overflow: 'hidden', boxShadow: '0 0 26px rgba(124,108,255,0.6)', marginBottom: 2 },
+  tableTop: { position: 'absolute', left: 5, right: 5, top: 2, height: 29, borderRadius: 110 },
   statRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   statLabel: { width: 52, fontFamily: FONT.semi, fontSize: 13, color: C.soft },
   statTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },

@@ -11,7 +11,7 @@ import { COACH, coachDone, coachTrack, fresh } from '../coach';
 import { Btn, T } from '../components/ui';
 import { describe, type Mission } from '../missions';
 import { EVENTS, EVENT_COLOR, eventName, type EventKey } from '../engine/events';
-import { STAGES, STAGE_KEYS, createRun, eventsFor, isStageOpen, dailySeed, resultOf, speedOf, step, type EndReason, type Run, type StageKey } from '../engine/hill';
+import { STAGES, STAGE_KEYS, createRun, eventsFor, isStageOpen, keepCarClear, PEDAL_ROOM, dailySeed, resultOf, speedOf, step, type EndReason, type Run, type StageKey } from '../engine/hill';
 import { engineStop, engineUpdate, play, vibrate } from '../sound';
 import { addRaceWin, finishDaily, finishRun, getSave, markEventSeen, markIntroSeen, todayKey, useSave } from '../store';
 import { C, FONT } from '../theme';
@@ -20,7 +20,7 @@ export type Drive = { kind: 'free'; stage: StageKey } | { kind: 'daily' };
 
 const STEP = 1 / 60;
 const VIEW_W = 13; // metres across (held upright)
-const VIEW_H = 8; // metres top to bottom (held sideways) // metres the screen shows from left to right
+const VIEW_H = 8; // metres top to bottom (held sideways)
 
 type Toast = { id: number; text: string };
 type Hud = { metres: number; coins: number; fuel: number; speed: number; over: EndReason | null; zone: EventKey | null; left: number; note: string };
@@ -50,10 +50,10 @@ export function GameScreen({ drive, onBack, onGarage, coach = false }: { drive: 
   const [toasts, setToasts] = useState<Toast[]>([]);
   const run = useRef<Run | null>(null);
   const hudH = useRef(120); // height of the top bar + messages, so the camera keeps the car below it
-  const live = useRef({ paused: false, tip: save.seenIntro && !coach ? -1 : 0, width, height, lowFx: save.settings.lowFx, levels: save.levels, vehicle: save.vehicle, bestBefore: 0 });
+  const live = useRef({ paused: false, tip: save.seenIntro && !coach ? -1 : 0, width, height, left: insets.left, lowFx: save.settings.lowFx, levels: save.levels, vehicle: save.vehicle, bestBefore: 0 });
   useEffect(() => {
-    live.current = { ...live.current, paused, tip, width, height, lowFx: save.settings.lowFx };
-  }, [paused, tip, width, height, save.settings.lowFx]);
+    live.current = { ...live.current, paused, tip, width, height, left: insets.left, lowFx: save.settings.lowFx };
+  }, [paused, tip, width, height, insets.left, save.settings.lowFx]);
 
   const stageKey: StageKey = drive.kind === 'free' ? drive.stage : 'hills';
   const dailyKey = todayKey();
@@ -190,6 +190,7 @@ export function GameScreen({ drive, onBack, onGarage, coach = false }: { drive: 
       // when something chases you, or a rival is behind, look back
       const back = r.boulder !== null ? -0.12 : 0.22;
       camX += (p.x + back * (L.width / k) + Math.max(0, speedOf(r)) * 0.2 - camX) * Math.min(1, dtReal * (r.zone?.key === 'chase' ? 3 : 6));
+      if (L.width > L.height) camX = keepCarClear(camX, p.x, r.def, L.width, k, L.left + PEDAL_ROOM);
       // the car rides a little below the middle, so jumps have room and never reach the top bar
       camY += (p.y + (0.1 * L.height) / k - camY) * Math.min(1, dtReal * 5);
       hudNow += (hudH.current - hudNow) * Math.min(1, dtReal * 4);
@@ -302,13 +303,15 @@ export function GameScreen({ drive, onBack, onGarage, coach = false }: { drive: 
           </Pressable>
           {wide ? <View style={{ width: Math.min(220, width * 0.24) }}>{fuelBar}</View> : null}
           <View style={{ flex: 1, alignItems: 'center' }} pointerEvents="none">
-            <Text style={styles.dist} accessibilityLabel={`${hud.metres} metres`}>
-              {hud.metres} m
-            </Text>
-            <Text style={styles.sub}>
-              {title}
-              {best > 0 ? ` · best ${best} m` : ''}
-            </Text>
+            <View style={styles.distBox}>
+              <Text style={styles.dist} accessibilityLabel={`${hud.metres} metres`}>
+                {hud.metres} m
+              </Text>
+              <Text style={styles.sub}>
+                {title}
+                {best > 0 ? ` · best ${best} m` : ''}
+              </Text>
+            </View>
           </View>
           <View style={styles.coinBox} pointerEvents="none">
             <View style={styles.coinDot} />
@@ -511,7 +514,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pause: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(14,27,64,0.85)', alignItems: 'center', justifyContent: 'center' },
   bar: { width: 5, height: 16, borderRadius: 2, backgroundColor: '#FFFFFF' },
-  dist: { fontFamily: FONT.bold, fontSize: 30, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
+  distBox: { alignItems: 'center', backgroundColor: 'rgba(14,27,64,0.5)', paddingHorizontal: 16, paddingBottom: 3, borderRadius: 14 },
+  dist: { fontFamily: FONT.bold, fontSize: 28, lineHeight: 33, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
   sub: { fontFamily: FONT.semi, fontSize: 12, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   coinBox: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(14,27,64,0.85)', paddingHorizontal: 12, height: 42, borderRadius: 14, minWidth: 70, justifyContent: 'center' },
   coinDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#FFD23D', borderWidth: 3, borderColor: '#FF9F1C' },

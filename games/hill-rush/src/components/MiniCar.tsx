@@ -1,61 +1,60 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { Image, View, type ImageSourcePropType } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import type { VehicleDef, VehicleKey } from '../engine/hill';
 
+// The pictures are made by scripts/make-art.mjs with the same drawing code as the game (src/components/car.ts).
+const BODY: Record<VehicleKey, ImageSourcePropType> = {
+  jeep: require('../../assets/cars/jeep.webp'),
+  buggy: require('../../assets/cars/buggy.webp'),
+  monster: require('../../assets/cars/monster.webp'),
+  rover: require('../../assets/cars/rover.webp'),
+};
+const WHEEL: Record<VehicleKey, ImageSourcePropType> = {
+  jeep: require('../../assets/cars/jeep-wheel.webp'),
+  buggy: require('../../assets/cars/buggy-wheel.webp'),
+  monster: require('../../assets/cars/monster-wheel.webp'),
+  rover: require('../../assets/cars/rover-wheel.webp'),
+};
+const LIGHT: ImageSourcePropType = require('../../assets/cars/wheel-light.webp');
+// The body picture covers this part of the world around the middle of the car, in metres (see make-art.mjs)
+const BOX = { left: 1.75, top: 1.25, w: 3.5, h: 2.44 };
+/** Metres across the drawing: the widest car fits, so the others really look smaller. */
+const WIDE = 3.4;
+
 /**
- * A small drawing of a car for menus, built from the same sizes the physics uses,
- * so the monster truck really has the biggest wheels. `size` is the drawing's width in pixels.
+ * A picture of a car for the menus, built from the same sizes the physics uses, so the monster truck
+ * really has the biggest wheels. `size` is the width in pixels. With `rolling` it bounces and its wheels turn.
  */
-export function MiniCar({ id, def, size }: { id: VehicleKey; def: VehicleDef; size: number }) {
-  const u = size / 2.9; // pixels per metre
-  const w = def.hw * 2 * u;
-  const h = Math.max(def.hh * 2 * u, 10);
+export function MiniCar({ id, def, size, rolling = false }: { id: VehicleKey; def: VehicleDef; size: number; rolling?: boolean }) {
+  const still = useReducedMotion();
+  const bob = useSharedValue(0);
+  const spin = useSharedValue(0);
+  useEffect(() => {
+    if (still || !rolling) return;
+    bob.set(withRepeat(withSequence(withTiming(-1, { duration: 330, easing: Easing.inOut(Easing.quad) }), withTiming(0.3, { duration: 330, easing: Easing.inOut(Easing.quad) })), -1, true));
+    spin.set(withRepeat(withTiming(360, { duration: Math.round(def.wheelR * 1860), easing: Easing.linear }), -1, false));
+  }, [bob, spin, still, rolling, def.wheelR]);
+  const u = size / WIDE; // pixels per metre
   const r = def.wheelR * u;
-  const left = (size - w) / 2;
-  const bodyTop = Math.max(r * 0.9, h + 4); // room above the body for the cabin
-  const wheelTop = bodyTop + h - r * 0.55;
-  const height = wheelTop + r * 2 + 2;
-  const wheelLeft = (dx: number) => size / 2 + dx * u - r;
+  const middle = 1.22 * u; // from the top of the drawing to the middle of the body
+  const height = middle + (def.hh + 0.05) * u + r;
+  const body = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value * 0.035 * u }, { rotate: `${bob.value * 0.9}deg` }] }));
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
+  const round = { position: 'absolute', left: 0, top: 0, width: r * 2.2, height: r * 2.2 } as const;
   return (
     <View style={{ width: size, height }} importantForAccessibility="no-hide-descendants">
-      {/* ground shadow */}
-      <View style={[styles.shadow, { left: size * 0.12, right: size * 0.12, top: height - 6, height: 8 }]} />
-      {/* cabin: an open cage for the buggy, a panel for the rover, glass for the rest */}
-      {id === 'buggy' ? (
-        <View style={[styles.cage, { left: left + w * 0.28, width: w * 0.42, top: bodyTop - h * 1.1, height: h * 1.15, borderColor: def.trim }]} />
-      ) : (
-        <View style={[styles.cabin, { left: left + w * 0.24, width: w * 0.5, top: bodyTop - h * 0.95, height: h, borderTopLeftRadius: h * 0.5, borderTopRightRadius: h * 0.35 }]}>
-          <LinearGradient colors={[def.trim, def.color]} style={StyleSheet.absoluteFill} />
-          <LinearGradient colors={id === 'rover' ? ['#1E3A6E', '#3D6AB8'] : ['#BEE6FF', '#4A7FB5']} style={[styles.glass, { borderTopLeftRadius: h * 0.4 }]} />
-        </View>
-      )}
-      {id === 'rover' ? <View style={[styles.antenna, { left: left + w * 0.82, top: bodyTop - h * 1.3, height: h * 1.3 }]} /> : null}
-      {/* body with a shine and a stripe */}
-      <View style={[styles.body, { left, width: w, top: bodyTop, height: h, borderRadius: h * 0.45 }]}>
-        <LinearGradient colors={['#FFFFFF', def.color, def.color, '#00000055']} locations={[0, 0.3, 0.7, 1]} style={StyleSheet.absoluteFill} />
-        <View style={[styles.stripe, { top: h * 0.48, height: Math.max(2, h * 0.16), backgroundColor: def.trim }]} />
-        <View style={[styles.head, { width: h * 0.28, height: h * 0.28, top: h * 0.2 }]} />
-      </View>
-      {/* wheels: dark tyre, silver rim, hub */}
-      {[-def.wheelX, def.wheelX].map((dx) => (
-        <View key={dx} style={[styles.tyre, { left: wheelLeft(dx), top: wheelTop, width: r * 2, height: r * 2, borderRadius: r, borderWidth: Math.max(2, r * 0.28) }]}>
-          <LinearGradient colors={['#F2F4F8', '#8C93A3']} style={{ width: r * 0.95, height: r * 0.95, borderRadius: r, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: r * 0.32, height: r * 0.32, borderRadius: r, backgroundColor: '#3B404C' }} />
-          </LinearGradient>
+      <Animated.View style={[{ position: 'absolute', left: size / 2 - BOX.left * u, top: middle - BOX.top * u, width: BOX.w * u, height: BOX.h * u }, body]}>
+        <Image source={BODY[id]} fadeDuration={0} style={{ width: BOX.w * u, height: BOX.h * u }} />
+      </Animated.View>
+      {[-1, 1].map((s) => (
+        <View key={s} style={{ position: 'absolute', left: size / 2 + s * def.wheelX * u - r * 1.1, top: height - r * 2.1, width: r * 2.2, height: r * 2.2 }}>
+          <Animated.View style={[round, turn]}>
+            <Image source={WHEEL[id]} fadeDuration={0} style={round} />
+          </Animated.View>
+          <Image source={LIGHT} fadeDuration={0} style={round} />
         </View>
       ))}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  shadow: { position: 'absolute', borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.35)' },
-  cabin: { position: 'absolute', overflow: 'hidden' },
-  glass: { position: 'absolute', left: '14%', right: '14%', top: '18%', bottom: '8%', borderRadius: 3 },
-  cage: { position: 'absolute', borderWidth: 3, borderBottomWidth: 0, borderTopLeftRadius: 10, borderTopRightRadius: 6 },
-  antenna: { position: 'absolute', width: 2, backgroundColor: '#D5F6FF' },
-  body: { position: 'absolute', overflow: 'hidden' },
-  stripe: { position: 'absolute', left: '6%', right: '6%', opacity: 0.85 },
-  head: { position: 'absolute', right: '3%', borderRadius: 10, backgroundColor: '#FFF6B8' },
-  tyre: { position: 'absolute', backgroundColor: '#22232B', borderColor: '#17171D', alignItems: 'center', justifyContent: 'center' },
-});

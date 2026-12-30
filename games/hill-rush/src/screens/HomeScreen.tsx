@@ -1,9 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeInDown, FadeInRight, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, FadeInDown, FadeInRight, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { MiniCar } from '../components/MiniCar';
 import { IconBtn, Screen } from '../components/ui';
-import { STAGES, VEHICLES } from '../engine/hill';
+import { STAGES, VEHICLES, type VehicleKey } from '../engine/hill';
 import { describe } from '../missions';
 import { play, vibrate } from '../sound';
 import { todayKey, useSave } from '../store';
@@ -11,68 +12,33 @@ import { C, FONT } from '../theme';
 
 type Props = { onDrive: () => void; onDaily: () => void; onGarage: () => void; onSettings: () => void; onLearn: () => void };
 
-/** The title picture: a sunset over rolling hills, with your car bouncing along and kicking up dust. */
-function HillScene({ color, trim }: { color: string; trim: string }) {
+const VIEW = require('../../assets/places/home.webp');
+const ROAD = require('../../assets/places/home-road.webp');
+const ROAD_W = 512; // the road picture repeats after this many pixels
+
+/** The title picture: an evening in the hills, with the road rolling by under your own car. */
+function HillScene({ id }: { id: VehicleKey }) {
   const still = useReducedMotion();
-  const bob = useSharedValue(0);
-  const spin = useSharedValue(0);
-  const drift = useSharedValue(0);
+  const go = useSharedValue(0);
+  const puff = useSharedValue(0);
   useEffect(() => {
     if (still) return;
-    bob.set(withRepeat(withSequence(withTiming(-6, { duration: 380, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 380, easing: Easing.inOut(Easing.quad) })), -1, true));
-    spin.set(withRepeat(withTiming(360, { duration: 700, easing: Easing.linear }), -1, false));
-    drift.set(withRepeat(withTiming(1, { duration: 1100, easing: Easing.out(Easing.quad) }), -1, false));
-  }, [bob, spin, drift, still]);
-  const body = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }, { rotate: `${-4 + bob.value * 0.5}deg` }] }));
-  const wheel = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
-  const dust = useAnimatedStyle(() => ({ opacity: 0.7 * (1 - drift.value), transform: [{ translateX: -40 * drift.value }, { translateY: -14 * drift.value }, { scale: 0.6 + drift.value }] }));
-  const dark = '#000000';
+    go.set(withRepeat(withTiming(1, { duration: 3800, easing: Easing.linear }), -1, false));
+    puff.set(withRepeat(withTiming(1, { duration: 700, easing: Easing.out(Easing.quad) }), -1, false));
+  }, [go, puff, still]);
+  const road = useAnimatedStyle(() => ({ transform: [{ translateX: -ROAD_W * go.value }] }));
+  const dust = useAnimatedStyle(() => ({ opacity: still ? 0 : 0.75 * (1 - puff.value), transform: [{ translateX: -46 * puff.value }, { translateY: -12 * puff.value }, { scale: 0.5 + puff.value }] }));
   return (
     <View style={styles.scene} accessible accessibilityLabel="Your car on the hills">
-      <LinearGradient colors={['#2A1B5C', '#C2456B', '#FFB067']} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
-      {/* sun with a soft glow */}
-      <View style={[styles.sunGlow, { width: 110, height: 110, borderRadius: 55, right: 34, top: 6 }]} />
-      <View style={[styles.sun, { right: 59, top: 31 }]} />
-      {/* far and near hills */}
-      <View style={[styles.hill, { left: -60, bottom: 30, width: 260, height: 110, backgroundColor: '#6B3A7A' }]} />
-      <View style={[styles.hill, { right: -90, bottom: 20, width: 300, height: 100, backgroundColor: '#7A3F7E' }]} />
-      <View style={[styles.hill, { left: -40, right: -40, bottom: -150, height: 230, borderRadius: 400, overflow: 'hidden' }]}>
-        <LinearGradient colors={['#5FCB5C', '#2F8C3E']} style={StyleSheet.absoluteFill} />
-      </View>
-      <View style={[styles.hill, { left: -40, right: -40, bottom: -175, height: 230, borderRadius: 400, overflow: 'hidden' }]}>
-        <LinearGradient colors={['#8A5A2B', '#4E3016']} style={StyleSheet.absoluteFill} />
-      </View>
-      {/* the car */}
-      <View style={styles.car}>
-        <Animated.View style={[styles.dust, dust]} />
-        <Animated.View style={[{ position: 'absolute', left: 10, top: 6, width: 150, height: 74 }, body]}>
-          {/* helmet and driver */}
-          <View style={styles.helmet}>
-            <View style={[styles.helmetStripe, { backgroundColor: color }]} />
-            <View style={styles.visor} />
-          </View>
-          <View style={styles.cabin}>
-            <LinearGradient colors={[trim, color]} style={StyleSheet.absoluteFill} />
-            <LinearGradient colors={['#9FD3FF', '#3E6E9E']} style={styles.glass} />
-          </View>
-          <View style={styles.hull}>
-            <LinearGradient colors={['#FFFFFF', color, dark]} locations={[0, 0.35, 1.6]} style={StyleSheet.absoluteFill} />
-            <View style={styles.shine} />
-            <View style={[styles.stripe, { backgroundColor: trim }]} />
-            <View style={styles.head} />
-            <View style={styles.tail} />
-          </View>
-        </Animated.View>
-        {[20, 114].map((x) => (
-          <Animated.View key={x} style={[styles.wheel, { left: x }, wheel]}>
-            <View style={styles.rim}>
-              {[0, 72, 144, 216, 288].map((a) => (
-                <View key={a} style={[styles.spoke, { transform: [{ rotate: `${a}deg` }, { translateY: -6 }] }]} />
-              ))}
-              <View style={styles.hub} />
-            </View>
-          </Animated.View>
+      <Image source={VIEW} fadeDuration={0} style={styles.view} />
+      <Animated.View style={[styles.road, road]}>
+        {[0, 1, 2].map((i) => (
+          <Image key={i} source={ROAD} fadeDuration={0} style={{ width: ROAD_W, height: 170 }} />
         ))}
+      </Animated.View>
+      <Animated.View style={[styles.dust, dust]} />
+      <View style={styles.car}>
+        <MiniCar id={id} def={VEHICLES[id]} size={136} rolling />
       </View>
     </View>
   );
@@ -105,7 +71,6 @@ function Tile({ icon, title, sub, onPress, hot }: { icon: string; title: string;
 export function HomeScreen({ onDrive, onDaily, onGarage, onSettings, onLearn }: Props) {
   const save = useSave();
   const doneToday = save.daily.last === todayKey();
-  const def = VEHICLES[save.vehicle];
   const { width, height } = useWindowDimensions();
   const wide = width > height; // phone held sideways: the picture on the left and the buttons on the right
   const best = Math.max(0, ...Object.values(save.best).map((n) => n ?? 0));
@@ -122,7 +87,7 @@ export function HomeScreen({ onDrive, onDaily, onGarage, onSettings, onLearn }: 
   const picture = (
     <View style={{ flex: 1, gap: 10, justifyContent: 'center' }}>
       {logo}
-      <HillScene color={def.color} trim={def.trim} />
+      <HillScene id={save.vehicle} />
     </View>
   );
   const chips = (
@@ -228,26 +193,11 @@ const styles = StyleSheet.create({
   logo: { fontFamily: FONT.bold, fontSize: 40, color: '#FFFFFF', letterSpacing: 2, fontStyle: 'italic', textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 4 }, textShadowRadius: 0 },
   tag: { fontFamily: FONT.semi, fontSize: 14, color: C.soft, marginTop: -2 },
   scene: { height: 170, borderRadius: 24, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.15)', boxShadow: '0 10px 22px rgba(0,0,0,0.4)' },
-  sunGlow: { position: 'absolute', backgroundColor: 'rgba(255,220,150,0.25)' },
-  sun: { position: 'absolute', width: 60, height: 60, borderRadius: 30, backgroundColor: '#FFE9A8', boxShadow: '0 0 30px rgba(255,220,140,0.9)' },
-  hill: { position: 'absolute', borderRadius: 200 },
-  car: { position: 'absolute', left: '12%', bottom: 18, width: 170, height: 110, transform: [{ scale: 0.78 }] },
-  dust: { position: 'absolute', left: 0, bottom: 4, width: 34, height: 34, borderRadius: 17, backgroundColor: '#E8C79A' },
-  helmet: { position: 'absolute', left: 62, top: -14, width: 30, height: 30, borderRadius: 15, backgroundColor: '#FFFFFF', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(0,0,0,0.25)' },
-  helmetStripe: { position: 'absolute', left: 8, top: 0, bottom: 0, width: 6 },
-  visor: { position: 'absolute', right: 2, top: 9, width: 14, height: 10, borderRadius: 4, backgroundColor: '#1F2A44' },
-  cabin: { position: 'absolute', left: 36, top: 6, width: 76, height: 32, borderRadius: 10, overflow: 'hidden' },
-  glass: { position: 'absolute', left: 8, right: 8, top: 5, bottom: 4, borderRadius: 6 },
-  hull: { position: 'absolute', left: 0, right: 0, top: 32, height: 34, borderRadius: 14, overflow: 'hidden' },
-  shine: { position: 'absolute', left: 12, right: 12, top: 4, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.35)' },
-  stripe: { position: 'absolute', left: 6, right: 6, top: 17, height: 6, opacity: 0.85 },
-  head: { position: 'absolute', right: 3, top: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: '#FFF8C0' },
-  tail: { position: 'absolute', left: 2, top: 11, width: 6, height: 8, borderRadius: 3, backgroundColor: '#FF3B3B' },
-  wheel: { position: 'absolute', top: 64, width: 40, height: 40, borderRadius: 20, backgroundColor: '#17171D', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#2C2C36' },
-  rim: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#D5DAE3', alignItems: 'center', justifyContent: 'center' },
-  spoke: { position: 'absolute', width: 3, height: 10, borderRadius: 2, backgroundColor: '#6B7282' },
-  hub: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#3B404C' },
-  missions: { backgroundColor: 'rgba(10,18,45,0.55)', borderRadius: 20, padding: 12, gap: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  view: { position: 'absolute', left: 0, top: 0, width: 600, height: 170 },
+  road: { position: 'absolute', left: 0, top: 0, width: ROAD_W * 3, height: 170, flexDirection: 'row' },
+  car: { position: 'absolute', left: '14%', bottom: 27 },
+  dust: { position: 'absolute', left: '15%', bottom: 24, width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(226,200,160,0.55)', boxShadow: '0 0 12px 6px rgba(226,200,160,0.6)' },
+  missions: { backgroundColor: 'rgba(10,18,45,0.55)', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 9, gap: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   missionsHead: { fontFamily: FONT.bold, fontSize: 12, color: C.gold, letterSpacing: 2 },
   missionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   check: { width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)', alignItems: 'center', justifyContent: 'center' },
@@ -257,7 +207,7 @@ const styles = StyleSheet.create({
   fill: { height: 7, borderRadius: 4 },
   reward: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,200,61,0.15)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   rewardText: { fontFamily: FONT.bold, fontSize: 13, color: C.gold },
-  drive: { height: 66, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 0 #8A3208, 0 10px 18px rgba(0,0,0,0.35)' },
+  drive: { height: 62, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 0 #8A3208, 0 10px 18px rgba(0,0,0,0.35)' },
   driveShine: { position: 'absolute', left: 14, right: 14, top: 5, height: 22, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)' },
   driveText: { fontFamily: FONT.bold, fontSize: 26, color: '#FFFFFF', letterSpacing: 2, textShadowColor: 'rgba(0,0,0,0.3)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
   driveSub: { fontFamily: FONT.semi, fontSize: 12, color: '#FFE3D1', marginTop: -2 },
