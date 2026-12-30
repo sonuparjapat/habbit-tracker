@@ -124,14 +124,14 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onEndless, onLocker, onS
               <MenuTile
                 icon="📅"
                 title="Daily"
-                sub={done ? `Done · 🔥 ${save.daily.streak}` : save.daily.streak ? `Keep 🔥 ${save.daily.streak}` : 'New every day'}
+                sub={done ? `Done · 🔥 ${save.daily.streak}` : save.daily.streak ? `Keep 🔥 ${save.daily.streak}` : 'New today'}
                 hot={!done}
                 onPress={onDaily}
                 label={done ? `Daily track done today, streak ${save.daily.streak}` : 'Daily track'}
               />
               <MenuTile icon="♾️" title="Endless" sub={save.endless.best ? `Best ${save.endless.best} m` : 'How far?'} onPress={onEndless} label={`Endless run${save.endless.best ? `, best ${save.endless.best} metres` : ''}`} />
               <MenuTile icon="🗺️" title="Levels" sub={`${doneCount(save)}/${LEVELS}`} onPress={onLevels} label={`All levels: ${doneCount(save)} of ${LEVELS} done`} />
-              <MenuTile icon="👟" title="Locker" sub="Outfits & trails" onPress={onLocker} label="Locker room: outfits and trails" />
+              <MenuTile icon="👟" title="Locker" sub="Outfits" onPress={onLocker} label="Locker room: outfits and trails" />
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="How to play" onPress={onLearn} style={({ pressed }) => [styles.small, { opacity: pressed ? 0.6 : 1 }]}>
               <Text style={styles.smallText}>How to play ›</Text>

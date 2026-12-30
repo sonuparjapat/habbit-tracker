@@ -101,7 +101,7 @@ No internet needed and no sign-up. Your progress stays on your phone. Upbeat mus
 ## 6. Why this game is low-risk for review
 - No ads, no login, no analytics, **no data collected**, and it works fully offline.
 - No permissions are asked for. Microphone, storage, foreground-service, screen-overlay and ad-ID permissions are blocked in `app.json`.
-- Original name, runner, art, icon, sounds and music (made by `scripts/make-sounds.mjs`). Side-view hurdle runners are a common, generic game type; no names, characters, art or levels are copied from another game.
+- Original name, runner, art, icon, sounds and music (made by `scripts/make-sounds.mjs` and `scripts/make-art.mjs`). Side-view hurdle runners are a common, generic game type; no names, characters, art or levels are copied from another game.
 - Every one of the 600 tracks is run by the test robot on every build (three stars, every coin, and still clear when presses are a little early or late). Difficulty rises and Hard levels are harder.
 - Crash-safe screen, progress saved after every track, no placeholder content.
 - Honest listing: every feature described above exists in the game.

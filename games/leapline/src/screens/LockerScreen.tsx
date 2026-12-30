@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { IconBtn, Screen } from '../components/ui';
 import type { Look } from '../components/world';
+import { RUNNER_ART } from '../runnerArt';
 import { loadSkia } from '../skia';
 import { play, vibrate } from '../sound';
 import { chooseOutfit, chooseSkin, chooseTrail, totalStars, useSave } from '../store';
@@ -12,24 +13,6 @@ const DemoRun = lazy(() =>
     .then(() => import('../components/DemoRun'))
     .then((m) => ({ default: m.DemoRun })),
 );
-
-/** A tiny runner made of blocks in an outfit's colours, for the outfit cards. */
-function Swatch({ i }: { i: number }) {
-  const o = OUTFITS[i];
-  return (
-    <View style={{ alignItems: 'center', width: 40, height: 52 }}>
-      <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: '#E8B48C', borderTopWidth: 4, borderColor: o.band }} />
-      <View style={{ width: 22, height: 18, borderRadius: 6, backgroundColor: o.shirt, marginTop: 2, alignItems: 'center' }}>
-        <View style={{ width: 4, height: 18, backgroundColor: o.stripe }} />
-      </View>
-      <View style={{ width: 22, height: 8, borderRadius: 3, backgroundColor: o.shorts }} />
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
-        <View style={{ width: 9, height: 5, borderRadius: 2, backgroundColor: o.shoes }} />
-        <View style={{ width: 9, height: 5, borderRadius: 2, backgroundColor: o.shoes }} />
-      </View>
-    </View>
-  );
-}
 
 /** The locker room: outfits and trails earned with stars, and the runner's skin tone (all free). */
 export function LockerScreen({ onBack }: { onBack: () => void }) {
@@ -94,7 +77,7 @@ export function LockerScreen({ onBack }: { onBack: () => void }) {
         </View>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12, gap: 10 }}>
           <Text style={styles.head}>Outfits</Text>
-          <View style={styles.grid}>{OUTFITS.map((o, i) => card(o.name, o.name, o.stars, save.outfit === i && !look, () => chooseOutfit(i), () => setLook({ ...shown, outfit: i }), <Swatch i={i} />))}</View>
+          <View style={styles.grid}>{OUTFITS.map((o, i) => card(o.name, o.name, o.stars, save.outfit === i && !look, () => chooseOutfit(i), () => setLook({ ...shown, outfit: i }), <Image source={RUNNER_ART[`${i}-${save.skin}`]} style={{ width: 50, height: 54 }} />))}</View>
           <Text style={styles.head}>Trails</Text>
           <View style={styles.grid}>
             {TRAILS.map((x, i) =>
@@ -107,7 +90,7 @@ export function LockerScreen({ onBack }: { onBack: () => void }) {
                 () => setLook({ ...shown, trail: i }),
                 <View style={{ flexDirection: 'row', gap: 3, alignItems: 'center' }}>
                   {[0, 1, 2, 3, 4].map((q) => (
-                    <View key={q} style={{ width: 12 - q * 1.5, height: 12 - q * 1.5, borderRadius: 6, backgroundColor: x.kind === 'dust' ? 'rgba(255,255,255,0.75)' : x.colors[q % x.colors.length], opacity: 1 - q * 0.15 }} />
+                    <View key={q} style={{ width: 12 - q * 1.5, height: 12 - q * 1.5, borderRadius: 6, backgroundColor: x.kind === 'dust' ? '#E8E0D2' : x.colors[q % x.colors.length], opacity: 1 - q * 0.15, boxShadow: `inset -2px -2px 4px rgba(0,0,0,0.35), inset 1px 1px 2px rgba(255,255,255,0.7), 0 0 8px ${x.colors[q % x.colors.length]}` }} />
                   ))}
                 </View>,
               ),

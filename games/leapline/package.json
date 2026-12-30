@@ -37,7 +37,8 @@
     "web": "expo start --web",
     "test": "node --no-warnings --test --experimental-test-module-mocks tests/run.test.mjs tests/coach.test.mjs tests/world.test.mjs",
     "lint": "expo lint",
-    "sounds": "node scripts/make-sounds.mjs"
+    "sounds": "node scripts/make-sounds.mjs",
+    "art": "node --no-warnings --experimental-test-module-mocks scripts/make-art.mjs"
   },
   "private": true
 }
