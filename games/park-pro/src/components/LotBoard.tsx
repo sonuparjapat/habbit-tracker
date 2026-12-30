@@ -1,7 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { CAR_ART } from '../carArt';
+import { carKey, TAXI } from '../carKey';
 import type { Skin } from '../garage';
 import { memo, useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View, type ImageStyle, type StyleProp } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { MAX_ANGLE, VEHICLES, type Lot, type Obstacle, type Pose, type Rect } from '../engine/park';
 import { C, PAINTS } from '../theme';
@@ -38,6 +40,47 @@ export const lotSize = (lot: Lot, px: number, wide: boolean) => {
   return wide ? { w: b.h * px, h: b.w * px } : { w: b.w * px, h: b.h * px };
 };
 
+// Every picture is painted by scripts/make-art.mjs (npm run art).
+const ART = {
+  trees: [require('../../assets/lot/tree0.webp'), require('../../assets/lot/tree1.webp'), require('../../assets/lot/tree2.webp'), require('../../assets/lot/tree3.webp')],
+  bushes: [require('../../assets/lot/bush0.webp'), require('../../assets/lot/bush1.webp'), require('../../assets/lot/bush2.webp')],
+  lamp: require('../../assets/lot/lamp.webp'),
+  cone: require('../../assets/lot/cone.webp'),
+  pillar: require('../../assets/lot/pillar.webp'),
+  coin: require('../../assets/lot/coin.webp'),
+  asphalt: require('../../assets/lot/asphalt.webp'),
+  paving: require('../../assets/lot/paving.webp'),
+  stain: require('../../assets/lot/stain.webp'),
+  crack: require('../../assets/lot/crack.webp'),
+  skid: require('../../assets/lot/skid.webp'),
+  drain: require('../../assets/lot/drain.webp'),
+  beam: require('../../assets/lot/beam.webp'),
+  red: require('../../assets/lot/red.webp'),
+  white: require('../../assets/lot/white.webp'),
+  night: require('../../assets/lot/night.webp'),
+};
+
+/** A picture with its middle at (x, y). `turn` keeps its light coming from the upper left when the board is turned. */
+function Pic({ src, x, y, w, h = w, turn = 0, opacity = 1 }: { src: number; x: number; y: number; w: number; h?: number; turn?: number; opacity?: number }) {
+  return <Image source={src} fadeDuration={0} style={{ position: 'absolute', left: x - w / 2, top: y - h / 2, width: w, height: h, opacity, transform: turn ? [{ rotate: `${turn}deg` }] : [] }} />;
+}
+/** Covers an area with one repeating square picture, `tile` pixels wide. */
+export function Tiles({ src, w, h, tile, under }: { src: number; w: number; h: number; tile: number; under: string }) {
+  const cols = Math.ceil(w / tile), rows = Math.ceil(h / tile);
+  return (
+    <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, overflow: 'hidden', backgroundColor: under }}>
+      {Array.from({ length: cols * rows }, (_, i) => (
+        // a pixel wider than its place, so no hairline shows between two pictures
+        <Image key={i} source={src} fadeDuration={0} style={{ position: 'absolute', left: (i % cols) * tile, top: Math.floor(i / cols) * tile, width: tile + 1, height: tile + 1 }} />
+      ))}
+    </View>
+  );
+}
+export const ASPHALT = ART.asphalt;
+export const SPOTLIGHT = ART.white;
+/** Where shadows fall, in board directions: always to the lower right of the screen, also when the board is turned. */
+const shade = (wide: boolean, d: number) => (wide ? { x: d, y: -d } : { x: d, y: d });
+
 /** A repeatable pseudo-random number 0..1 for scenery, from a level id and an index. */
 function rnd(id: string, i: number) {
   let s = 2166136261;
@@ -60,45 +103,53 @@ export function LotBoard({ lot, px, wide, car, trail, skin, coinsTaken = [] }: P
   return (
     <View style={{ width: outer.w, height: outer.h, borderRadius: 16, overflow: 'hidden', alignSelf: 'center', boxShadow: '0 6px 14px rgba(20,30,45,0.35)' }} accessibilityLabel="Car park">
       <View style={{ position: 'absolute', width: W, height: H, left: (outer.w - W) / 2, top: (outer.h - H) / 2, transform: wide ? [{ rotate: '90deg' }] : [] }}>
-        <Surroundings lot={lot} px={px} />
+        <Surroundings lot={lot} px={px} wide={wide} />
         <View style={{ position: 'absolute', left: MARGIN * px, top: MARGIN * px, width: lot.w * px, height: lot.h * px }}>
-          <Ground lot={lot} px={px} />
+          <Ground lot={lot} px={px} wide={wide} />
           {trail ? <Trail trail={trail} px={px} /> : null}
           <TargetBay lot={lot} px={px} />
-          <Things lot={lot} px={px} />
-          {lot.coins.map((c, i) => (coinsTaken[i] ? null : <Coin key={`coin${i}`} x={c.x} y={c.y} px={px} />))}
+          <Things lot={lot} px={px} wide={wide} />
+          {lot.coins.map((c, i) => (coinsTaken[i] ? null : <Coin key={`coin${i}`} x={c.x} y={c.y} px={px} wide={wide} />))}
           {lot.night ? <Night lot={lot} px={px} car={car} /> : null}
           <HoldRing lot={lot} px={px} hold={car.hold} />
-          <PlayerCar lot={lot} px={px} car={car} skin={skin} />
+          <PlayerCar lot={lot} px={px} car={car} skin={skin} wide={wide} />
         </View>
       </View>
     </View>
   );
 }
 
-/** A bonus coin on the road: gold with a star. */
-function Coin({ x, y, px }: { x: number; y: number; px: number }) {
-  const d = Math.max(14, px * 1.1);
+/** A bonus coin on the road: gold with a star. It gently grows and shrinks, so it is noticed. */
+function Coin({ x, y, px, wide }: { x: number; y: number; px: number; wide: boolean }) {
+  const still = useReducedMotion();
+  const p = useSharedValue(0);
+  useEffect(() => {
+    if (!still) p.value = withRepeat(withTiming(1, { duration: 700, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [p, still]);
+  const d = Math.max(14, px * 1.1) * 1.9; // the picture has a glow around the coin
+  const beat = useAnimatedStyle(() => ({ transform: [{ scale: 0.94 + p.value * 0.14 }] }));
   return (
-    <View style={{ position: 'absolute', left: x * px - d / 2, top: y * px - d / 2, width: d, height: d, borderRadius: d, backgroundColor: '#FFC83D', borderWidth: Math.max(2, d * 0.12), borderColor: '#C98A0B', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 8px rgba(255,200,61,0.9)' }} accessibilityLabel="Bonus coin">
-      <Text style={{ fontSize: d * 0.5, color: '#8A5A0B', fontWeight: '900', marginTop: -d * 0.04 }}>★</Text>
-    </View>
+    <Animated.View style={[{ position: 'absolute', left: x * px - d / 2, top: y * px - d / 2, width: d, height: d }, beat]} accessibilityLabel="Bonus coin">
+      <Pic src={ART.coin} x={d / 2} y={d / 2} w={d} turn={wide ? -90 : 0} />
+    </Animated.View>
   );
 }
 
 /**
  * Night parking: darkness everywhere except a pool of headlight round your car and the lit target bay.
- * Drawn as one huge dark ring with a clear middle that follows the car.
+ * Drawn as a soft-edged picture with a clear middle that follows the car, and plain darkness around it.
  */
 function Night({ lot, px, car }: { lot: Lot; px: number; car: CarValues }) {
-  const light = 5 * px; // radius of what the headlights show
-  const dark = Math.max(lot.w, lot.h) * px * 2;
+  const light = Math.round(6.6 * px); // half the size of the night picture. Whole pixels here and below, so no line shows where picture and darkness meet
+  const dark = Math.round(Math.max(lot.w, lot.h) * px * 2);
   const size = (light + dark) * 2;
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: car.x.value * px - size / 2 }, { translateY: car.y.value * px - size / 2 }] }));
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: Math.round(car.x.value * px - size / 2) }, { translateY: Math.round(car.y.value * px - size / 2) }] }));
   const b = lot.bay;
   return (
     <>
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: size, borderWidth: dark, borderColor: 'rgba(8,12,28,0.9)' }, style]} />
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderWidth: dark, borderColor: 'rgba(7,11,28,0.9)' }, style]}>
+        <Image source={ART.night} fadeDuration={0} style={{ position: 'absolute', left: 0, top: 0, width: light * 2, height: light * 2 }} />
+      </Animated.View>
       {/* the bay's own lights: a glowing frame in the dark */}
       <View pointerEvents="none" style={{ position: 'absolute', left: b.x * px, top: b.y * px, width: b.w * px, height: b.h * px, borderWidth: 3, borderColor: '#7CE3FF', borderRadius: 6, boxShadow: '0 0 14px rgba(124,227,255,0.9)' }} />
     </>
@@ -106,7 +157,7 @@ function Night({ lot, px, car }: { lot: Lot; px: number; car: CarValues }) {
 }
 
 /* ---------------- scenery around the lot ---------------- */
-const Surroundings = memo(function Surroundings({ lot, px }: { lot: Lot; px: number }) {
+const Surroundings = memo(function Surroundings({ lot, px, wide }: { lot: Lot; px: number; wide: boolean }) {
   const b = boardMetres(lot);
   const W = b.w * px, H = b.h * px, m = MARGIN * px;
   // trees and lamps placed along the pavement, never in the car park
@@ -122,80 +173,59 @@ const Surroundings = memo(function Surroundings({ lot, px }: { lot: Lot; px: num
   along(b.w, (t) => ({ x: t * b.w, y: b.h - MARGIN / 2 }), 100);
   along(b.h - MARGIN * 2, (t) => ({ x: MARGIN / 2, y: MARGIN + t * (b.h - MARGIN * 2) }), 200);
   along(b.h - MARGIN * 2, (t) => ({ x: b.w - MARGIN / 2, y: MARGIN + t * (b.h - MARGIN * 2) }), 300);
-  const tile = Math.max(6, px * 0.9);
+  const kerb = px * 0.26;
   return (
     <>
-      <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, backgroundColor: '#D6D1C6' }} />
-      {/* paving joints */}
-      {Array.from({ length: Math.ceil(W / tile) }, (_, i) => (
-        <View key={`v${i}`} style={{ position: 'absolute', left: i * tile, top: 0, width: 1, height: H, backgroundColor: 'rgba(120,110,95,0.18)' }} />
-      ))}
-      {Array.from({ length: Math.ceil(H / tile) }, (_, i) => (
-        <View key={`h${i}`} style={{ position: 'absolute', left: 0, top: i * tile, width: W, height: 1, backgroundColor: 'rgba(120,110,95,0.18)' }} />
-      ))}
-      {/* the kerb round the car park */}
-      <View style={{ position: 'absolute', left: m - px * 0.22, top: m - px * 0.22, width: lot.w * px + px * 0.44, height: lot.h * px + px * 0.44, borderRadius: px * 0.3, backgroundColor: '#A9A49A' }} />
+      <Tiles src={ART.paving} w={W} h={H} tile={px * 4.2} under="#CFC9BC" />
+      {/* the kerb round the car park: a light top edge and a dark step down to the asphalt */}
+      <LinearGradient
+        colors={['#E9E5DB', '#B5AFA2', '#8B867B']}
+        start={{ x: 0, y: wide ? 1 : 0 }}
+        end={{ x: 1, y: wide ? 0 : 1 }}
+        style={{ position: 'absolute', left: m - kerb, top: m - kerb, width: lot.w * px + kerb * 2, height: lot.h * px + kerb * 2, borderRadius: px * 0.32, boxShadow: '0 0 3px rgba(30,28,24,0.6)' }}
+      />
       {spots.map((s, i) =>
-        s.kind === 'tree' ? <Tree key={i} x={s.x * px} y={s.y * px} d={px * (1.15 + rnd(lot.id, 400 + i) * 0.25)} tone={i % 3} /> : <Lamp key={i} x={s.x * px} y={s.y * px} px={px} />,
+        s.kind === 'tree' ? (
+          <Pic key={i} src={ART.trees[rnd(lot.id, 600 + i) < 0.14 ? 3 : i % 3]} x={s.x * px} y={s.y * px} w={px * (1.75 + rnd(lot.id, 400 + i) * 0.45)} turn={wide ? -90 : 0} />
+        ) : (
+          <Pic key={i} src={ART.lamp} x={s.x * px} y={s.y * px} w={px * 1.9} turn={wide ? -90 : 0} />
+        ),
       )}
     </>
   );
 });
 
-function Tree({ x, y, d, tone }: { x: number; y: number; d: number; tone: number }) {
-  const greens = [
-    ['#3F7F3A', '#5FA24E', '#86C46A'],
-    ['#356F45', '#4E9460', '#79B98A'],
-    ['#4B7D2E', '#6C9F3F', '#98C863'],
-  ][tone];
-  return (
-    <View style={{ position: 'absolute', left: x - d / 2, top: y - d / 2, width: d, height: d }}>
-      <View style={{ position: 'absolute', left: d * 0.12, top: d * 0.16, width: d, height: d, borderRadius: d, backgroundColor: 'rgba(0,0,0,0.22)' }} />
-      <View style={{ position: 'absolute', left: 0, top: 0, width: d, height: d, borderRadius: d, backgroundColor: greens[0] }} />
-      <View style={{ position: 'absolute', left: d * 0.12, top: d * 0.1, width: d * 0.62, height: d * 0.62, borderRadius: d, backgroundColor: greens[1] }} />
-      <View style={{ position: 'absolute', left: d * 0.22, top: d * 0.18, width: d * 0.3, height: d * 0.3, borderRadius: d, backgroundColor: greens[2], opacity: 0.8 }} />
-    </View>
-  );
-}
-
-function Lamp({ x, y, px }: { x: number; y: number; px: number }) {
-  const g = px * 1.3, p = Math.max(4, px * 0.32);
-  return (
-    <>
-      <View style={{ position: 'absolute', left: x - g / 2, top: y - g / 2, width: g, height: g, borderRadius: g, backgroundColor: 'rgba(255,236,160,0.35)' }} />
-      <View style={{ position: 'absolute', left: x - p / 2, top: y - p / 2, width: p, height: p, borderRadius: p, backgroundColor: '#4A5059', borderWidth: Math.max(1, p * 0.2), borderColor: '#FFF4C2' }} />
-    </>
-  );
-}
-
 /* ---------------- the asphalt ---------------- */
 /** Texture, oil stains, cracks, painted lines, numbers and arrows: drawn once per level. */
-const Ground = memo(function Ground({ lot, px }: { lot: Lot; px: number }) {
+const Ground = memo(function Ground({ lot, px, wide }: { lot: Lot; px: number; wide: boolean }) {
   const line = Math.max(2, 0.13 * px);
   const W = lot.w * px, H = lot.h * px;
-  const grit = Array.from({ length: Math.round((lot.w * lot.h) / 4) }, (_, i) => ({
-    x: rnd(lot.id, i * 3) * W,
-    y: rnd(lot.id, i * 3 + 1) * H,
-    d: Math.max(1.5, px * (0.05 + rnd(lot.id, i * 3 + 2) * 0.08)),
-    light: i % 3 === 0,
-  }));
-  const cracks = [0, 1, 2].map((i) => ({ x: rnd(lot.id, 900 + i) * W * 0.8, y: rnd(lot.id, 910 + i) * H * 0.9, len: px * (1.2 + rnd(lot.id, 920 + i) * 2), rot: rnd(lot.id, 930 + i) * 180 }));
+  const cracks = [0, 1, 2].map((i) => ({ x: rnd(lot.id, 900 + i) * W * 0.8, y: rnd(lot.id, 910 + i) * H * 0.9, len: px * (2 + rnd(lot.id, 920 + i) * 2.4), rot: rnd(lot.id, 930 + i) * 180 }));
   // oil stains in the middle of some empty bays, and the odd one in the aisle
   const stains = lot.spots.filter((_, i) => rnd(lot.id, 700 + i) < 0.5).map((r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 }));
+  // tyre marks and a drain in the open
+  const marks = [0, 1].map((i) => ({ x: (0.15 + rnd(lot.id, 940 + i) * 0.7) * W, y: (0.15 + rnd(lot.id, 950 + i) * 0.7) * H, deg: rnd(lot.id, 960 + i) * 360 }));
+  const drain = { x: (0.3 + rnd(lot.id, 970) * 0.4) * W, y: (0.35 + rnd(lot.id, 971) * 0.3) * H };
   // painted arrows in open asphalt, pointing towards the target bay
   const arrows = paintedArrows(lot);
+  const edge = px * 0.7, sun = shade(wide, 1);
   const mouth = (r: Rect) => (r.y < 1 ? { x: r.x + r.w / 2, y: r.y + r.h - 0.55 } : r.x < 1 ? { x: r.x + r.w - 0.55, y: r.y + r.h / 2 } : null);
   return (
     <>
-      <LinearGradient colors={['#6A717A', '#5B626A', '#50575F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} />
-      {grit.map((g, i) => (
-        <View key={`g${i}`} style={{ position: 'absolute', left: g.x, top: g.y, width: g.d, height: g.d, borderRadius: g.d, backgroundColor: g.light ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.2)' }} />
-      ))}
+      <Tiles src={ART.asphalt} w={W} h={H} tile={px * 7} under="#5A616A" />
+      {/* brighter towards the sun, and a soft shadow below the kerb on the sunny sides */}
+      <LinearGradient colors={['rgba(255,248,225,0.13)', 'rgba(255,248,225,0)', 'rgba(6,10,20,0.2)']} start={{ x: 0, y: sun.y > 0 ? 0 : 1 }} end={{ x: 1, y: sun.y > 0 ? 1 : 0 }} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} />
+      <LinearGradient colors={['rgba(6,10,20,0.42)', 'rgba(6,10,20,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, width: edge, height: H }} />
+      <LinearGradient colors={['rgba(6,10,20,0.42)', 'rgba(6,10,20,0)']} start={{ x: 0, y: sun.y > 0 ? 0 : 1 }} end={{ x: 0, y: sun.y > 0 ? 1 : 0 }} style={{ position: 'absolute', left: 0, top: sun.y > 0 ? 0 : H - edge, width: W, height: edge }} />
       {stains.map((s, i) => (
-        <View key={`o${i}`} style={{ position: 'absolute', left: s.x * px - px * 0.45, top: s.y * px - px * 0.3, width: px * 0.9, height: px * 0.6, borderRadius: px, backgroundColor: 'rgba(25,28,32,0.28)' }} />
+        <Pic key={`o${i}`} src={ART.stain} x={s.x * px} y={s.y * px} w={px * (1.3 + rnd(lot.id, 720 + i) * 0.9)} turn={rnd(lot.id, 740 + i) * 360} />
       ))}
+      {marks.map((k, i) => (
+        <Pic key={`m${i}`} src={ART.skid} x={k.x} y={k.y} w={px * 4.6} turn={k.deg} opacity={0.6} />
+      ))}
+      <Pic src={ART.drain} x={drain.x} y={drain.y} w={px * 1.05} turn={wide ? -90 : 0} />
       {cracks.map((c, i) => (
-        <View key={`c${i}`} style={{ position: 'absolute', left: c.x, top: c.y, width: c.len, height: 1.5, backgroundColor: 'rgba(30,32,36,0.45)', transform: [{ rotate: `${c.rot}deg` }] }} />
+        <Pic key={`c${i}`} src={ART.crack} x={c.x + c.len / 2} y={c.y} w={c.len} h={c.len * 0.375} turn={c.rot} opacity={0.75} />
       ))}
       {lot.spots.map((r, i) => {
         const vertical = r.h >= r.w; // lines run along the bay's long sides
@@ -296,11 +326,11 @@ function TargetBay({ lot, px }: { lot: Lot; px: number }) {
 }
 
 /* ---------------- obstacles ---------------- */
-const Things = memo(function Things({ lot, px }: { lot: Lot; px: number }) {
+const Things = memo(function Things({ lot, px, wide }: { lot: Lot; px: number; wide: boolean }) {
   return (
     <>
       {lot.obstacles.map((o, i) => (
-        <Thing key={i} o={o} px={px} id={lot.id} i={i} />
+        <Thing key={i} o={o} px={px} id={lot.id} i={i} wide={wide} />
       ))}
     </>
   );
@@ -309,66 +339,54 @@ const Things = memo(function Things({ lot, px }: { lot: Lot; px: number }) {
 export type Body = 'hatch' | 'sedan' | 'suv' | 'pickup' | 'taxi';
 const BODIES: Body[] = ['hatch', 'sedan', 'suv', 'pickup', 'sedan', 'hatch', 'taxi', 'suv'];
 
-function Thing({ o, px, id, i }: { o: Obstacle; px: number; id: string; i: number }) {
+function Thing({ o, px, id, i, wide }: { o: Obstacle; px: number; id: string; i: number; wide: boolean }) {
+  const sun = shade(wide, px * 0.16);
+  const drop = `${sun.x}px ${sun.y}px ${px * 0.22}px rgba(6,10,20,0.5)`;
+  const light = { start: { x: 0, y: wide ? 1 : 0 }, end: { x: 1, y: wide ? 0 : 1 } }; // gradients run away from the sun
   const box = { position: 'absolute' as const, left: o.x * px, top: o.y * px, width: o.w * px, height: o.h * px };
   if (o.kind === 'car') {
     // drawn as an upright car, turned to face its way
     const vertical = o.face === 0 || o.face === 2;
     const len = (vertical ? o.h : o.w) * px, wid = (vertical ? o.w : o.h) * px;
     const body = BODIES[Math.floor(rnd(id, 2000 + i) * BODIES.length)];
-    const color = body === 'taxi' ? '#F2C230' : PAINTS[(o.paint ?? 0) % PAINTS.length];
+    const color = body === 'taxi' ? TAXI : PAINTS[(o.paint ?? 0) % PAINTS.length];
     return (
       <View style={[box, { alignItems: 'center', justifyContent: 'center' }]}>
+        <View style={{ position: 'absolute', left: box.width / 2 - wid / 2 + sun.x * 1.5, top: box.height / 2 - len / 2 + sun.y * 1.5, transform: [{ rotate: `${(o.face ?? 0) * 90}deg` }] }}>
+          <CarShadow len={len} wid={wid} kind={body} />
+        </View>
         <View style={{ width: wid, height: len, transform: [{ rotate: `${(o.face ?? 0) * 90}deg` }] }}>
           <CarShape len={len} wid={wid} color={color} body={body} />
         </View>
       </View>
     );
   }
-  if (o.kind === 'cone') {
-    const d = o.w * px;
+  const cx = o.w * px * 0.5, cy = o.h * px * 0.5;
+  if (o.kind === 'cone')
     return (
       <View style={box}>
-        <View style={{ position: 'absolute', left: d * 0.15, top: d * 0.2, width: d, height: d, borderRadius: d * 0.25, backgroundColor: 'rgba(0,0,0,0.25)' }} />
-        <View style={{ position: 'absolute', left: 0, top: 0, width: d, height: d, borderRadius: d * 0.22, backgroundColor: '#E2701E' }} />
-        <View style={{ position: 'absolute', left: d * 0.14, top: d * 0.14, width: d * 0.72, height: d * 0.72, borderRadius: d, backgroundColor: '#F28C28', alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: d * 0.46, height: d * 0.46, borderRadius: d, borderWidth: Math.max(1.5, d * 0.1), borderColor: '#FFFFFF' }} />
-        </View>
+        <Pic src={ART.cone} x={cx} y={cy} w={o.w * px * 1.56} turn={wide ? -90 : 0} />
       </View>
     );
-  }
   if (o.kind === 'pillar')
     return (
-      <View style={[box, { boxShadow: '2px 3px 4px rgba(0,0,0,0.45)' }]}>
-        <LinearGradient colors={['#D3D0C8', '#A9A59C']} style={{ flex: 1, borderRadius: 3, borderWidth: Math.max(2, px * 0.08), borderColor: '#E0B826' }} />
+      <View style={box}>
+        <Pic src={ART.pillar} x={cx} y={cy} w={o.w * px * 1.5} h={o.h * px * 1.5} turn={wide ? -90 : 0} />
       </View>
     );
   if (o.kind === 'planter') {
-    const n = Math.max(2, Math.round((o.w * o.h) / 1.4));
+    // a stone box full of earth, with a row of bushes that hang a little over the edge
+    const long = Math.max(o.w, o.h), short = Math.min(o.w, o.h), rows = Math.max(1, Math.round(short / 1.15));
+    const n = Math.max(1, Math.round(long / 0.95)), size = Math.max(1.5, (short / rows) * 1.5) * px;
     return (
-      <View style={[box, { backgroundColor: '#9A958A', borderRadius: px * 0.35, padding: px * 0.15, boxShadow: '0 3px 4px rgba(0,0,0,0.3)' }]}>
-        <View style={{ flex: 1, backgroundColor: '#6E4F33', borderRadius: px * 0.25, overflow: 'hidden' }}>
-          {Array.from({ length: n }, (_, k) => {
-            const d = px * (0.8 + rnd(id, 3000 + i * 50 + k) * 0.6);
-            return (
-              <View
-                key={k}
-                style={{
-                  position: 'absolute',
-                  left: rnd(id, 3100 + i * 50 + k) * (o.w * px - d * 0.6) - d * 0.2,
-                  top: rnd(id, 3200 + i * 50 + k) * (o.h * px - d * 0.6) - d * 0.2,
-                  width: d,
-                  height: d,
-                  borderRadius: d,
-                  backgroundColor: k % 4 === 0 ? '#7DBA5E' : k % 2 ? '#4E8F3E' : '#5FA24E',
-                  borderWidth: 1,
-                  borderColor: 'rgba(30,60,25,0.35)',
-                }}>
-                {k % 5 === 2 ? <View style={{ position: 'absolute', left: d * 0.3, top: d * 0.3, width: d * 0.22, height: d * 0.22, borderRadius: d, backgroundColor: '#F2D24C' }} /> : null}
-              </View>
-            );
-          })}
-        </View>
+      <View style={[box, { borderRadius: px * 0.3, boxShadow: drop }]}>
+        <LinearGradient {...light} colors={['#EFEBE1', '#B9B3A6', '#8A857A']} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: px * 0.3 }} />
+        <LinearGradient {...light} colors={['#33231A', '#5E4330', '#74553C']} style={{ position: 'absolute', left: px * 0.17, top: px * 0.17, right: px * 0.17, bottom: px * 0.17, borderRadius: px * 0.2 }} />
+        {Array.from({ length: n * rows }, (_, k) => {
+          const along = (((k % n) + 0.5) / n) * long * px, side = ((Math.floor(k / n) + 0.5) / rows) * short * px;
+          const q = rnd(id, 3100 + i * 50 + k);
+          return <Pic key={k} src={ART.bushes[q < 0.5 ? 0 : q < 0.78 ? 1 : 2]} x={o.w >= o.h ? along : side} y={o.w >= o.h ? side : along} w={size * (0.86 + rnd(id, 3000 + i * 50 + k) * 0.24)} turn={wide ? -90 : 0} />;
+        })}
       </View>
     );
   }
@@ -378,33 +396,16 @@ function Thing({ o, px, id, i }: { o: Obstacle; px: number; id: string; i: numbe
     const n = Math.ceil((vertical ? o.h : o.w) / 0.8);
     // big pavement islands get paving joints and a row of trees, so they look like a real pavement
     const big = Math.min(o.w, o.h) > 1.6;
-    const tile = px * 1.2;
     const across = vertical ? o.w : o.h;
-    const treeD = Math.min(across * 0.55, 2.4) * px;
+    const treeD = Math.min(across * 0.8, 3.4) * px;
     const trees = big ? Math.floor((vertical ? o.h : o.w) / 4.5) : 0;
     return (
-      <View style={[box, { backgroundColor: '#D3CEC3', overflow: 'hidden' }]}>
-        {big &&
-          Array.from({ length: Math.ceil((o.w * px) / tile) }, (_, k) => (
-            <View key={`pv${k}`} style={{ position: 'absolute', left: k * tile, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(120,110,95,0.25)' }} />
-          ))}
-        {big &&
-          Array.from({ length: Math.ceil((o.h * px) / tile) }, (_, k) => (
-            <View key={`ph${k}`} style={{ position: 'absolute', top: k * tile, left: 0, right: 0, height: 1, backgroundColor: 'rgba(120,110,95,0.25)' }} />
-          ))}
+      <View style={[box, { backgroundColor: '#CFC9BC', boxShadow: drop }]}>
+        <Tiles src={ART.paving} w={o.w * px} h={o.h * px} tile={px * 4.2} under="#CFC9BC" />
+        <LinearGradient {...light} colors={['rgba(255,255,255,0.18)', 'rgba(6,10,20,0.12)']} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         {Array.from({ length: trees }, (_, k) => {
-          const along = ((k + 0.5) / trees) * (vertical ? o.h : o.w) * px;
-          const mid = (across * px) / 2;
-          const cx = vertical ? mid : along, cy = vertical ? along : mid;
-          return (
-            <View key={`tr${k}`} style={{ position: 'absolute', left: cx - treeD / 2, top: cy - treeD / 2, width: treeD, height: treeD }}>
-              <View style={{ position: 'absolute', left: treeD * 0.12, top: treeD * 0.14, width: treeD, height: treeD, borderRadius: treeD, backgroundColor: 'rgba(0,0,0,0.22)' }} />
-              <View style={{ width: treeD, height: treeD, borderRadius: treeD, overflow: 'hidden', backgroundColor: '#4E9A4A' }}>
-                <LinearGradient colors={['#7CC36A', '#3E7F3B']} start={{ x: 0.2, y: 0.1 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1 }} />
-                <View style={{ position: 'absolute', left: treeD * 0.18, top: treeD * 0.16, width: treeD * 0.32, height: treeD * 0.32, borderRadius: treeD, backgroundColor: 'rgba(255,255,255,0.18)' }} />
-              </View>
-            </View>
-          );
+          const along = ((k + 0.5) / trees) * (vertical ? o.h : o.w) * px, mid = (across * px) / 2;
+          return <Pic key={`tr${k}`} src={ART.trees[(k + i) % 4]} x={vertical ? mid : along} y={vertical ? along : mid} w={treeD} turn={wide ? -90 : 0} />;
         })}
         <View style={vertical ? { position: 'absolute', right: 0, top: 0, bottom: 0, width: Math.max(3, px * 0.18) } : { position: 'absolute', left: 0, right: 0, bottom: 0, height: Math.max(3, px * 0.18) }}>
           {Array.from({ length: n }, (_, k) => (
@@ -414,72 +415,40 @@ function Thing({ o, px, id, i }: { o: Obstacle; px: number; id: string; i: numbe
       </View>
     );
   }
+  const lip = Math.min(o.w, o.h) * px * 0.2;
   return (
-    <View style={[box, { boxShadow: '0 2px 3px rgba(0,0,0,0.35)' }]}>
-      <LinearGradient colors={['#A6A39C', '#7E7B74']} style={{ flex: 1 }} />
+    // a wall: a bright top stone with a darker edge below it
+    <View style={[box, { boxShadow: drop, borderRadius: 2, overflow: 'visible' }]}>
+      <LinearGradient {...light} colors={['#EDEAE1', '#B4AFA4', '#7F7A70']} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 2 }} />
+      <LinearGradient {...light} colors={['#BDB8AC', '#D6D2C7']} style={{ position: 'absolute', left: lip, top: lip, right: lip, bottom: lip, borderRadius: 1.5 }} />
     </View>
   );
 }
 
-/** A car seen from above, pointing up: shaded body, glass, roof, mirrors and lights. Exported for the menu art. */
-/** stripe: colour of the twin racing stripes (none if left out). stripes: white stripes (older callers). */
-export function CarShape({ len, wid, color, body = 'sedan', stripes = false, stripe }: { len: number; wid: number; color: string; body?: Body; stripes?: boolean; stripe?: string }) {
-  const sc = stripe ?? (stripes ? 'rgba(255,255,255,0.9)' : null);
-  const r = wid * (body === 'suv' ? 0.18 : body === 'hatch' ? 0.34 : 0.28);
-  const glass = ['#2B4660', '#16263A'] as const;
+/** The car pictures are a little bigger than the car itself, to leave room for mirrors and tyres (same numbers as in make-art.mjs). */
+const CAR_PAD = { x: 1.24, y: 1.04 };
+const carBox = (len: number, wid: number): StyleProp<ImageStyle> => ({ position: 'absolute', left: (wid * (1 - CAR_PAD.x)) / 2, top: (len * (1 - CAR_PAD.y)) / 2, width: wid * CAR_PAD.x, height: len * CAR_PAD.y });
+
+/** A car, van or lorry seen from above, pointing up. `stripe` is the colour of its racing stripes. Also used in the menus. */
+export function CarShape({ len, wid, color, body = 'sedan', stripe }: { len: number; wid: number; color: string; body?: Body | 'van' | 'truck'; stripe?: string }) {
   return (
     <View style={{ width: wid, height: len }}>
-      {/* shadow on the ground */}
-      <View style={{ position: 'absolute', left: wid * 0.1, top: len * 0.05, width: wid, height: len, borderRadius: r, backgroundColor: 'rgba(0,0,0,0.3)' }} />
-      {/* mirrors */}
-      <View style={{ position: 'absolute', left: -wid * 0.09, top: len * 0.3, width: wid * 0.14, height: len * 0.05, borderRadius: 3, backgroundColor: color }} />
-      <View style={{ position: 'absolute', right: -wid * 0.09, top: len * 0.3, width: wid * 0.14, height: len * 0.05, borderRadius: 3, backgroundColor: color }} />
-      <View style={{ position: 'absolute', left: 0, top: 0, width: wid, height: len, borderRadius: r, overflow: 'hidden', backgroundColor: color }}>
-        <LinearGradient colors={['rgba(255,255,255,0.35)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.25)']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        {sc ? (
-          <>
-            <View style={{ position: 'absolute', left: wid * 0.34, top: 0, bottom: 0, width: wid * 0.1, backgroundColor: sc }} />
-            <View style={{ position: 'absolute', right: wid * 0.34, top: 0, bottom: 0, width: wid * 0.1, backgroundColor: sc }} />
-          </>
-        ) : null}
-        {/* windscreen */}
-        <LinearGradient colors={glass} style={{ position: 'absolute', left: wid * 0.1, right: wid * 0.1, top: len * (body === 'pickup' ? 0.2 : 0.22), height: len * 0.15, borderTopLeftRadius: wid * 0.18, borderTopRightRadius: wid * 0.18, borderRadius: wid * 0.06 }} />
-        <View style={{ position: 'absolute', left: wid * 0.22, top: len * 0.235, width: wid * 0.14, height: len * 0.1, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', transform: [{ skewX: '-20deg' }] }} />
-        {body === 'pickup' ? (
-          // a cab, then an open load bed
-          <>
-            <View style={{ position: 'absolute', left: wid * 0.12, right: wid * 0.12, top: len * 0.37, height: len * 0.14, borderRadius: wid * 0.08, backgroundColor: 'rgba(0,0,0,0.08)' }} />
-            <View style={{ position: 'absolute', left: wid * 0.1, right: wid * 0.1, top: len * 0.55, bottom: len * 0.06, borderRadius: wid * 0.06, backgroundColor: 'rgba(0,0,0,0.28)', borderWidth: Math.max(1, wid * 0.05), borderColor: 'rgba(0,0,0,0.2)' }} />
-          </>
-        ) : (
-          <>
-            {/* roof */}
-            <View style={{ position: 'absolute', left: wid * 0.13, right: wid * 0.13, top: len * 0.38, height: len * (body === 'suv' ? 0.36 : 0.3), borderRadius: wid * 0.12, backgroundColor: 'rgba(255,255,255,0.14)' }}>
-              {body === 'suv' ? (
-                <>
-                  <View style={{ position: 'absolute', left: wid * 0.04, top: '8%', bottom: '8%', width: 2, backgroundColor: 'rgba(0,0,0,0.35)' }} />
-                  <View style={{ position: 'absolute', right: wid * 0.04, top: '8%', bottom: '8%', width: 2, backgroundColor: 'rgba(0,0,0,0.35)' }} />
-                </>
-              ) : null}
-              {body === 'taxi' ? <View style={{ position: 'absolute', left: '25%', right: '25%', top: '35%', height: len * 0.06, borderRadius: 2, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#333' }} /> : null}
-            </View>
-            {/* rear window */}
-            <LinearGradient colors={glass} style={{ position: 'absolute', left: wid * 0.14, right: wid * 0.14, top: len * (body === 'suv' ? 0.75 : body === 'hatch' ? 0.72 : 0.7), height: len * 0.1, borderRadius: wid * 0.06 }} />
-          </>
-        )}
-        {/* lights */}
-        <View style={{ position: 'absolute', left: wid * 0.07, top: 1, width: wid * 0.22, height: len * 0.04, borderRadius: 3, backgroundColor: '#FFF6C8' }} />
-        <View style={{ position: 'absolute', right: wid * 0.07, top: 1, width: wid * 0.22, height: len * 0.04, borderRadius: 3, backgroundColor: '#FFF6C8' }} />
-        <View style={{ position: 'absolute', left: wid * 0.07, bottom: 1, width: wid * 0.22, height: len * 0.035, borderRadius: 3, backgroundColor: '#C93228' }} />
-        <View style={{ position: 'absolute', right: wid * 0.07, bottom: 1, width: wid * 0.22, height: len * 0.035, borderRadius: 3, backgroundColor: '#C93228' }} />
-      </View>
+      <Image source={CAR_ART[carKey(body, color, stripe)]} fadeDuration={0} style={carBox(len, wid)} />
+    </View>
+  );
+}
+/** The car's soft shadow. Draw it under the car, moved away from the sun. */
+export function CarShadow({ len, wid, kind }: { len: number; wid: number; kind: Body | 'van' | 'truck' }) {
+  return (
+    <View style={{ width: wid, height: len }}>
+      <Image source={CAR_ART[`shadow-${kind === 'taxi' ? 'sedan' : kind}`]} fadeDuration={0} style={carBox(len, wid)} />
     </View>
   );
 }
 
 /* ---------------- your car ---------------- */
 /** Your car: moved and turned by shared values; the front wheels steer, lights react, sparks fly on a scratch. */
-function PlayerCar({ lot, px, car, skin }: { lot: Lot; px: number; car: CarValues; skin: Skin }) {
+function PlayerCar({ lot, px, car, skin, wide }: { lot: Lot; px: number; car: CarValues; skin: Skin; wide: boolean }) {
   const V = VEHICLES[lot.vehicle];
   const len = V.len * px, wid = V.wid * px;
   const big = lot.vehicle === 'truck' || lot.vehicle === 'van';
@@ -491,51 +460,39 @@ function PlayerCar({ lot, px, car, skin }: { lot: Lot; px: number; car: CarValue
   const brake = useAnimatedStyle(() => ({ opacity: Math.max(car.brake.value, 0.15) }));
   const rev = useAnimatedStyle(() => ({ opacity: car.reverse.value }));
   const tw = wid * 0.2, tl = len * (big ? 0.11 : 0.16); // tyre size
-  const beam = len * 0.55;
+  const beam = Math.min(len * 0.95, px * 4.4), kind = lot.vehicle === 'truck' || lot.vehicle === 'van' ? lot.vehicle : skin.body;
+  const sun = shade(wide, px * 0.24);
+  // the shadow turns with the car but always falls to the same side
+  const shadow = useAnimatedStyle(() => ({
+    transform: [{ translateX: car.x.value * px - wid / 2 + sun.x }, { translateY: car.y.value * px - len / 2 + sun.y }, { rotate: `${car.h.value}rad` }],
+  }));
   return (
+    <>
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: wid, height: len }, shadow]}>
+      <CarShadow len={len} wid={wid} kind={kind} />
+    </Animated.View>
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: wid, height: len }, body]}>
       {/* headlight beams on the ground ahead */}
-      <LinearGradient colors={['rgba(255,244,190,0.45)', 'rgba(255,244,190,0)']} style={{ position: 'absolute', left: wid * 0.02, top: -beam, width: wid * 0.34, height: beam, borderTopLeftRadius: wid * 0.3, borderTopRightRadius: wid * 0.3 }} start={{ x: 0, y: 1 }} end={{ x: 0, y: 0 }} />
-      <LinearGradient colors={['rgba(255,244,190,0.45)', 'rgba(255,244,190,0)']} style={{ position: 'absolute', right: wid * 0.02, top: -beam, width: wid * 0.34, height: beam, borderTopLeftRadius: wid * 0.3, borderTopRightRadius: wid * 0.3 }} start={{ x: 0, y: 1 }} end={{ x: 0, y: 0 }} />
+      <Pic src={ART.beam} x={wid * 0.12} y={-beam * 0.46} w={beam * 0.72} h={beam} turn={-4} />
+      <Pic src={ART.beam} x={wid * 0.88} y={-beam * 0.46} w={beam * 0.72} h={beam} turn={4} />
       {/* brake glow and reversing lights behind */}
-      <Animated.View style={[{ position: 'absolute', left: -wid * 0.05, right: -wid * 0.05, bottom: -len * 0.08, height: len * 0.14, borderRadius: wid, backgroundColor: 'rgba(255,40,30,0.55)', boxShadow: '0 0 10px rgba(255,40,30,0.9)' }, brake]} />
-      <Animated.View style={[{ position: 'absolute', left: wid * 0.1, right: wid * 0.1, bottom: -len * 0.28, height: len * 0.3, borderBottomLeftRadius: wid, borderBottomRightRadius: wid, backgroundColor: 'rgba(255,255,255,0.35)' }, rev]} />
+      <Animated.View style={[{ position: 'absolute', left: 0, top: len }, brake]}>
+        <Pic src={ART.red} x={wid * 0.14} y={0} w={wid * 0.85} h={wid * 0.7} />
+        <Pic src={ART.red} x={wid * 0.86} y={0} w={wid * 0.85} h={wid * 0.7} />
+      </Animated.View>
+      <Animated.View style={[{ position: 'absolute', left: 0, top: len }, rev]}>
+        <Pic src={ART.white} x={wid * 0.5} y={wid * 0.35} w={wid * 1.3} h={wid * 1.2} />
+      </Animated.View>
       {/* tyres peek out at the corners; the front pair steers */}
       <Animated.View style={[{ position: 'absolute', left: -tw * 0.3, top: len * 0.13, width: tw, height: tl, borderRadius: 3, backgroundColor: '#15181B' }, wheel]} />
       <Animated.View style={[{ position: 'absolute', right: -tw * 0.3, top: len * 0.13, width: tw, height: tl, borderRadius: 3, backgroundColor: '#15181B' }, wheel]} />
       <View style={{ position: 'absolute', left: -tw * 0.3, bottom: len * 0.11, width: tw, height: tl, borderRadius: 3, backgroundColor: '#15181B' }} />
       <View style={{ position: 'absolute', right: -tw * 0.3, bottom: len * 0.11, width: tw, height: tl, borderRadius: 3, backgroundColor: '#15181B' }} />
-      {big ? <Lorry len={len} wid={wid} van={lot.vehicle === 'van'} color={skin.color} /> : <CarShape len={len} wid={wid} color={skin.color} body={skin.body} stripe={skin.stripe} />}
+      <CarShape len={len} wid={wid} color={skin.color} body={kind} stripe={kind === 'truck' ? undefined : skin.stripe} />
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: wid, height: len, borderRadius: wid * 0.28, backgroundColor: '#FFFFFF' }, flash]} />
       <Sparks wid={wid} len={len} flash={car.flash} />
     </Animated.View>
-  );
-}
-
-/** A van or lorry from above: a red cab in front and a white cargo box with a stripe behind. */
-function Lorry({ len, wid, van, color }: { len: number; wid: number; van: boolean; color: string }) {
-  const cab = len * (van ? 0.34 : 0.24);
-  return (
-    <View style={{ width: wid, height: len }}>
-      <View style={{ position: 'absolute', left: wid * 0.12, top: len * 0.06, width: wid, height: len, borderRadius: wid * 0.15, backgroundColor: 'rgba(0,0,0,0.3)' }} />
-      <View style={{ position: 'absolute', left: -wid * 0.08, top: cab * 0.55, width: wid * 0.12, height: len * 0.035, borderRadius: 2, backgroundColor: '#2C3239' }} />
-      <View style={{ position: 'absolute', right: -wid * 0.08, top: cab * 0.55, width: wid * 0.12, height: len * 0.035, borderRadius: 2, backgroundColor: '#2C3239' }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: cab + wid * 0.2, borderRadius: wid * 0.22, backgroundColor: color, overflow: 'hidden' }}>
-        <LinearGradient colors={['rgba(255,255,255,0.35)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.25)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <LinearGradient colors={['#2B4660', '#16263A']} style={{ position: 'absolute', left: wid * 0.1, right: wid * 0.1, top: cab * 0.25, height: cab * 0.32, borderRadius: wid * 0.08 }} />
-        <View style={{ position: 'absolute', left: wid * 0.07, top: 1, width: wid * 0.22, height: len * 0.03, borderRadius: 3, backgroundColor: '#FFF6C8' }} />
-        <View style={{ position: 'absolute', right: wid * 0.07, top: 1, width: wid * 0.22, height: len * 0.03, borderRadius: 3, backgroundColor: '#FFF6C8' }} />
-      </View>
-      <View style={{ position: 'absolute', left: wid * 0.02, right: wid * 0.02, top: cab + wid * 0.05, bottom: 0, borderRadius: wid * 0.07, overflow: 'hidden', borderWidth: 1.5, borderColor: '#BDB9AF' }}>
-        <LinearGradient colors={['#FFFFFF', '#E4E1D8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        {Array.from({ length: van ? 3 : 6 }, (_, k) => (
-          <View key={k} style={{ position: 'absolute', left: 3, right: 3, top: `${((k + 1) * 100) / (van ? 4 : 7)}%`, height: 1, backgroundColor: 'rgba(0,0,0,0.12)' }} />
-        ))}
-        <View style={{ position: 'absolute', left: wid * 0.4, width: wid * 0.16, top: 0, bottom: 0, backgroundColor: color, opacity: 0.85 }} />
-        <View style={{ position: 'absolute', left: wid * 0.07, bottom: 1, width: wid * 0.2, height: len * 0.025, borderRadius: 2, backgroundColor: '#C93228' }} />
-        <View style={{ position: 'absolute', right: wid * 0.07, bottom: 1, width: wid * 0.2, height: len * 0.025, borderRadius: 2, backgroundColor: '#C93228' }} />
-      </View>
-    </View>
+    </>
   );
 }
 

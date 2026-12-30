@@ -41,3 +41,20 @@ test('next star car and its progress', () => {
   assert.equal(g.nextStarCar(1800), null);
   assert.equal(g.skinById('nope').id, 'red');
 });
+
+test('art: every car the game can show has its picture', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { carKey, LOCKED, TAXI } = await import('../src/carKey.ts');
+  const { PAINTS } = await import('../src/theme.ts');
+  const list = readFileSync(new URL('../src/carArt.ts', import.meta.url), 'utf8');
+  const has = (key) => assert.ok(list.includes(`'${key}':`) && existsSync(new URL(`../assets/cars/${key}.webp`, import.meta.url)), `no picture for ${key}: run npm run art`);
+  for (const s of g.SKINS) {
+    has(carKey(s.body, s.color, s.stripe));
+    has(carKey(s.body, LOCKED));
+    has(carKey('van', s.color, s.stripe));
+    has(carKey('truck', s.color));
+  }
+  for (const b of ['hatch', 'sedan', 'suv', 'pickup']) for (const p of PAINTS) has(carKey(b, p));
+  has(carKey('taxi', TAXI));
+  for (const k of ['hatch', 'sedan', 'suv', 'pickup', 'van', 'truck']) has(`shadow-${k}`);
+});

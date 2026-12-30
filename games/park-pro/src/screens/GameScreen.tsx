@@ -8,6 +8,7 @@ import { groundHeight } from '../components/Backdrop';
 import { FloatingStick, Pedals, Steering, TouchHub } from '../components/Controls';
 import { Confetti } from '../components/Confetti';
 import { boardMetres, CarShape, LotBoard, type CarValues } from '../components/LotBoard';
+import { LOCKED } from '../carKey';
 import { MEDALS, MEDAL_COLORS, nextStarCar, SKINS, skinById, TROPHIES, trophyState, trophyValue, type Skin } from '../garage';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn } from '../components/ui';
 import { specOf, dailyIndex, dailyLot, dailyPlan, HOLD, robotPilot, LEVELS, levelFor, newDrive, planFor, routeProgress, STEP, starsFor, step, stickToDrive, timeFor, tracePlan, VEHICLES, type Drive, type Lot, type Twist } from '../engine/park';
@@ -329,23 +330,25 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
     </View>
   );
   const left = limit ? Math.max(0, limit - time) : 0;
+  // smaller numbers on narrow phones, so nothing wraps onto a second line
+  const small = width < 385 && !wide, num1 = [styles.infoText, small && { fontSize: 14 }];
   const info = (
-    <View style={styles.info}>
+    <View style={[styles.info, small && { gap: 6, paddingLeft: 10 }]}>
       {limit ? (
-        <Text style={[styles.infoText, left < 10 && { color: C.bad }]} accessibilityLabel={`${Math.ceil(left)} seconds left`}>
+        <Text numberOfLines={1} style={[num1, left < 10 && { color: C.bad }]} accessibilityLabel={`${Math.ceil(left)} seconds left`}>
           ⏱ {fmt(Math.ceil(left))} <Text style={styles.par}>left</Text>
         </Text>
       ) : (
-        <Text style={styles.infoText} accessibilityLabel={`Time ${Math.floor(time)} seconds, three stars within ${lot.par}`}>
+        <Text numberOfLines={wide ? 2 : 1} style={num1} accessibilityLabel={`Time ${Math.floor(time)} seconds, three stars within ${lot.par}`}>
           ⏱ {fmt(time)} <Text style={styles.par}>/ ★★★ {fmt(lot.par)}</Text>
         </Text>
       )}
-      <Text style={styles.infoText} accessibilityLabel={`${scratches} scratches`}>
+      <Text numberOfLines={wide ? 2 : 1} style={num1} accessibilityLabel={`${scratches} scratches`}>
         💥 {scratches}
         {lot.maxScratches ? <Text style={styles.par}> / {lot.maxScratches}</Text> : null}
       </Text>
       {lot.coins.length ? (
-        <Text style={styles.infoText} accessibilityLabel={`${coinsTaken.filter(Boolean).length} of ${lot.coins.length} coins`}>
+        <Text numberOfLines={wide ? 2 : 1} style={num1} accessibilityLabel={`${coinsTaken.filter(Boolean).length} of ${lot.coins.length} coins`}>
           ⭐ {coinsTaken.filter(Boolean).length}
           <Text style={styles.par}>/{lot.coins.length}</Text>
         </Text>
@@ -518,7 +521,7 @@ function NextCar({ reward }: { reward: Reward }) {
   return (
     <View style={styles.next}>
       <View style={{ transform: [{ rotate: '90deg' }], width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
-        <CarShape len={32} wid={17} color="#2A2F36" body={next.skin.body} />
+        <CarShape len={32} wid={17} color={LOCKED} body={next.skin.body} />
       </View>
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={styles.nextText}>

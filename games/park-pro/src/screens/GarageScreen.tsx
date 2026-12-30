@@ -1,10 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { CarShape } from '../components/LotBoard';
+import { CarShadow, CarShape, SPOTLIGHT } from '../components/LotBoard';
 import { Btn, IconBtn, Screen, T, TurnBtn, useWide } from '../components/ui';
 import { MEDAL_COLORS, MEDALS, needText, SKINS, skinById, TROPHIES, trophyState, trophyValue, type Skin } from '../garage';
+import { LOCKED } from '../carKey';
 import { play, vibrate } from '../sound';
 import { openCars, selectCar, totalStars, useSave } from '../store';
 import { C, FONT } from '../theme';
@@ -21,12 +22,16 @@ function Showroom({ skin, open }: { skin: Skin; open: boolean }) {
     <View style={styles.show}>
       <LinearGradient colors={['#253049', '#0E1320']} style={StyleSheet.absoluteFill} />
       {/* spotlight from above and the lit floor */}
-      <LinearGradient colors={['rgba(255,236,170,0.35)', 'rgba(255,236,170,0)']} style={styles.beam} />
-      <View style={styles.floor} />
-      <View style={styles.floorGlow} />
-      <Animated.View style={[styles.table, turn]}>
-        <View style={styles.tableRing} />
-        <CarShape len={118} wid={60} color={open ? skin.color : '#39404A'} body={skin.body} stripe={open ? skin.stripe : undefined} />
+      <Image source={SPOTLIGHT} style={styles.beam} />
+      <View style={styles.table}>
+        <LinearGradient colors={['#77839B', '#3A455C', '#1D2536']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.tableRim} />
+        <LinearGradient colors={['#4A566E', '#2B3549']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.tableTop} />
+      </View>
+      <Animated.View style={[styles.turn, turn]}>
+        <View style={{ position: 'absolute', transform: [{ scale: 1.08 }] }}>
+          <CarShadow len={118} wid={60} kind={skin.body} />
+        </View>
+        <CarShape len={118} wid={60} color={open ? skin.color : LOCKED} body={skin.body} stripe={open ? skin.stripe : undefined} />
       </Animated.View>
       {!open ? (
         <View style={styles.lockBadge}>
@@ -68,7 +73,7 @@ export function GarageScreen({ onBack }: { onBack: () => void }) {
             style={[styles.tile, { width: `${100 / perRow - 2.5}%` }, look === k.id && styles.tileLook, chosen && styles.tileChosen]}>
             <LinearGradient colors={on ? ['#2E3B57', '#18202F'] : ['#252A33', '#15181E']} style={StyleSheet.absoluteFill} />
             <View style={{ transform: [{ rotate: '90deg' }], height: 52, justifyContent: 'center' }}>
-              <CarShape len={48} wid={25} color={on ? k.color : '#3A414B'} body={k.body} stripe={on ? k.stripe : undefined} />
+              <CarShape len={48} wid={25} color={on ? k.color : LOCKED} body={k.body} stripe={on ? k.stripe : undefined} />
             </View>
             <Text numberOfLines={2} style={[styles.tileName, !on && { color: '#8A939E' }]}>
               {on ? k.name : `🔒 ${needText(k)}`}
@@ -153,11 +158,11 @@ const styles = StyleSheet.create({
   sub: { fontFamily: FONT.semi, fontSize: 13, color: C.soft },
   section: { fontFamily: FONT.bold, fontSize: 18, color: C.ink },
   show: { height: 210, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 18px rgba(10,20,35,0.35)' },
-  beam: { position: 'absolute', top: -40, width: 260, height: 260, borderRadius: 130, opacity: 0.8 },
-  floor: { position: 'absolute', bottom: 18, width: 230, height: 60, borderRadius: 115, backgroundColor: 'rgba(255,255,255,0.06)' },
-  floorGlow: { position: 'absolute', top: 40, width: 170, height: 150, borderRadius: 85, backgroundColor: 'rgba(255,230,160,0.08)', boxShadow: '0 0 40px rgba(255,220,140,0.25)' },
-  table: { width: 150, height: 150, alignItems: 'center', justifyContent: 'center' },
-  tableRing: { position: 'absolute', width: 150, height: 150, borderRadius: 75, borderWidth: 2, borderColor: 'rgba(255,212,90,0.35)', backgroundColor: 'rgba(255,255,255,0.04)' },
+  beam: { position: 'absolute', width: 360, height: 300, top: -45, opacity: 0.4 },
+  table: { position: 'absolute', width: 168, height: 168, borderRadius: 84, boxShadow: '0 10px 24px rgba(0,0,0,0.55)' },
+  tableRim: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 84 },
+  tableTop: { position: 'absolute', left: 6, top: 6, right: 6, bottom: 6, borderRadius: 78, borderWidth: 1.5, borderColor: 'rgba(255,212,90,0.45)' },
+  turn: { width: 150, height: 150, alignItems: 'center', justifyContent: 'center' },
   lockBadge: { position: 'absolute', bottom: 10, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 5 },
   lockText: { fontFamily: FONT.bold, fontSize: 14, color: '#FFD45A' },
   nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 18, paddingVertical: 8, paddingHorizontal: 14 },

@@ -1,0 +1,279 @@
+{
+  "boxes": [
+    {
+      "id": "fun",
+      "short": "Crazy and fun",
+      "what": "Something new on every early level, boss levels, rewards and a reason to come back tomorrow. For apps: streaks, goals and visible progress."
+    },
+    {
+      "id": "coach",
+      "short": "Coached start",
+      "what": "The first play is a guided lesson: the player does each step, a glow or a hand shows what to touch."
+    },
+    {
+      "id": "look",
+      "short": "Realistic look",
+      "what": "Real light and shading on everything, soft shadows, nothing flat. Checked in moving frames, not only still ones."
+    },
+    {
+      "id": "screens",
+      "short": "Nothing overlaps",
+      "what": "Every screen looked at on a small and a big phone, upright and sideways: no button covers the player or text, all text is easy to read, nothing is cut off."
+    },
+    {
+      "id": "played",
+      "short": "Played in the browser",
+      "what": "A robot plays the development build after the last change: menus, first lesson, several levels, win and lose cards, settings. No errors."
+    },
+    {
+      "id": "store",
+      "short": "Store pictures",
+      "what": "New icon (all Android kinds), 8 screenshots and a banner from the finished look. No price words like \"free\" in pictures. Every sentence in PLAY_STORE.md is true."
+    },
+    {
+      "id": "notes",
+      "short": "Plan and notes",
+      "what": "The whole studio plan page reread and corrected (numbers, statuses, what is next), README table and memory updated, everything committed and pushed."
+    },
+    {
+      "id": "phone",
+      "short": "Phone test",
+      "what": "The owner played it on a real phone after the last big change and said it is fine.",
+      "owner": true
+    }
+  ],
+  "automatic": [
+    "All tests of the app",
+    "Types and lint, with no warnings",
+    "Expo doctor",
+    "The Android build",
+    "The Play Store check of all apps: names, texts, pictures, permissions, Android level, privacy page",
+    "The studio plan page: no broken code, right number of games"
+  ],
+  "apps": {
+    "liquid-sort": {
+      "title": "Sharbat Sort",
+      "folder": "liquid-sort",
+      "done": {
+        "fun": "2026-12-28",
+        "coach": "2026-12-28",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-28",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-28"
+      }
+    },
+    "gravity-room": {
+      "title": "Gravity Room",
+      "folder": "gravity-room",
+      "done": {
+        "fun": "2026-12-28",
+        "coach": "2026-12-28",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-28",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-28"
+      }
+    },
+    "chor-sipahi": {
+      "title": "Chor Sipahi",
+      "folder": "chor-sipahi",
+      "done": {
+        "fun": "2026-12-29",
+        "coach": "2026-12-29",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-29",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-29"
+      }
+    },
+    "echo-loop": {
+      "title": "Echo Loop",
+      "folder": "echo-loop",
+      "done": {
+        "fun": "2026-12-28",
+        "coach": "2026-12-28",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-28",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-29"
+      }
+    },
+    "glow-survivors": {
+      "title": "Glow Survivors",
+      "folder": "glow-survivors",
+      "done": {
+        "fun": "2026-12-29",
+        "coach": "2026-12-29",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-29",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-29"
+      }
+    },
+    "hill-rush": {
+      "title": "Hill Rush",
+      "folder": "hill-rush",
+      "done": {
+        "fun": "2026-12-29",
+        "coach": "2026-12-29",
+        "look": "2026-12-30",
+        "screens": "2026-12-30",
+        "played": "2026-12-30",
+        "store": "2026-12-30",
+        "notes": "2026-12-30",
+        "phone": "2026-12-30"
+      }
+    },
+    "lexicon-run": {
+      "title": "Lexicon Run",
+      "folder": "lexicon-run",
+      "done": {
+        "fun": "2026-12-28",
+        "coach": "2026-12-28",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-28",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-29"
+      }
+    },
+    "alibi": {
+      "title": "Alibi",
+      "folder": "alibi",
+      "done": {
+        "fun": "2026-12-28",
+        "coach": "2026-12-28",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-28",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-29"
+      }
+    },
+    "quiltwork": {
+      "title": "Quiltwork",
+      "folder": "quiltwork",
+      "done": {
+        "fun": "2026-12-28",
+        "coach": "2026-12-28",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-28",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-28"
+      }
+    },
+    "marblewood": {
+      "title": "Marblewood",
+      "folder": "marblewood",
+      "done": {
+        "fun": "2026-12-28",
+        "coach": "2026-12-28",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-28",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-28"
+      }
+    },
+    "park-pro": {
+      "title": "Park Pro",
+      "folder": "park-pro",
+      "done": {
+        "fun": "2026-12-28",
+        "coach": "2026-12-28",
+        "look": "2026-12-30",
+        "screens": "2026-12-30",
+        "played": "2026-12-30",
+        "store": "2026-12-30",
+        "notes": "2026-12-30",
+        "phone": ""
+      }
+    },
+    "leapline": {
+      "title": "Leapline",
+      "folder": "leapline",
+      "done": {
+        "fun": "2026-12-28",
+        "coach": "2026-12-28",
+        "look": "",
+        "screens": "",
+        "played": "2026-12-28",
+        "store": "",
+        "notes": "2026-12-30",
+        "phone": "2026-12-28"
+      }
+    },
+    "ruin-runner": {
+      "title": "Ruin Runner",
+      "folder": "ruin-runner",
+      "done": {
+        "fun": "2026-12-29",
+        "coach": "2026-12-29",
+        "look": "2026-12-29",
+        "screens": "2026-12-29",
+        "played": "2026-12-29",
+        "store": "2026-12-29",
+        "notes": "2026-12-30",
+        "phone": "2026-12-30"
+      }
+    },
+    "snip": {
+      "title": "Snip",
+      "folder": "snip",
+      "done": {
+        "fun": "2026-12-29",
+        "coach": "2026-12-29",
+        "look": "2026-12-29",
+        "screens": "2026-12-29",
+        "played": "2026-12-29",
+        "store": "2026-12-29",
+        "notes": "2026-12-30",
+        "phone": "2026-12-30"
+      }
+    },
+    "fitoga": {
+      "title": "Fitoga",
+      "folder": "../fitness",
+      "done": {
+        "fun": "2026-12-29",
+        "coach": "2026-12-29",
+        "look": "2026-12-29",
+        "screens": "2026-12-29",
+        "played": "2026-12-29",
+        "store": "2026-12-29",
+        "notes": "2026-12-30",
+        "phone": "2026-12-30"
+      }
+    },
+    "holdfast": {
+      "title": "Holdfast",
+      "folder": "../mobile",
+      "done": {
+        "fun": "",
+        "coach": "",
+        "look": "",
+        "screens": "",
+        "played": "",
+        "store": "",
+        "notes": "",
+        "phone": ""
+      }
+    }
+  }
+}
