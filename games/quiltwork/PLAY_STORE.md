@@ -6,7 +6,7 @@ Everything needed to publish **Quiltwork** (`com.ajay84sia.quiltwork`) by **Ajay
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/quiltwork/privacy`
 - [ ] In Play Console → **Settings → Developer account**, set the **Developer name** to `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/quiltwork` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check:
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check: Look at the new pictures too: every fabric must look like real cloth and be easy to tell apart in all six sets, the seams, pins, scissors and buttons must be clear, and dragging must be smooth.
   - first open: level 1 offers "Show me how": the training quilt glows the piece and the spot, a wrong drop gets a gentle note, and it ends with "Training complete!"
   - drag pieces smoothly: the piece floats above your finger, the drop spot shows, lines about to be stitched light up
   - something new on every early level, each with its own card the first time: clear the hoop (3), a spare piece (4), ✂️ scissors (5: drop on any square, the row and column light up and get snipped, "Snip!"), shaped hoop (6), 📌 pins (7: the first stitch pops the pin, the patch stays), timed (8), ➡️ in order (9: only the first piece lifts, others say "use the first piece"), 👑 grand quilt (10, ribbon says GRAND QUILT DONE!), chunky pieces (16). Double and triple stitches cheer
@@ -73,7 +73,7 @@ No internet needed and no sign-up. Your progress stays on your phone. Cosy music
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (7, 9:16) | `screenshots/01-home.png` … `07-levels.png` (upload in this order) |
+| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-levels.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: block puzzle, puzzle, casual, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

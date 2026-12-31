@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Cloth, Patch } from '../components/Patch';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Cloth, HoopBox, Patch } from '../components/Patch';
 import { IconBtn, Screen, TurnBtn } from '../components/ui';
+import { CLOTH_ART, WOOD_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { chooseFabricSet, chooseHoop, totalStars, useSave } from '../store';
 import { C, FABRIC_SETS, FONT, HOOPS } from '../theme';
@@ -84,7 +85,10 @@ export function BasketScreen({ onBack }: { onBack: () => void }) {
             () => chooseHoop(i),
             () => setLook({ set: save.fabricSet, hoop: i }),
             <View style={[styles.ring, { backgroundColor: x.wood, boxShadow: `0 3px 0 ${x.woodDark}` }]}>
-              <View style={[styles.ringIn, { backgroundColor: x.cloth, borderColor: x.clothLine }]} />
+              <Image source={WOOD_ART[i]} style={styles.ringWood} />
+              <View style={styles.ringIn}>
+                <Image source={CLOTH_ART[i]} style={{ width: 36, height: 36 }} />
+              </View>
             </View>,
           ),
         )}
@@ -95,13 +99,13 @@ export function BasketScreen({ onBack }: { onBack: () => void }) {
   const cell = wide ? 30 : 40;
   const preview = (
     <View style={styles.previewWrap}>
-      <View style={{ padding: 10, borderRadius: 22, backgroundColor: h.wood, boxShadow: `0 4px 0 ${h.woodDark}` }}>
+      <HoopBox hoop={hoop} frame={12}>
         {SAMPLE.map((r, ri) => (
           <View key={ri} style={{ flexDirection: 'row' }}>
             {r.map((v, ci) => (v ? <Patch key={ci} size={cell} fabric={v} set={set} button={ri === 1 && ci === 3} /> : <Cloth key={ci} size={cell} hoop={hoop} />))}
           </View>
         ))}
-      </View>
+      </HoopBox>
       <Text style={styles.previewText}>{look ? '👀 Preview · collect more stars to open it' : `${FABRIC_SETS[set].name} fabrics · ${h.name} hoop`}</Text>
     </View>
   );
@@ -144,7 +148,8 @@ const styles = StyleSheet.create({
   pic: { height: 54, alignItems: 'center', justifyContent: 'center' },
   swatches: { width: 72, flexDirection: 'row', flexWrap: 'wrap' },
   ring: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  ringIn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1 },
+  ringWood: { position: 'absolute', left: 0, top: 0, width: 50, height: 50, borderRadius: 25 },
+  ringIn: { width: 34, height: 34, borderRadius: 17, overflow: 'hidden' },
   name: { fontFamily: FONT.bold, fontSize: 13, color: C.ink },
   tag: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   tagOn: { backgroundColor: C.accent },

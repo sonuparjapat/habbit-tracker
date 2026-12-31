@@ -1,60 +1,21 @@
-import { memo } from 'react';
-import { Text, View } from 'react-native';
+import { memo, type ReactNode } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 import { SCISSORS, SHAPE } from '../engine/quilt';
+import { CLOTH_ART, FABRIC_ART, PIC, WOOD_ART } from '../pictures';
 import { useFabricSet, useHoop } from '../store';
-import { FABRIC_SETS, HOOPS } from '../theme';
+import { HOOPS } from '../theme';
 
-/** One square of fabric: a coloured patch with a stitched (dashed) edge and a little print dot. */
+/** One padded square of fabric with sewn edges; `button` sews a button on it. */
 export const Patch = memo(function Patch({ size, fabric, button = false, faded = false, set }: { size: number; fabric: number; button?: boolean; faded?: boolean; set?: number }) {
   const chosen = useFabricSet();
-  const fabrics = (FABRIC_SETS[set ?? chosen] ?? FABRIC_SETS[0]).fabrics;
-  const f = fabrics[fabric] ?? fabrics[1];
-  const inset = Math.max(2, size * 0.1);
+  const fabrics = FABRIC_ART[set ?? chosen] ?? FABRIC_ART[0];
   return (
-    <View style={{ width: size, height: size, padding: 1.5, opacity: faded ? 0.45 : 1 }}>
-      <View style={{ flex: 1, borderRadius: size * 0.16, backgroundColor: f.main, boxShadow: `0 ${Math.max(1, size * 0.05)}px 0 ${f.stitch}` }}>
-        {size >= 14 ? (
-          <View
-            style={{ position: 'absolute', left: inset, top: inset, right: inset, bottom: inset, borderRadius: size * 0.1, borderWidth: size >= 28 ? 1.5 : 1, borderStyle: 'dashed', borderColor: f.dot }}
-          />
-        ) : null}
-        {button ? <Button size={size} /> : size >= 20 ? <View style={{ position: 'absolute', left: size * 0.28, top: size * 0.28, width: size * 0.12, height: size * 0.12, borderRadius: size, backgroundColor: f.dot }} /> : null}
-      </View>
+    <View style={{ width: size, height: size, opacity: faded ? 0.45 : 1 }}>
+      <Image source={fabrics[fabric] || fabrics[1]} style={{ width: size, height: size }} />
+      {button ? <Image source={PIC.button} style={{ position: 'absolute', left: size * 0.1, top: size * 0.1, width: size * 0.8, height: size * 0.8 }} /> : null}
     </View>
   );
 });
-
-/** A sewing button (four holes) sitting on a patch: collect them all to finish a level. */
-function Button({ size }: { size: number }) {
-  const d = size * 0.56;
-  const hole = Math.max(2, d * 0.16);
-  return (
-    <View
-      style={{
-        position: 'absolute',
-        left: (size - 3 - d) / 2,
-        top: (size - 3 - d) / 2,
-        width: d,
-        height: d,
-        borderRadius: d / 2,
-        backgroundColor: '#FFF7E3',
-        borderWidth: Math.max(1, d * 0.07),
-        borderColor: '#C79A4B',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxShadow: '0 1px 2px rgba(0,0,0,0.25)',
-      }}>
-      <View style={{ flexDirection: 'row', gap: hole * 0.7 }}>
-        <View style={{ width: hole, height: hole, borderRadius: hole, backgroundColor: '#B8873A' }} />
-        <View style={{ width: hole, height: hole, borderRadius: hole, backgroundColor: '#B8873A' }} />
-      </View>
-      <View style={{ flexDirection: 'row', gap: hole * 0.7, marginTop: hole * 0.7 }}>
-        <View style={{ width: hole, height: hole, borderRadius: hole, backgroundColor: '#B8873A' }} />
-        <View style={{ width: hole, height: hole, borderRadius: hole, backgroundColor: '#B8873A' }} />
-      </View>
-    </View>
-  );
-}
 
 /** A whole piece drawn at a cell size (used in the tray and while dragging). */
 export function PieceView({ id, size, fabric, faded, set }: { id: string; size: number; fabric: number; faded?: boolean; set?: number }) {
@@ -74,23 +35,15 @@ export function PieceView({ id, size, fabric, faded, set }: { id: string; size: 
 
 /** The scissors piece: a gold badge. Drop it on any square and it snips that row and column. */
 export function Scissors({ size, faded }: { size: number; faded?: boolean }) {
-  const d = size * 1.25;
-  return (
-    <View style={{ width: d, height: d, margin: -size * 0.125, borderRadius: d / 2, backgroundColor: '#F2B52E', alignItems: 'center', justifyContent: 'center', opacity: faded ? 0.45 : 1, boxShadow: `0 ${Math.max(2, size * 0.08)}px 0 #A8740F`, borderWidth: 2, borderColor: '#FFF2C8' }}>
-      <Text style={{ fontSize: size * 0.72, lineHeight: size * 0.95 }} allowFontScaling={false}>
-        ✂️
-      </Text>
-    </View>
-  );
+  const d = size * 1.4;
+  return <Image source={PIC.scissors} accessibilityLabel="Scissors" style={{ width: d, height: d, margin: -size * 0.2, opacity: faded ? 0.45 : 1 }} />;
 }
 
 /** A pin through a patch: it survives one stitch, then the pin pops out. */
 export function Pin({ size }: { size: number }) {
-  const head = Math.max(6, size * 0.3);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', right: size * 0.08, top: size * 0.06, width: head, height: head * 1.9, alignItems: 'center' }}>
-      <View style={{ position: 'absolute', top: head * 0.6, width: Math.max(1.5, size * 0.05), height: head * 1.3, backgroundColor: '#C9CED6', transform: [{ rotate: '25deg' }] }} />
-      <View style={{ width: head, height: head, borderRadius: head / 2, backgroundColor: '#D62F4B', borderWidth: 1.5, borderColor: '#FFFFFF', boxShadow: '0 1px 2px rgba(0,0,0,0.35)' }} />
+    <View pointerEvents="none" style={{ position: 'absolute', right: -size * 0.04, top: -size * 0.06 }}>
+      <Image source={PIC.pin} style={{ width: size * 0.62, height: size * 0.744 }} />
     </View>
   );
 }
@@ -98,10 +51,30 @@ export function Pin({ size }: { size: number }) {
 /** An empty square of linen inside the hoop. */
 export const Cloth = memo(function Cloth({ size, hoop }: { size: number; hoop?: number }) {
   const chosen = useHoop();
-  const h = HOOPS[hoop ?? chosen] ?? HOOPS[0];
+  return <Image source={CLOTH_ART[hoop ?? chosen] ?? CLOTH_ART[0]} style={{ width: size, height: size }} />;
+});
+
+/** The wooden hoop around the linen, with brass screws. Used by the game, the menu and the basket. */
+export function HoopBox({ hoop, frame, children }: { hoop: number; frame: number; children: ReactNode }) {
+  const h = HOOPS[hoop] ?? HOOPS[0];
+  const round = frame * 2.2;
+  const screw = Math.max(9, frame * 0.8);
+  const near = frame * 0.5;
   return (
-    <View style={{ width: size, height: size, padding: 1.5 }}>
-      <View style={{ flex: 1, borderRadius: size * 0.14, backgroundColor: h.cloth, borderWidth: 1, borderColor: h.clothLine }} />
+    <View style={{ alignSelf: 'center', padding: frame, borderRadius: round, backgroundColor: h.wood, boxShadow: `0 5px 0 ${h.woodDark}, 0 14px 24px rgba(60,30,10,0.35)` }}>
+      <Image source={WOOD_ART[hoop] ?? WOOD_ART[0]} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', borderRadius: round }]} resizeMode="cover" />
+      <View style={[StyleSheet.absoluteFill, { borderRadius: round, boxShadow: 'inset 1px 2px 2px rgba(255,255,255,0.5), inset -1px -2px 4px rgba(0,0,0,0.35)' }]} />
+      {[
+        { left: near, top: near },
+        { right: near, top: near },
+        { left: near, bottom: near },
+        { right: near, bottom: near },
+      ].map((place, i) => (
+        <Image key={i} source={PIC.screw} style={[{ position: 'absolute', width: screw, height: screw }, place]} />
+      ))}
+      {/* the linen lies a little lower than the wood */}
+      <View style={{ position: 'absolute', left: frame - 2, top: frame - 2, right: frame - 2, bottom: frame - 2, borderRadius: 8, backgroundColor: h.clothLine, boxShadow: '0 0 3px rgba(40,16,4,0.7)' }} />
+      {children}
     </View>
   );
-});
+}

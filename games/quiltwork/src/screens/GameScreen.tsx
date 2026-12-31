@@ -613,8 +613,9 @@ export function GameScreen({ mode, onBack, onLevel, onLevels, onTraining }: Prop
             <PieceView id={pieces[dragK]!} size={cell} fabric={fabrics[dragK]} />
           </RNAnimated.View>
         ) : null}
-        {card ? <Overlay>{card}</Overlay> : null}
       </View>
+      {/* outside the padded box, so the dark layer reaches every edge of the screen */}
+      {card ? <Overlay>{card}</Overlay> : null}
     </Screen>
   );
 }

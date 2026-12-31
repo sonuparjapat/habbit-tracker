@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
 import { useHoop } from '../store';
-import { C, HOOPS } from '../theme';
-import { Cloth, Patch } from './Patch';
+import { C } from '../theme';
+import { Cloth, HoopBox, Patch } from './Patch';
 
 const H = 4;
 // the starting quilt: each row has a few patches with gaps to fill
@@ -34,7 +34,7 @@ function step(s: State): State {
  */
 export function DemoHoop({ cell }: { cell: number }) {
   const still = useReducedMotion();
-  const h = HOOPS[useHoop()] ?? HOOPS[0];
+  const hoop = useHoop();
   const [{ rows, glow }, setS] = useState<State>(() => ({ rows: START.map((r) => [...r]), glow: -1, n: 0 }));
   useEffect(() => {
     if (still) return;
@@ -42,25 +42,26 @@ export function DemoHoop({ cell }: { cell: number }) {
     return () => clearInterval(id);
   }, [still]);
 
-  const frame = Math.round(cell * 0.3);
   return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignSelf: 'center', padding: frame, borderRadius: frame * 2.2, backgroundColor: h.wood, boxShadow: `0 5px 0 ${h.woodDark}, 0 12px 22px rgba(70,40,20,0.25), inset 0 0 0 3px rgba(255,255,255,0.2)` }}>
-      {rows.map((r, ri) => (
-        <View key={ri} style={{ flexDirection: 'row' }}>
-          {r.map((v, ci) => (
-            <View key={ci}>
-              {v > 0 ? (
-                <Animated.View entering={still ? undefined : ZoomIn.duration(200)}>
-                  <Patch size={cell} fabric={v} button={ri === 1 && ci === 3} />
-                </Animated.View>
-              ) : (
-                <Cloth size={cell} />
-              )}
-              {glow === ri ? <View style={{ position: 'absolute', left: 1, top: 1, right: 1, bottom: 1, borderRadius: cell * 0.16, backgroundColor: 'rgba(255,250,220,0.5)', borderWidth: 2, borderColor: C.glow }} /> : null}
-            </View>
-          ))}
-        </View>
-      ))}
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignSelf: 'center' }}>
+      <HoopBox hoop={hoop} frame={Math.round(cell * 0.3)}>
+        {rows.map((r, ri) => (
+          <View key={ri} style={{ flexDirection: 'row' }}>
+            {r.map((v, ci) => (
+              <View key={ci}>
+                {v > 0 ? (
+                  <Animated.View entering={still ? undefined : ZoomIn.duration(200)}>
+                    <Patch size={cell} fabric={v} button={ri === 1 && ci === 3} />
+                  </Animated.View>
+                ) : (
+                  <Cloth size={cell} />
+                )}
+                {glow === ri ? <View style={{ position: 'absolute', left: 1, top: 1, right: 1, bottom: 1, borderRadius: cell * 0.16, backgroundColor: 'rgba(255,250,220,0.5)', borderWidth: 2, borderColor: C.glow }} /> : null}
+              </View>
+            ))}
+          </View>
+        ))}
+      </HoopBox>
     </View>
   );
 }

@@ -1,0 +1,62 @@
+{
+  "title": "Quiltwork",
+  "slides": [
+    [
+      "01-home",
+      "Fit. Stitch.<br>Relax.",
+      "A cosy fabric block puzzle",
+      "#7a1c4a",
+      "#ff8ab8"
+    ],
+    [
+      "02-sew",
+      "Real fabric,<br>real stitches",
+      "Fill rows and columns to sew them",
+      "#7a4a10",
+      "#ffb84d"
+    ],
+    [
+      "03-pins",
+      "New twists<br>all the time",
+      "Pins, scissors and chunky pieces",
+      "#0e4a6a",
+      "#5ad0ff"
+    ],
+    [
+      "04-boss",
+      "Grand Quilts",
+      "A big challenge every 10th level",
+      "#3a1c6a",
+      "#b26cff"
+    ],
+    [
+      "05-endless",
+      "Endless quilt",
+      "How high can you score?",
+      "#1d5640",
+      "#5ac08a"
+    ],
+    [
+      "06-basket",
+      "Your sewing<br>basket",
+      "6 fabric sets and 6 hoops to open",
+      "#6a5208",
+      "#ffd24a"
+    ],
+    [
+      "07-win",
+      "Three stars!",
+      "Finish neatly to earn them all",
+      "#7a2a1c",
+      "#ff8a5a"
+    ],
+    [
+      "08-levels",
+      "600 levels",
+      "And a new daily quilt every day",
+      "#1c3a6a",
+      "#6aa8ff"
+    ]
+  ],
+  "banner": "<style>.b{position:absolute;left:52px;top:112px;width:500px;font-weight:700;line-height:.94;font-size:100px;letter-spacing:-2px;color:#4a2038;text-shadow:0 3px 0 rgba(255,255,255,.35)}.b i{font-style:normal;color:#c8407a}.s{position:absolute;left:46px;top:226px;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.78);max-width:380px;font-weight:600;font-size:29px;line-height:1.18;color:#4a2038}</style><div class=b>Quilt<i>work</i></div><div class=s>Fit the fabric pieces and sew the quilt</div>"
+}

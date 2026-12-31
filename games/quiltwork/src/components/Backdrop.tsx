@@ -1,11 +1,11 @@
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FABRIC } from '../theme';
-import { Bob, Box, Drift, hash, Sway, Tri } from './scene';
+import { LOOSE_ART, PIC } from '../pictures';
+import { Bob, Drift, Sway } from './scene';
 
 /**
  * A cosy sewing room.
- * - Always: a shelf along the bottom with rolled fabric bolts and thread spools (faint behind game screens).
+ * - Always: a painted shelf along the bottom with a sewing machine, fabric rolls, thread and buttons.
  * - Home screen held upright only: fabric bunting swaying under the top buttons and a few sewing buttons
  *   drifting in the empty band above the title. Nothing ever moves behind the hoop, text or a button.
  */
@@ -16,56 +16,30 @@ export function Backdrop({ home }: { home: boolean }) {
   const top0 = insets.top + 70; // below the top buttons
   const band = h * 0.09;
   const shelfH = shelfHeight(w, h, home);
-  const wood = '#8A5A33';
-  const flags = Math.ceil(w / 34);
+  const picH = Math.max(w / 6, shelfH * 1.12); // only the tallest rolls reach the top of the picture
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {sky ? (
         <>
           {/* bunting: a string with little fabric flags */}
-          <View style={{ position: 'absolute', left: 0, top: top0, width: w, height: 2, backgroundColor: '#C9A27A', opacity: 0.7 }} />
-          {Array.from({ length: flags }, (_, i) => (
-            <Sway key={i} deg={5} ms={2600 + (i % 3) * 400} style={{ left: i * 34 + 6, top: top0 + 1, transformOrigin: 'top' }}>
-              <Tri x={0} y={0} w={22} h={20} color={FABRIC[1 + (i % 8)].main} down />
-            </Sway>
-          ))}
+          <Sway deg={1} ms={4200} style={{ left: 0, top: top0 - 4, width: w, height: w * 0.0764 }}>
+            <Image source={PIC.flags} style={{ width: w, height: w * 0.0764 }} />
+          </Sway>
           {[0, 1, 2].map((i) => (
             <Drift key={i} from={-30} to={w + 30} y={top0 + 30 + band * (0.15 + i * 0.3)} ms={26000 + i * 7000} offset={i * 0.37}>
               <Bob amp={4} ms={2200 + i * 500} style={{ left: 0, top: 0 }}>
-                <SewButton size={12 + i * 3} color={FABRIC[[5, 3, 7][i]].dot} />
+                <Image source={LOOSE_ART[i]} style={{ width: 20 + i * 3, height: 20 + i * 3 }} />
               </Bob>
             </Drift>
           ))}
         </>
       ) : null}
 
-      {/* the shelf along the bottom: fabric bolts and spools of thread */}
+      {/* the shelf along the bottom: the picture keeps its shape and is cut off at the sides */}
       {shelfH > 0 ? (
-      <View style={{ position: 'absolute', left: 0, top: h - shelfH, width: w, height: shelfH, opacity: home ? 0.32 : 0.18 }}>
-        <Box x={0} y={shelfH - 8} w={w} h={8} color={wood} />
-        {Array.from({ length: Math.ceil(w / 44) + 1 }, (_, i) => {
-          const spool = i % 4 === 3;
-          const x = i * 44 + hash(i) * 8;
-          const f = FABRIC[1 + Math.floor(hash(i * 2.1) * 8)];
-          if (spool) {
-            const sh = shelfH * 0.45;
-            return (
-              <View key={i}>
-                <Box x={x + 6} y={shelfH - 8 - sh} w={26} h={6} r={2} color={wood} />
-                <Box x={x + 9} y={shelfH - 8 - sh + 6} w={20} h={sh - 12} color={f.main} />
-                <Box x={x + 6} y={shelfH - 14} w={26} h={6} r={2} color={wood} />
-              </View>
-            );
-          }
-          const bh = shelfH * (0.55 + hash(i * 3.7) * 0.35);
-          return (
-            <View key={i}>
-              <Box x={x} y={shelfH - 8 - bh} w={38} h={bh} r={8} color={f.main} />
-              <Box x={x + 4} y={shelfH - 8 - bh + 6} w={30} h={3} r={2} color={f.dot} />
-            </View>
-          );
-        })}
-      </View>
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: picH, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+          <Image source={PIC.shelf} style={{ width: picH * 6, height: picH }} />
+        </View>
       ) : null}
     </View>
   );
@@ -75,18 +49,4 @@ export function Backdrop({ home }: { home: boolean }) {
 export function shelfHeight(w: number, h: number, home: boolean) {
   if (!home && w > h) return 0; // sideways game screens use every pixel of height
   return Math.round(Math.min(h * (h > w ? 0.1 : 0.12), 90) * (home ? 1 : 0.6));
-}
-
-/** A little four-hole sewing button. */
-function SewButton({ size, color }: { size: number; color: string }) {
-  const hole = size * 0.18;
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center', opacity: 0.85 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: hole * 2.8, gap: hole * 0.8 }}>
-        {[0, 1, 2, 3].map((k) => (
-          <View key={k} style={{ width: hole, height: hole, borderRadius: hole, backgroundColor: 'rgba(0,0,0,0.35)' }} />
-        ))}
-      </View>
-    </View>
-  );
 }

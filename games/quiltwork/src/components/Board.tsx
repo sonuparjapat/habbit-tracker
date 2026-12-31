@@ -1,10 +1,11 @@
 import { forwardRef, useEffect, type ComponentRef } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import Animated, { Keyframe, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { N } from '../engine/quilt';
+import { PIC } from '../pictures';
 import { useHoop } from '../store';
-import { C, HOOPS } from '../theme';
-import { Cloth, Patch, Pin, Scissors } from './Patch';
+import { C } from '../theme';
+import { Cloth, HoopBox, Patch, Pin, Scissors } from './Patch';
 
 /** snip = the scissors are being dragged (draw scissors on the target square). */
 export type Ghost = { cells: number[]; ok: boolean; fabric: number; snip?: boolean };
@@ -40,16 +41,16 @@ type Props = {
  */
 export const Board = forwardRef<ComponentRef<typeof View>, Props>(function Board({ cells, gems, pins, cell, ghost, willClear, glow, fx }, ref) {
   const frame = frameOf(cell);
-  const h = HOOPS[useHoop()] ?? HOOPS[0];
+  const hoop = useHoop();
   const ghostSet = new Set(ghost?.cells ?? []);
   return (
-    <View style={{ padding: frame, borderRadius: frame * 2.2, backgroundColor: h.wood, boxShadow: `0 4px 0 ${h.woodDark}, 0 10px 20px rgba(70,40,20,0.22), inset 0 0 0 3px rgba(255,255,255,0.2)`, alignSelf: 'center' }}>
+    <HoopBox hoop={hoop} frame={frame}>
       <View ref={ref} collapsable={false} style={{ width: cell * N, height: cell * N }} accessibilityLabel="Quilting hoop">
         {cells.map((v, i) => {
           const r = Math.floor(i / N);
           const c = i % N;
           const pos = { position: 'absolute' as const, left: c * cell, top: r * cell };
-          if (v === -1) return <View key={i} style={[pos, { width: cell, height: cell, padding: 3 }]}><View style={{ flex: 1, borderRadius: cell * 0.3, backgroundColor: h.woodDark, opacity: 0.55 }} /></View>;
+          if (v === -1) return <Image key={i} source={PIC.hole} style={[pos, { width: cell, height: cell }]} />;
           const lit = willClear?.has(i);
           return (
             <View key={i} style={pos}>
@@ -80,7 +81,7 @@ export const Board = forwardRef<ComponentRef<typeof View>, Props>(function Board
             ))
           : null}
       </View>
-    </View>
+    </HoopBox>
   );
 });
 
