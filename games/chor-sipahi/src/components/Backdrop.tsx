@@ -15,7 +15,9 @@ export function Backdrop({ home }: { home: boolean }) {
   const sky = home && h > w && h > 740; // lower phones need the room for the title
   const top0 = insets.top + 72;
   const band = h * 0.11;
-  const base = home ? Math.min(h * (h > w ? 0.24 : 0.36), 220) : Math.min(h * 0.1, 80); // lower on game screens
+  const wide = w > h;
+  // held sideways the whole picture is shown (never cut through the middle), and faint behind a game
+  const base = wide ? w / 4.29 : home ? Math.min(h * 0.24, 220) : Math.max(w / 4.29, Math.min(h * 0.1, 80));
   const garland = Math.max(w, 420);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -38,7 +40,7 @@ export function Backdrop({ home }: { home: boolean }) {
       ) : null}
 
       {/* the fort and the village: the picture keeps its shape and is cut off at the sides */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: base, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: base, opacity: wide && !home ? 0.32 : 1, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
         <Image source={VILLAGE_ART} style={{ width: Math.max(w, base * 4.29), height: Math.max(w / 4.29, base) }} />
       </View>
     </View>

@@ -16,7 +16,9 @@ export function Backdrop({ home, lab = LABS[0] }: { home: boolean; lab?: LabThem
   const sky = home && h > w;
   const top0 = insets.top + 72;
   const band = h * 0.11;
-  const base = Math.min(h * (h > w ? 0.17 : 0.2), 150) * (home ? 1 : 0.7); // lower on game screens
+  const wide = w > h;
+  // held sideways the whole picture is shown (never cut through the middle), and faint behind a game
+  const base = wide ? w / 6.92 : Math.max(w / 6.92, Math.min(h * 0.17, 150) * (home ? 1 : 0.7));
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {Array.from({ length: Math.round(w / 24) }, (_, i) => (
@@ -37,7 +39,7 @@ export function Backdrop({ home, lab = LABS[0] }: { home: boolean; lab?: LabThem
       ) : null}
 
       {/* hills and ruined arches: the picture keeps its shape and is cut off at the sides */}
-      <View style={{ position: 'absolute', left: 0, top: h - base, width: w, height: base, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', left: 0, top: h - base, width: w, height: base, opacity: wide && !home ? 0.45 : 1, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
         <Image source={RUINS_ART[Math.max(0, LABS.indexOf(lab))]} style={{ width: Math.max(w, base * 6.92), height: Math.max(w / 6.92, base) }} />
       </View>
     </View>
