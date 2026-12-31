@@ -14,7 +14,9 @@ export function Backdrop({ home, room = 0 }: { home: boolean; room?: number }) {
   const insets = useSafeAreaInsets();
   const sky = home && h > w && h > 740; // lower phones need the room for the title
   const top0 = insets.top + 72;
-  const groundH = home ? Math.min(h * (h > w ? 0.2 : 0.3), 190) : Math.min(h * 0.12, 90); // lower on game screens
+  const wide = w > h;
+  // held sideways the whole picture is shown (never cut through the middle), and faint behind a game
+  const groundH = wide ? w / 4.29 : home ? Math.min(h * 0.2, 190) : Math.max(w / 4.29, Math.min(h * 0.12, 90));
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {sky ? (
@@ -38,7 +40,7 @@ export function Backdrop({ home, room = 0 }: { home: boolean; room?: number }) {
       ) : null}
 
       {/* what stands outside this room: the picture keeps its shape and is cut off at the sides */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: groundH, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: groundH, opacity: wide && !home ? 0.32 : 1, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
         <Image source={VIEW_ART[room] ?? VIEW_ART[0]} style={{ width: Math.max(w, groundH * 4.29), height: Math.max(w / 4.29, groundH) }} />
       </View>
     </View>
