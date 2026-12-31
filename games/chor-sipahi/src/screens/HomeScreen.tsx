@@ -1,9 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 import { Chit } from '../components/Chit';
 import { IconBtn, Screen, Split, TurnBtn } from '../components/ui';
+import { Player } from '../components/Player';
+import { FAMILY_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { todayKey, totalStars, useSave } from '../store';
 import { C, FONT, UNLOCKS } from '../theme';
@@ -44,16 +46,19 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onFamily, onSettings, on
 
   // The four chits take turns flipping face down and back, like hands shuffling them
   const [hidden, setHidden] = useState(-1);
+  const [beat, setBeat] = useState(0);
   useEffect(() => {
     let k = 0;
     const id = setInterval(() => {
       k = (k + 1) % 8;
       setHidden(k % 2 ? (k - 1) / 2 : -1);
+      if (k % 2) setBeat((b) => b + 1);
     }, 900);
     return () => clearInterval(id);
   }, []);
 
   const chitW = wide ? Math.min(64, (height - 200) / 1.6) : Math.min(78, (width - 60) / 4.4);
+  const crew = wide ? Math.min(100, height - 290) : Math.min(116, width * 0.3, (height - 600) * 0.6); // size of the three players; none on very low screens
   const hero = (
     <View style={styles.hero}>
       <Animated.View entering={FadeInDown.duration(400)} style={{ alignItems: 'center' }}>
@@ -62,6 +67,16 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onFamily, onSettings, on
         </Text>
         <Text style={styles.tag}>Raja, Mantri, Sipahi… find the Chor!</Text>
       </Animated.View>
+      {/* three players behind the chits; their faces change with every beat */}
+      {crew > 50 ? (
+        <View style={{ flexDirection: 'row', marginBottom: -14 - crew * 0.12 }} accessible accessibilityLabel="Three players with changing faces">
+          {['🐻', '🦊', '🐯'].map((who, i) => (
+            <View key={who} style={{ marginHorizontal: -crew * 0.05, marginTop: i === 1 ? 0 : crew * 0.12, zIndex: i === 1 ? 1 : 0 }}>
+              <Player who={who} face={(beat + i * 2 + (i === 1 ? 1 : 0)) % 4} size={i === 1 ? crew * 1.12 : crew} />
+            </View>
+          ))}
+        </View>
+      ) : null}
       <View style={[styles.fan, { height: chitW * 1.6 }]}>
         {([0, 1, 2, 3] as const).map((r, i) => (
           <View key={r} style={{ marginHorizontal: -chitW * 0.04, transform: [{ rotate: `${(i - 1.5) * 9}deg` }, { translateY: Math.abs(i - 1.5) * 7 }] }}>
@@ -107,7 +122,11 @@ export function HomeScreen({ onPlay, onLevels, onDaily, onFamily, onSettings, on
           onFamily();
         }}
         style={({ pressed }) => [styles.family, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-        <Text style={styles.familyIcon}>👨‍👩‍👧‍👦</Text>
+        <View style={{ flexDirection: 'row' }}>
+          {FAMILY_ART.map((art, i) => (
+            <Image key={i} source={art} style={{ width: 44, height: 44, marginLeft: i ? -20 : -6 }} />
+          ))}
+        </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.familyTitle}>Family game</Text>
           <Text style={styles.familySub}>4 real players, one phone, no screen peeking</Text>
@@ -163,7 +182,6 @@ const styles = StyleSheet.create({
   nextText: { fontFamily: FONT.semi, fontSize: 13, color: C.soft, textAlign: 'center' },
   track: { height: 8, borderRadius: 4, backgroundColor: '#F1E4D8', overflow: 'hidden' },
   family: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: 'rgba(90,40,20,0.12)', boxShadow: '0 4px 0 rgba(90,40,20,0.18)' },
-  familyIcon: { fontSize: 28 },
   familyTitle: { fontFamily: FONT.bold, fontSize: 17, color: C.ink },
   familySub: { fontFamily: FONT.body, fontSize: 12, color: C.soft },
   familyGo: { fontFamily: FONT.bold, fontSize: 28, color: C.accent },

@@ -6,7 +6,7 @@ Everything needed to publish **Chor Sipahi** (`com.ajay84sia.chorsipahi`) by **A
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/chor-sipahi/privacy`
 - [ ] Play Console → **Settings → Developer account**: the **Developer name** is `Ajay84sia Studio` (already set if the other games are up)
 - [ ] Link the game to Expo (one time): `cd games/chor-sipahi` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play tables 1 to 9 (each brings a new special round with a NEW card: double, parrot, heist, mask, two faces, upside-down, wind, lights out; table 6 and 9 are timed), 10 (hard, with the first boss), the daily table, a Family game (4 rounds) and settings. Finish a table and check the result card (podium, stars, next royal-court unlock); open **Royal court** and switch chit design and table cloth (the table and the home chits must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play tables 1 to 9 (each brings a new special round with a NEW card: double, parrot, heist, mask, two faces, upside-down, wind, lights out; table 6 and 9 are timed), 10 (hard, with the first boss), the daily table, a Family game (4 rounds) and settings. Finish a table and check the result card (podium, stars, next royal-court unlock); open **Royal court** and switch chit design and table cloth (the table and the home chits must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen. Look at the new pictures too: every player is a painted character whose own face shows the mood (calm, nervous, smug, innocent); the faces must be easy to tell apart, the two-face and mask rounds must be clear, and the game must run smoothly.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -32,7 +32,7 @@ Chor Sipahi is the chit game every Indian family knows, now on your phone.
 Four players draw secret chits: Raja (1000 points), Mantri (800), Sipahi (500) and Chor (0). The Raja announces himself and orders: "Mantri, find the Chor!" The Mantri must pick the Chor out of the other two. Guess right and the Mantri keeps 800 points. Guess wrong and the Chor steals them!
 
 🎭 PLAY THE COMPUTER
-You against three clever players. When you are the Chor, pick a face to look innocent. When you are the Mantri, read the faces: nervous? smug? Every player has its own tell, and they learn your habits too, so stay unpredictable. A detective notebook remembers every face for you.
+You against three clever players. When you are the Chor, pick a face to look innocent. When you are the Mantri, read the faces: nervous? smug? Bears, tigers, foxes and owls show it right on their own face. Every player has its own tell, and they learn your habits too, so stay unpredictable. A detective notebook remembers every face for you.
 
 🏆 500+ TABLES, TOUGHER EVERY TIME
 Every table is a match of several rounds. Finish in the top two to clear it, first place for two stars, and beat the target score for three. The players get sharper and harder to read as you climb, and the tables never run out.
@@ -66,7 +66,7 @@ Light music, chit-flip sounds and gentle vibration, and you can switch any of th
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (7, 9:16) | `screenshots/01-home.png` … `07-levels.png` (upload in this order) |
+| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-family.png` (upload in this order) |
 
 **Store settings:** Category **Card** (or **Puzzle** if Card is not offered for your account) · Tags: card game, family, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

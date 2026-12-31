@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconBtn, Screen, T } from '../components/ui';
 import { levelSpec } from '../engine/chor';
 import { TWISTS } from '../engine/twists';
+import { Player } from '../components/Player';
 import { play, vibrate } from '../sound';
 import { useSave } from '../store';
 import { C, CHIT_DESIGNS, FONT } from '../theme';
@@ -73,7 +74,13 @@ export function LevelsScreen({ onBack, onPlay }: Props) {
                     </View>
                   ) : null}
                   {/* what is special here: visible on locked tables too, so there is always something to look forward to */}
-                  {spec.boss || spec.twists[0] ? <Text style={styles.twist}>{spec.boss ? spec.boss.avatar : TWISTS[spec.twists[0]].icon}</Text> : null}
+                  {spec.boss ? (
+                    <View style={styles.boss}>
+                      <Player who={spec.boss.avatar} face={2} size={25} />
+                    </View>
+                  ) : spec.twists[0] ? (
+                    <Text style={styles.twist}>{TWISTS[spec.twists[0]].icon}</Text>
+                  ) : null}
                   {locked ? (
                     <Text style={styles.lock}>🔒</Text>
                   ) : (
@@ -106,6 +113,7 @@ const styles = StyleSheet.create({
   lock: { fontSize: 18, opacity: 0.55 },
   playTag: { fontFamily: FONT.bold, fontSize: 11, color: '#FFFFFF', letterSpacing: 1.5 },
   tagBox: { position: 'absolute', top: 3, right: 4, borderRadius: 6, paddingHorizontal: 4, zIndex: 2 },
+  boss: { position: 'absolute', top: -7, left: -6, zIndex: 2 },
   twist: { position: 'absolute', top: 3, left: 5, fontSize: 13, fontFamily: FONT.bold, color: C.ink, zIndex: 2 },
   hardTag: { backgroundColor: '#B0172F' },
   sub: { fontFamily: FONT.body, fontSize: 13, color: C.soft },

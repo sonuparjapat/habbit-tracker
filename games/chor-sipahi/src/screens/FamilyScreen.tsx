@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Alert, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Chit } from '../components/Chit';
 import { Confetti } from '../components/Confetti';
 import { Btn, IconBtn, Screen, T } from '../components/ui';
 import { CHOR, dealRoles, MANTRI, RAJA, scoreRound, seatOf, SIPAHI, type Role } from '../engine/chor';
+import { FAMILY_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { setNames, useSave } from '../store';
 import { C, FONT, ROLE_LOOK } from '../theme';
@@ -107,7 +108,7 @@ export function FamilyScreen({ onBack }: { onBack: () => void }) {
           </Text>
           {names.map((n, i) => (
             <View key={i} style={styles.nameRow}>
-              <Text style={{ fontSize: 26 }}>{['🙂', '😎', '🤠', '🥳'][i]}</Text>
+              <Image source={FAMILY_ART[i]} style={{ width: 52, height: 52 }} />
               <TextInput
                 value={n}
                 maxLength={14}
@@ -218,7 +219,7 @@ export function FamilyScreen({ onBack }: { onBack: () => void }) {
                 accessibilityLabel={`Accuse ${nm(s)}`}
                 onPress={() => accuse(s)}
                 style={({ pressed }) => [styles.accuse, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
-                <Text style={{ fontSize: 44 }}>{['🙂', '😎', '🤠', '🥳'][s]}</Text>
+                <Image source={FAMILY_ART[s]} style={{ width: 92, height: 92 }} />
                 <Text style={styles.accuseName} numberOfLines={1}>
                   {nm(s)}
                 </Text>

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Chit } from '../components/Chit';
 import { Confetti } from '../components/Confetti';
+import { Player } from '../components/Player';
 import { Btn, IconBtn, Overlay, Screen, T, useWide, TurnBtn } from '../components/ui';
 import {
   beatBoss,
@@ -34,6 +35,7 @@ import {
   type Memory,
 } from '../engine/chor';
 import { HEAD_START, TWISTS } from '../engine/twists';
+import { CARPET_ART, CROWN_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { finishDaily, finishLevel, getSave, markTwistSeen, todayKey, totalStars, useSave } from '../store';
 import { C, CLOTHS, FONT, ROLE_LOOK, UNLOCKS, type TableCloth } from '../theme';
@@ -41,6 +43,8 @@ import { C, CLOTHS, FONT, ROLE_LOOK, UNLOCKS, type TableCloth } from '../theme';
 export type Puzzle = { kind: 'level'; level: number } | { kind: 'daily' };
 type Phase = 'deal' | 'raja' | 'mantri' | 'faces' | 'guess' | 'botguess' | 'reveal' | 'end';
 
+/** The colour of the little word under each face: calm, nervous, smug, innocent. */
+const FACE_COLOR = ['#5E6E86', '#1F6FD1', '#B8541E', '#B83A78'];
 const ordinal = (n: number) => ['', '1st', '2nd', '3rd', '4th'][n] ?? `${n}th`;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -360,36 +364,46 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     const up = shown.all || (s === 0 && shown.me) || (s === rajaSeat && shown.raja) || (s === mantriSeat && shown.mantri);
     const face = facesOut ? faces[s] : null;
     const face2 = facesOut ? faces2[s] : null;
-    const hidden = phase !== 'reveal' && phase !== 'end' && (s === masked ? '🎭' : candleOut ? '❔' : null); // the mask comes off (and the candle is lit) at the reveal
+    const hide = phase === 'reveal' || phase === 'end' ? undefined : s === masked ? ('mask' as const) : candleOut ? ('dark' as const) : undefined; // the mask comes off (and the candle is lit) at the reveal
     const boss = spec.boss && s === BOSS_SEAT;
     const isAccused = accused === s && phase === 'reveal';
     const best = Math.max(...totals);
     const leader = best > 0 && totals[s] === best; // a little crown over whoever leads
-    return (
-      <View key={s} style={[styles.seat, { width: s === 0 && !wide ? 150 : seatW }, isAccused ? styles.accused : null, hintSeat === s ? styles.hinted : null]}>
-        <View style={styles.faceSlot}>
+    const portrait = (
+      <>
+        <View style={styles.portrait}>
+          {/* the face appears on the player; in a "two faces" round both stand side by side */}
+          <Animated.View key={`${face}`} entering={ZoomIn.springify()} style={{ flexDirection: 'row' }}>
+            <Player who={table.avatars[s]} face={face ?? 0} size={face2 !== null && !hide ? seatW * 0.52 : 76} hide={face !== null ? hide : undefined} />
+            {face2 !== null && !hide ? <Player who={table.avatars[s]} face={face2} size={seatW * 0.52} /> : null}
+          </Animated.View>
           {face !== null && face !== undefined ? (
-            <Animated.Text entering={ZoomIn.springify()} style={styles.face} accessibilityLabel={hidden ? `${name(s)}'s face is hidden` : `${name(s)} shows a ${FACE_NAMES[face]} face`}>
-              {hidden || FACES[face] + (face2 !== null ? FACES[face2] : '')}
-            </Animated.Text>
+            <Text style={[styles.faceTag, { backgroundColor: hide ? C.soft : FACE_COLOR[face] }]} numberOfLines={1} accessibilityLabel={hide ? `${name(s)}'s face is hidden` : `${name(s)} shows a ${FACE_NAMES[face]} face`}>
+              {hide ? 'hidden' : FACE_NAMES[face] + (face2 !== null ? ` + ${FACE_NAMES[face2]}` : '')}
+            </Text>
           ) : null}
-        </View>
-        <View style={[styles.avatarRing, s === 0 && styles.avatarMe, boss && styles.avatarBoss]}>
-          <Text style={styles.avatar}>{table.avatars[s]}</Text>
-          {leader ? <Animated.Text entering={ZoomIn.springify()} style={styles.crown}>👑</Animated.Text> : null}
+          {leader ? (
+            <Animated.View entering={ZoomIn.springify()} style={styles.crown}>
+              <Image source={CROWN_ART} style={{ width: 28, height: 28 }} />
+            </Animated.View>
+          ) : null}
         </View>
         <View style={[styles.namePlate, s === 0 && styles.namePlateMe, boss && styles.namePlateBoss]}>
           <Text style={[styles.seatName, (s === 0 || boss) && { color: '#FFFFFF' }]} numberOfLines={1}>
             {name(s)}
           </Text>
         </View>
-        {s === 0 ? (
+      </>
+    );
+    const chit = s === 0 ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Look at your chit" disabled={phase !== 'deal' || shown.me} onPress={flipMine}>
-            <Chit role={r} faceUp={up} width={72} glow={phase === 'deal' && !shown.me} />
+            <Chit role={r} faceUp={up} width={wide ? 62 : 72} glow={phase === 'deal' && !shown.me} />
           </Pressable>
         ) : (
           <Chit role={r} faceUp={up} width={Math.min(58, seatW * 0.5)} />
-        )}
+        );
+    const score = (
+      <>
         <View style={styles.scorePill}>
           <Text style={styles.total}>{totals[s]}</Text>
         </View>
@@ -400,6 +414,22 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
         ) : (
           <Text style={styles.delta}> </Text>
         )}
+      </>
+    );
+    // your own seat lies on its side when the phone is upright: face, chit, points. That saves a lot of height.
+    if (s === 0 && !wide)
+      return (
+        <View key={s} style={[styles.seat, styles.mySeat, isAccused ? styles.accused : null, hintSeat === s ? styles.hinted : null]}>
+          <View style={styles.mySide}>{portrait}</View>
+          {chit}
+          <View style={styles.mySide}>{score}</View>
+        </View>
+      );
+    return (
+      <View key={s} style={[styles.seat, { width: seatW }, isAccused ? styles.accused : null, hintSeat === s ? styles.hinted : null]}>
+        {portrait}
+        {chit}
+        {score}
       </View>
     );
   };
@@ -409,11 +439,12 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
     const fmt = (arr: number[]) => (arr.some((n) => n > 0) ? arr.map((n, f) => (n > 0 ? `${FACES[f]}×${n}` : '')).filter(Boolean).join(' ') : '–');
     return (
       <View key={s} style={styles.bookRow}>
-        <Text style={styles.bookName}>
-          {table.avatars[s]} {table.names[s]}
-        </Text>
+        <Player who={table.avatars[s]} size={58} />
+        <View style={{ flex: 1 }}>
+        <Text style={styles.bookName}>{table.names[s]}</Text>
         <Text style={T.body}>As Chor: {fmt(m[1])}</Text>
         <Text style={T.body}>As Sipahi: {fmt(m[0])}</Text>
+        </View>
       </View>
     );
   };
@@ -454,7 +485,7 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
                   pickFace(i);
                 }}
                 style={({ pressed }) => [styles.faceBtn, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
-                <Text style={{ fontSize: 34 }}>{f}</Text>
+                <Player who={table.avatars[0]} face={i} size={62} />
                 <Text style={styles.faceLabel}>{FACE_NAMES[i]}</Text>
               </Pressable>
             ))}
@@ -470,13 +501,12 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
                 accessibilityLabel={`Accuse ${name(s)}, ${s === masked || candleOut ? 'whose face is hidden' : `who shows a ${FACE_NAMES[faces[s] ?? 0]} face`}`}
                 onPress={() => accuse(s)}
                 style={({ pressed }) => [styles.accuse, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
-                <Text style={{ fontSize: 34 }}>
-                  {s === masked ? '🎭' : candleOut ? '❔' : FACES[faces[s] ?? 0] + (faces2[s] !== null ? FACES[faces2[s]!] : '')}
-                  {s === parrot ? ' 🦜' : ''}
-                </Text>
-                <Text style={styles.accuseName}>
-                  {table.avatars[s]} {name(s)}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Player who={table.avatars[s]} face={faces[s] ?? 0} size={faces2[s] !== null ? 62 : 84} hide={s === masked ? 'mask' : candleOut ? 'dark' : undefined} />
+                  {faces2[s] !== null && s !== masked && !candleOut ? <Player who={table.avatars[s]} face={faces2[s] ?? 0} size={62} /> : null}
+                  {s === parrot ? <Text style={{ fontSize: 28 }}>🦜</Text> : null}
+                </View>
+                <Text style={styles.accuseName}>{name(s)}</Text>
                 <Text style={styles.accuseCta}>Is the Chor</Text>
               </Pressable>
             ))}
@@ -553,7 +583,7 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
         <Overlay back="rgba(58,24,16,0.6)">
           <Animated.View key={card.key} entering={ZoomIn.duration(260)} style={[styles.card, { alignItems: 'center', gap: 6 }]}>
             <Text style={styles.newTag}>{card.boss ? 'BOSS TABLE' : 'NEW'}</Text>
-            <Text style={{ fontSize: 58 }}>{card.icon}</Text>
+            {card.boss ? <Player who={card.icon} face={2} size={150} /> : <Text style={{ fontSize: 58 }}>{card.icon}</Text>}
             <Text style={[T.h2, { textAlign: 'center' }]}>{card.title}</Text>
             <Text style={[T.body, { textAlign: 'center', marginBottom: 8 }]}>{card.text}</Text>
             <Btn title={card.boss ? 'Bring it on!' : 'Got it!'} onPress={() => markTwistSeen(card.key)} style={{ alignSelf: 'stretch' }} />
@@ -620,7 +650,7 @@ export function TableScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack
 function Carpet({ cloth, grow, children }: { cloth: TableCloth; grow?: boolean; children: React.ReactNode }) {
   return (
     <View style={[styles.carpet, { borderColor: cloth.border }, grow && { flexGrow: 1 }]}>
-      <LinearGradient colors={[cloth.inner, cloth.outer]} start={{ x: 0.5, y: 0.3 }} end={{ x: 0.5, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 26 }]} />
+      <Image source={CARPET_ART[CLOTHS.indexOf(cloth)]} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', borderRadius: 24 }} />
       <View pointerEvents="none" style={[styles.carpetLine, { borderColor: cloth.border }]} />
       <View pointerEvents="none" style={styles.carpetDots}>
         {Array.from({ length: 9 }, (_, k) => (
@@ -643,7 +673,7 @@ function Podium({ order, totals, avatars, name, compact }: { order: number[]; to
       <View style={styles.podium}>
         {steps.map((s, k) => (
           <Animated.View key={s} entering={FadeInDown.delay(250 + k * 120)} style={styles.podiumCol} accessible accessibilityLabel={`Place ${places[k]}: ${name(s)}, ${totals[s]} points`}>
-            <Text style={{ fontSize: (k === 1 ? 32 : 26) * (compact ? 0.7 : 1) }}>{avatars[s]}</Text>
+            <Player who={avatars[s]} size={(k === 1 ? 72 : 58) * (compact ? 0.6 : 1)} />
             <Text style={[styles.podiumName, s === 0 && { color: C.accent }]} numberOfLines={1}>
               {name(s)}
             </Text>
@@ -655,9 +685,10 @@ function Podium({ order, totals, avatars, name, compact }: { order: number[]; to
         ))}
       </View>
       <View style={styles.fourth} accessible accessibilityLabel={`Place 4: ${name(order[3])}, ${totals[order[3]]} points`}>
-        <Text style={[styles.podiumName, order[3] === 0 && { color: C.accent }]}>
-          4th · {avatars[order[3]]} {name(order[3])}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={[styles.podiumName, order[3] === 0 && { color: C.accent }]}>4th · {name(order[3])}</Text>
+          <Player who={avatars[order[3]]} face={1} size={compact ? 26 : 38} />
+        </View>
         <Text style={styles.podiumScore}>{totals[order[3]]}</Text>
       </View>
     </View>
@@ -698,7 +729,6 @@ const styles = StyleSheet.create({
   badge: { fontFamily: FONT.bold, fontSize: 14, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', color: '#FFFFFF' },
   hard: { backgroundColor: '#C2262E' },
   bossBadge: { backgroundColor: '#4B1494' },
-  avatarBoss: { borderColor: '#4B1494', boxShadow: '0 0 12px rgba(107,63,160,0.8)' },
   namePlateBoss: { backgroundColor: '#4B1494' },
   dotTw: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: '#E8C98E', alignItems: 'center', justifyContent: 'center' },
   dotTwNow: { borderColor: C.accent, transform: [{ scale: 1.15 }] },
@@ -711,10 +741,12 @@ const styles = StyleSheet.create({
   timer: { backgroundColor: '#FFFFFF', color: C.ink },
   low: { backgroundColor: '#C2262E' },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  mySeat: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  mySide: { width: 92, alignItems: 'center' },
   seat: { alignItems: 'center', paddingVertical: 6, borderRadius: 20, borderWidth: 3, borderColor: 'transparent' },
-  avatarRing: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: '#E8C98E', boxShadow: '0 2px 0 rgba(90,40,20,0.2)' },
-  avatarMe: { borderColor: C.accent },
-  crown: { position: 'absolute', top: -8, right: -12, fontSize: 17, transform: [{ rotate: '20deg' }] },
+  portrait: { height: 80, alignItems: 'center', justifyContent: 'flex-end' },
+  faceTag: { position: 'absolute', bottom: -3, fontFamily: FONT.bold, fontSize: 11, color: '#FFFFFF', borderRadius: 8, overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 1 },
+  crown: { position: 'absolute', top: -7, right: -8, transform: [{ rotate: '18deg' }] },
   namePlate: { backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1, marginTop: 4, marginBottom: 5, maxWidth: '100%' },
   namePlateMe: { backgroundColor: C.accent },
   scorePill: { backgroundColor: '#3A1810', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 1, marginTop: 6 },
@@ -729,9 +761,6 @@ const styles = StyleSheet.create({
   carpetDot: { width: 4, height: 4, borderRadius: 2, opacity: 0.5 },
   accused: { borderColor: '#C2262E', backgroundColor: 'rgba(194,38,46,0.1)' },
   hinted: { borderColor: C.gold, backgroundColor: 'rgba(242,169,0,0.18)' },
-  faceSlot: { height: 36, justifyContent: 'center' },
-  face: { fontSize: 30 },
-  avatar: { fontSize: 23 },
   seatName: { fontFamily: FONT.semi, fontSize: 13, color: C.ink },
   total: { fontFamily: FONT.bold, fontSize: 14, color: '#FFE7A8' },
   delta: { fontFamily: FONT.bold, fontSize: 15, height: 20, marginTop: 2 },
@@ -764,6 +793,6 @@ const styles = StyleSheet.create({
   rankRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: '#F1DFCB' },
   rankName: { fontFamily: FONT.semi, fontSize: 17, color: C.ink },
   rankScore: { fontFamily: FONT.bold, fontSize: 17, color: C.ink },
-  bookRow: { paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F1DFCB' },
+  bookRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F1DFCB' },
   bookName: { fontFamily: FONT.bold, fontSize: 17, color: C.ink },
 });

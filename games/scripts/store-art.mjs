@@ -14,7 +14,7 @@ const cfg = JSON.parse(readFileSync(path.join(out, 'slides.json'), 'utf8'));
 const png = (f) => `data:image/png;base64,${readFileSync(f).toString('base64')}`;
 const ICON = png(path.join(root, 'assets/icon.png'));
 const font = '<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap" rel="stylesheet">';
-const page = (body, w, h) => `<!doctype html><html><head>${font}<style>*{margin:0}html,body{width:${w}px;height:${h}px;overflow:hidden;font-family:Fredoka,sans-serif;color:#fff}</style></head><body>${body}</body></html>`;
+const page = (body, w, h) => `<!doctype html><html><head><meta charset="utf-8">${font}<style>*{margin:0}html,body{width:${w}px;height:${h}px;overflow:hidden;font-family:Fredoka,sans-serif;color:#fff}</style></head><body>${body}</body></html>`;
 const PORT = 9391;
 const proc = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=' + PORT, `--user-data-dir=${path.join(os.tmpdir(), 'store-' + Date.now())}`, '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 let targets = [];
@@ -51,7 +51,7 @@ h1{font-weight:700;font-size:92px;line-height:1.02;letter-spacing:-1px}p{max-wid
 .phone{position:absolute;right:70px;top:50%;width:1080px;margin-top:-262px;border-radius:70px;padding:18px;background:linear-gradient(160deg,#3a3470,#14112e);box-shadow:0 0 0 2px rgba(255,255,255,.2) inset,0 50px 120px rgba(0,0,0,.5)}.phone img{display:block;width:100%;border-radius:54px}</style>
 <div class="head">${brand}<h1>${title}</h1><p>${sub}</p></div><div class="phone"><img src="${png(path.join(raw, name + '.png'))}"></div>`, 1920, 1080);
 mkdirSync(path.join(out, 'screenshots'), { recursive: true });
-for (const [i, s] of cfg.slides.entries()) await render((cfg.wide ? wide : tall)(s), cfg.wide ? 1920 : 1080, cfg.wide ? 1080 : 1920, path.join(out, 'screenshots', `${String(i + 1).padStart(2, '0')}-${s[0]}.png`));
+for (const [i, s] of cfg.slides.entries()) await render((cfg.wide ? wide : tall)(s), cfg.wide ? 1920 : 1080, cfg.wide ? 1080 : 1920, path.join(out, 'screenshots', `${String(i + 1).padStart(2, '0')}-${s[0].replace(/^\d+-/, '')}.png`));
 await render(page(`<style>body{background:url(${png(path.join(out, 'feature-base.png'))}) 0 0/1024px 500px}</style>${cfg.banner}`, 1024, 500), 1024, 500, path.join(out, 'feature-graphic-1024x500.png'));
 ws.close();
 proc.kill();

@@ -1,7 +1,7 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Chit } from '../components/Chit';
 import { IconBtn, Screen } from '../components/ui';
+import { CARPET_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { chooseChits, chooseCloth, itemOpen, totalStars, useSave } from '../store';
 import { C, CHIT_DESIGNS, CLOTHS, FONT } from '../theme';
@@ -57,7 +57,7 @@ export function CourtScreen({ onBack }: { onBack: () => void }) {
             save.cloth === i,
             () => chooseCloth(i),
             <View style={[styles.swatch, { borderColor: c.border }]}>
-              <LinearGradient colors={[c.inner, c.outer]} style={StyleSheet.absoluteFill} />
+              <Image source={CARPET_ART[i]} style={{ position: 'absolute', width: 64, height: 86, top: -15 }} />
               <View style={[styles.swLine, { borderColor: c.border }]} />
               <View style={[styles.swDot, { backgroundColor: c.dots }]} />
             </View>,
@@ -70,7 +70,9 @@ export function CourtScreen({ onBack }: { onBack: () => void }) {
   // the preview: all four chits on the chosen cloth, one face down in the chosen design
   const preview = (
     <View style={[styles.preview, { borderColor: cloth.border }]}>
-      <LinearGradient colors={[cloth.inner, cloth.outer]} style={[StyleSheet.absoluteFill, { borderRadius: 22 }]} />
+      <View style={StyleSheet.absoluteFill}>
+        <Image source={CARPET_ART[CLOTHS.indexOf(cloth)]} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+      </View>
       {([0, 1, 2, 3] as const).map((r) => (
         <Chit key={r} role={r} faceUp={r !== 3} width={wide ? 50 : 58} />
       ))}
@@ -125,5 +127,5 @@ const styles = StyleSheet.create({
   swatch: { width: 64, height: 56, borderRadius: 14, overflow: 'hidden', borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   swLine: { position: 'absolute', left: 4, right: 4, top: 4, bottom: 4, borderRadius: 9, borderWidth: 1.5, borderStyle: 'dashed', opacity: 0.5 },
   swDot: { width: 10, height: 10, borderRadius: 5, opacity: 0.7 },
-  preview: { flexDirection: 'row', justifyContent: 'center', gap: 10, padding: 18, borderRadius: 26, borderWidth: 3, alignSelf: 'center' },
+  preview: { overflow: 'hidden', flexDirection: 'row', justifyContent: 'center', gap: 10, padding: 18, borderRadius: 26, borderWidth: 3, alignSelf: 'center' },
 });

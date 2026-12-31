@@ -1,0 +1,62 @@
+{
+  "title": "Chor Sipahi",
+  "slides": [
+    [
+      "01-home",
+      "Raja, Mantri,<br>Chor, Sipahi",
+      "The classic chit game, full of life",
+      "#7a1f10",
+      "#ff8a4d"
+    ],
+    [
+      "02-guess",
+      "Read their faces.<br>Find the Chor!",
+      "Nervous? Smug? Everyone has a tell",
+      "#5a1450",
+      "#d85cc0"
+    ],
+    [
+      "03-reveal",
+      "Bluff them all",
+      "Be the Chor and steal the 800",
+      "#7a1c2a",
+      "#ff6f6f"
+    ],
+    [
+      "04-end",
+      "Win the table",
+      "Finish high for three stars",
+      "#7a4a08",
+      "#ffc23a"
+    ],
+    [
+      "05-boss",
+      "Boss tables",
+      "Every 10th table a boss sits down",
+      "#2c1258",
+      "#8a5cff"
+    ],
+    [
+      "06-faces",
+      "What face<br>will you show?",
+      "The players learn your habits",
+      "#0e4a44",
+      "#2fd4a8"
+    ],
+    [
+      "07-court",
+      "Build your<br>royal court",
+      "Chits and table cloths to open",
+      "#123a7a",
+      "#3da9ff"
+    ],
+    [
+      "08-family",
+      "Family<br>game night",
+      "4 real people, one phone",
+      "#1c4a24",
+      "#6fd05a"
+    ]
+  ],
+  "banner": "<style>.b{position:absolute;left:52px;top:104px;width:500px;font-weight:700;line-height:.94;font-size:92px;letter-spacing:-2px;color:#5a1408;text-shadow:0 3px 0 rgba(255,255,255,.35)}.b i{font-style:normal;color:#c0301c}.s{position:absolute;left:46px;top:300px;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.78);max-width:380px;font-weight:600;font-size:29px;line-height:1.18;color:#5a1408}</style><div class=b>Chor<br><i>Sipahi</i></div><div class=s>Read the faces.<br>Find the thief!</div>"
+}
