@@ -1,0 +1,62 @@
+{
+  "title": "Sharbat Sort",
+  "slides": [
+    [
+      "01-home",
+      "Pour. Sort.<br>Refresh!",
+      "A colourful sharbat stall",
+      "#7a1c3a",
+      "#ff7a8a"
+    ],
+    [
+      "02-pour",
+      "One flavour<br>in every glass",
+      "Tap a glass, then tap another",
+      "#7a4a10",
+      "#ffb84d"
+    ],
+    [
+      "03-twist",
+      "New twists<br>all the time",
+      "Locks, ice and speed rounds",
+      "#0e4a6a",
+      "#5ad0ff"
+    ],
+    [
+      "04-mystery",
+      "What is hidden<br>below?",
+      "Pour to find the mystery layers",
+      "#3a1c6a",
+      "#b26cff"
+    ],
+    [
+      "05-boss",
+      "Royal Feast",
+      "A big challenge every 10th level",
+      "#6a5208",
+      "#ffd24a"
+    ],
+    [
+      "06-stall",
+      "Your own stall",
+      "Glasses and themes to open",
+      "#1d5640",
+      "#5ac08a"
+    ],
+    [
+      "07-win",
+      "Three stars!",
+      "Use fewer pours to earn them all",
+      "#7a2a1c",
+      "#ff8a5a"
+    ],
+    [
+      "08-levels",
+      "500+ levels",
+      "And a new daily sharbat every day",
+      "#1c3a6a",
+      "#6aa8ff"
+    ]
+  ],
+  "banner": "<style>.b{position:absolute;left:52px;top:104px;width:500px;font-weight:700;line-height:.94;font-size:96px;letter-spacing:-2px;color:#4a1024;text-shadow:0 3px 0 rgba(255,255,255,.35)}.b i{font-style:normal;color:#d8385a}.s{position:absolute;left:46px;top:300px;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.78);max-width:380px;font-weight:600;font-size:29px;line-height:1.18;color:#4a1024}</style><div class=b>Sharbat<br><i>Sort</i></div><div class=s>Pour the colours until every glass is one flavour</div>"
+}

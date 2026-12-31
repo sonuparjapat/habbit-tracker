@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Glass } from '../components/Glass';
 import { Stall } from '../components/Stall';
+import { AWNING_ART, SCENE_ART } from '../pictures';
 import { IconBtn, Screen } from '../components/ui';
 import { play, vibrate } from '../sound';
 import { chooseGlass, chooseTheme, itemOpen, totalStars, useSave } from '../store';
@@ -61,12 +62,8 @@ export function StallScreen({ onBack }: { onBack: () => void }) {
             () => chooseTheme(i),
             <View style={styles.swatch}>
               <LinearGradient colors={[t.top, t.bottom]} style={StyleSheet.absoluteFill} />
-              <View style={[styles.swAwning, { backgroundColor: t.awning }]}>
-                {[1, 3, 5].map((k) => (
-                  <View key={k} style={[styles.swStripe, { left: k * 10 }]} />
-                ))}
-              </View>
-              <View style={styles.swCounter} />
+              <Image source={SCENE_ART[i]} style={styles.swStreet} />
+              <Image source={AWNING_ART[i]} style={styles.swAwning} />
             </View>,
           ),
         )}
@@ -124,7 +121,6 @@ const styles = StyleSheet.create({
   tagLocked: { backgroundColor: '#F1E4D8' },
   tagText: { fontFamily: FONT.bold, fontSize: 12, color: C.ink },
   swatch: { width: 70, height: 70, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(120,85,60,0.2)', marginBottom: 6 },
-  swAwning: { height: 16, overflow: 'hidden' },
-  swStripe: { position: 'absolute', top: 0, bottom: 0, width: 10, backgroundColor: 'rgba(255,255,255,0.9)' },
-  swCounter: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 14, backgroundColor: '#A86A3C' },
+  swStreet: { position: 'absolute', left: -60, bottom: 0, width: 47 * 4.29, height: 47 },
+  swAwning: { position: 'absolute', left: 0, top: 0, width: 24 * 25, height: 24 },
 });

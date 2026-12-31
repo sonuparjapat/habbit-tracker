@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
   board: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 18 },
   row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' },
   notice: { textAlign: 'center', minHeight: 44, marginBottom: 8 },
-  tools: { flexDirection: 'row', justifyContent: 'center', gap: 22 },
+  tools: { flexDirection: 'row', alignSelf: 'center', gap: 22, backgroundColor: 'rgba(255,250,242,0.94)', borderRadius: 26, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 6, boxShadow: '0 3px 10px rgba(90,50,20,0.18)' },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 20, paddingTop: 0, width: '100%', maxWidth: 380, alignItems: 'stretch', overflow: 'hidden', boxShadow: '0 16px 36px rgba(59,36,20,0.35)' },
   cardShort: { maxWidth: 440, padding: 14, paddingTop: 0 },
   ribbon: { marginHorizontal: -20, paddingVertical: 14, alignItems: 'center', overflow: 'hidden' },

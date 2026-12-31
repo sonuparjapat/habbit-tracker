@@ -6,7 +6,7 @@ Everything needed to publish **Sharbat Sort** (`com.ajay84sia.sharbatsort`) by *
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/sharbat-sort/privacy`
 - [ ] In Play Console → **Settings → Developer account**, set the **Developer name** to `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/liquid-sort` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play about 10 levels, the daily puzzle and settings. Play levels 3–10: each brings a NEW card (mystery, lock, ice, timer, move limit, Royal Feast); check that a locked glass opens when its flavour is served and the ice count goes down with each move. Finish a level and check the win card shows your stars and the next stall unlock; open **My stall** and switch glass and theme (the menu and levels must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and play about 10 levels, the daily puzzle and settings. Look at the new pictures too: the glasses, coloured drinks, ice, locks and lemon slices must look real and every flavour must be easy to tell apart on all five stalls, pouring must be smooth. Play levels 3–10: each brings a NEW card (mystery, lock, ice, timer, move limit, Royal Feast); check that a locked glass opens when its flavour is served and the ice count goes down with each move. Finish a level and check the win card shows your stars and the next stall unlock; open **My stall** and switch glass and theme (the menu and levels must change with it). Tap the phone-icon button to turn the game sideways and back, in the menu and in the middle of a level: everything must fit and nothing may restart. With auto-rotate on, tilting the phone must NOT turn the screen.
 - [ ] Play Store build: `npx eas-cli@latest build -p android --profile production` → download the `.aab`
 
 ## 2. Create app
@@ -66,7 +66,7 @@ Calm music, satisfying pours and gentle vibration, and you can switch any of the
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (6, 9:16) | `screenshots/01-home.png` … `06-levels.png` (upload in this order) |
+| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-levels.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: puzzle, casual, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 
