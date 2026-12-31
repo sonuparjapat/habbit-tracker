@@ -1,0 +1,62 @@
+{
+  "title": "Marblewood",
+  "slides": [
+    [
+      "01-home",
+      "Tilt. Roll.<br>Find the way.",
+      "A wooden maze in your hands",
+      "#1d5640",
+      "#5ac08a"
+    ],
+    [
+      "02-maze",
+      "Grand Mazes",
+      "Gems, boost pads and holes at once",
+      "#7a4a10",
+      "#ffb84d"
+    ],
+    [
+      "03-keys",
+      "Find the key,<br>open the door",
+      "Something new in every early maze",
+      "#7a2a1c",
+      "#ff8a5a"
+    ],
+    [
+      "04-dark",
+      "Lights out!",
+      "You only see near the marble",
+      "#101830",
+      "#4a6ad0"
+    ],
+    [
+      "05-ice",
+      "Slide on ice",
+      "Brake early!",
+      "#0e4a6a",
+      "#5ad0ff"
+    ],
+    [
+      "06-bag",
+      "Your marble bag",
+      "8 marbles and 5 boards to open",
+      "#3a1c6a",
+      "#b26cff"
+    ],
+    [
+      "07-win",
+      "Beat the clock",
+      "Three stars for a fast, clean roll",
+      "#6a5208",
+      "#ffd24a"
+    ],
+    [
+      "08-levels",
+      "600 mazes",
+      "And a new daily maze every day",
+      "#1c4a24",
+      "#8ad05a"
+    ]
+  ],
+  "banner": "<style>.b{position:absolute;left:52px;top:104px;width:500px;font-weight:700;line-height:.94;font-size:100px;letter-spacing:-2px;color:#3a2410;text-shadow:0 3px 0 rgba(255,255,255,.35)}.b i{font-style:normal;color:#2f7d5b}.s{position:absolute;left:46px;top:300px;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.78);max-width:380px;font-weight:600;font-size:29px;line-height:1.18;color:#3a2410}</style><div class=b>Marble<br><i>wood</i></div><div class=s>Tilt your phone and roll through the maze</div>"
+}

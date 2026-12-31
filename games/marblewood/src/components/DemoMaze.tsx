@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { THING } from '../pictures';
 import { useBoard, useMarble } from '../store';
-import { BOARDS, C } from '../theme';
-import { MarbleBall } from './MazeBoard';
+import { BOARDS } from '../theme';
+import { MarbleBall, Thing, Walls, WoodBox } from './MazeBoard';
 
 // a 4×4 maze: the marble's route through the cell centres, and the walls that make the route
 const PATH = [
@@ -17,13 +18,16 @@ const PATH = [
 // cumulative distance along the route, so the marble rolls at a steady speed
 const DIST = PATH.reduce<number[]>((acc, p, i) => (i === 0 ? [0] : [...acc, acc[i - 1] + Math.hypot(p[0] - PATH[i - 1][0], p[1] - PATH[i - 1][1])]), []);
 const TOTAL = DIST[DIST.length - 1];
-// walls as [x1, y1, x2, y2] in cells
-const WALLS = [
-  [0, 1, 2, 1],
-  [1, 2, 4, 2],
-  [3, 0, 3, 2],
-  [1, 3, 3, 3],
-];
+const MAZE = {
+  walls: [
+    { x1: 0, y1: 1, x2: 2, y2: 1 },
+    { x1: 1, y1: 2, x2: 4, y2: 2 },
+    { x1: 3, y1: 0, x2: 3, y2: 2 },
+    { x1: 1, y1: 3, x2: 3, y2: 3 },
+  ],
+  keys: [],
+};
+const NO_KEYS: boolean[] = [];
 
 /**
  * The home screen's live maze: the chosen marble rolls along the route, drops into the cup,
@@ -31,7 +35,7 @@ const WALLS = [
  */
 export function DemoMaze({ cell }: { cell: number }) {
   const still = useReducedMotion();
-  const b = BOARDS[useBoard()] ?? BOARDS[0];
+  const board = useBoard();
   const marble = useMarble();
   const p = useSharedValue(still ? 0 : 0);
   useEffect(() => {
@@ -49,26 +53,21 @@ export function DemoMaze({ cell }: { cell: number }) {
     const x = PATH[i - 1][0] + (PATH[i][0] - PATH[i - 1][0]) * f;
     const y = PATH[i - 1][1] + (PATH[i][1] - PATH[i - 1][1]) * f;
     const sink = p.get() > 1 ? 1 - (p.get() - 1) / 0.12 : 1; // drops into the cup
-    return { transform: [{ translateX: x * cell - d / 2 }, { translateY: y * cell - d / 2 }, { scale: Math.max(0, sink) }, { rotate: `${at * 140}deg` }] };
+    return { transform: [{ translateX: x * cell - d / 2 }, { translateY: y * cell - d / 2 }, { scale: Math.max(0, sink) }] };
   });
-  const t = Math.max(3, cell * 0.12);
-  const cup = cell * 0.7;
+  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.min(1, p.get()) * TOTAL * 140}deg` }] }));
   return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignSelf: 'center', padding: 10, borderRadius: 16, backgroundColor: b.frame, boxShadow: `0 5px 0 ${b.frameDark}, 0 12px 22px rgba(50,30,10,0.25)`, transform: [{ rotate: '-3deg' }] }}>
-      <View style={{ width: cell * 4, height: cell * 4, backgroundColor: b.floor, borderRadius: 6, overflow: 'hidden' }}>
-        {[1, 2, 3].map((y) => (
-          <View key={y} style={{ position: 'absolute', left: 0, top: y * cell, width: cell * 4, height: 1, backgroundColor: b.floorLine }} />
-        ))}
-        {/* a hole to avoid, and the goal cup */}
-        <View style={{ position: 'absolute', left: cell * 3.15, top: cell * 2.25, width: cell * 0.6, height: cell * 0.6, borderRadius: cell, backgroundColor: C.hole, borderWidth: 2, borderColor: '#B58E5C' }} />
-        <View style={{ position: 'absolute', left: cell * 3.5 - cup / 2, top: cell * 3.5 - cup / 2, width: cup, height: cup, borderRadius: cup, backgroundColor: C.accentDark, borderWidth: 3, borderColor: C.glow }} />
-        {WALLS.map(([x1, y1, x2, y2], i) => (
-          <View key={i} style={{ position: 'absolute', left: x1 * cell - t / 2, top: y1 * cell - t / 2, width: (x2 - x1) * cell + t, height: (y2 - y1) * cell + t, borderRadius: t / 2, backgroundColor: b.wall, boxShadow: '0 2px 0 rgba(0,0,0,0.25)' }} />
-        ))}
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignSelf: 'center', transform: [{ rotate: '-3deg' }] }}>
+      <WoodBox board={board} width={cell * 4} height={cell * 4} frame={13}>
+        {/* a hole to avoid, a gem and the goal cup */}
+        <Thing art={THING.hole} x={3.45} y={2.55} cell={cell} size={0.74} />
+        <Thing art={THING.gem} x={3.5} y={0.5} cell={cell} size={0.8} />
+        <Thing art={THING.cup} x={3.5} y={3.5} cell={cell} size={0.95} />
+        <Walls level={MAZE} cell={cell} keysTaken={NO_KEYS} wall={(BOARDS[board] ?? BOARDS[0]).wall} />
         <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, ball]}>
-          <MarbleBall size={d} marble={marble} />
+          <MarbleBall size={d} marble={marble} spin={spin} />
         </Animated.View>
-      </View>
+      </WoodBox>
     </View>
   );
 }

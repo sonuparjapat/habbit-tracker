@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { MarbleBall } from '../components/MazeBoard';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { MarbleBall, Thing, Walls, WoodBox } from '../components/MazeBoard';
 import { IconBtn, Screen, TurnBtn } from '../components/ui';
+import { FLOOR_ART, FRAME_ART, THING } from '../pictures';
 import { play, vibrate } from '../sound';
 import { chooseBoard, chooseMarble, totalStars, useSave } from '../store';
 import { BOARDS, C, FONT, MARBLES } from '../theme';
@@ -14,7 +15,8 @@ export function BagScreen({ onBack }: { onBack: () => void }) {
   const stars = totalStars(save);
   const [look, setLook] = useState<{ marble: number; board: number } | null>(null); // a locked one being previewed
   const marble = look?.marble ?? save.marble;
-  const b = BOARDS[look?.board ?? save.board];
+  const board = look?.board ?? save.board;
+  const b = BOARDS[board];
 
   const card = (key: string, name: string, need: number, on: boolean, choose: () => void, preview: () => void, picture: ReactNode) => {
     const open = stars >= need;
@@ -62,8 +64,10 @@ export function BagScreen({ onBack }: { onBack: () => void }) {
             () => chooseBoard(i),
             () => setLook({ marble: save.marble, board: i }),
             <View style={[styles.swatch, { backgroundColor: x.frame, boxShadow: `0 3px 0 ${x.frameDark}` }]}>
-              <View style={[styles.swatchIn, { backgroundColor: x.floor }]}>
-                <View style={{ position: 'absolute', left: 14, top: 0, width: 4, height: 22, borderRadius: 2, backgroundColor: x.wall }} />
+              <Image source={FRAME_ART[i]} style={styles.swatchFrame} />
+              <View style={styles.swatchIn}>
+                <Image source={FLOOR_ART[i]} style={{ width: 44, height: 44 }} />
+                <View style={{ position: 'absolute', left: 14, top: 0, width: 5, height: 22, borderRadius: 3, backgroundColor: x.wall, boxShadow: '2px 2px 2px rgba(40,20,5,0.4), inset 1px 0 1px rgba(255,255,255,0.5)' }} />
               </View>
             </View>,
           ),
@@ -75,17 +79,13 @@ export function BagScreen({ onBack }: { onBack: () => void }) {
   const s = wide ? 34 : 44;
   const preview = (
     <View style={styles.previewWrap}>
-      <View style={{ padding: 10, borderRadius: 16, backgroundColor: b.frame, boxShadow: `0 5px 0 ${b.frameDark}` }}>
-        <View style={{ width: s * 4, height: s * 2.4, backgroundColor: b.floor, borderRadius: 6, overflow: 'hidden' }}>
-          <View style={{ position: 'absolute', left: 0, top: s * 1.2, width: s * 4, height: 1, backgroundColor: b.floorLine }} />
-          <View style={{ position: 'absolute', left: s * 1.6, top: 0, width: 6, height: s * 1.5, borderRadius: 3, backgroundColor: b.wall }} />
-          <View style={{ position: 'absolute', left: s * 2.6, top: s * 0.9, width: s * 1.4, height: 6, borderRadius: 3, backgroundColor: b.wall }} />
-          <View style={{ position: 'absolute', left: s * 3.1, top: s * 1.4, width: s * 0.7, height: s * 0.7, borderRadius: s, backgroundColor: C.accentDark, borderWidth: 3, borderColor: C.glow }} />
-          <View style={{ position: 'absolute', left: s * 0.4, top: s * 0.7 }}>
-            <MarbleBall size={s * 0.95} marble={marble} />
-          </View>
+      <WoodBox board={board} width={s * 4} height={s * 2.4} frame={12}>
+        <Thing art={THING.cup} x={3.45} y={1.75} cell={s} size={0.95} />
+        <Walls level={PREVIEW} cell={s} keysTaken={NO_KEYS} wall={b.wall} />
+        <View style={{ position: 'absolute', left: s * 0.4, top: s * 0.7 }}>
+          <MarbleBall size={s * 0.95} marble={marble} />
         </View>
-      </View>
+      </WoodBox>
       <Text style={styles.previewText}>{look ? '👀 Preview · collect more stars to open it' : `${MARBLES[marble].name} · ${b.name} board`}</Text>
     </View>
   );
@@ -117,6 +117,10 @@ export function BagScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** Two walls for the preview board. */
+const PREVIEW = { walls: [{ x1: 1.65, y1: 0, x2: 1.65, y2: 1.4 }, { x1: 2.6, y1: 1, x2: 4, y2: 1 }], keys: [] };
+const NO_KEYS: boolean[] = [];
+
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { fontFamily: FONT.bold, fontSize: 24, color: C.ink },
@@ -127,6 +131,7 @@ const styles = StyleSheet.create({
   cardOn: { borderColor: C.accent, borderWidth: 2.5 },
   pic: { height: 54, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 56, height: 44, borderRadius: 10, padding: 6 },
+  swatchFrame: { position: 'absolute', left: 0, top: 0, width: 56, height: 44, borderRadius: 10 },
   swatchIn: { flex: 1, borderRadius: 4, overflow: 'hidden' },
   name: { fontFamily: FONT.bold, fontSize: 13, color: C.ink },
   tag: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },

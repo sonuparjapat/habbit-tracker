@@ -62,7 +62,6 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   const [starsBefore] = useState(() => totalStars(getSave())); // to celebrate what this maze opens
   const [keys, setKeys] = useState<boolean[]>(() => base.keys.map(() => false));
   const [gems, setGems] = useState<boolean[]>(() => base.gems.map(() => false));
-  const [light, setLight] = useState<number | null>(null); // lights out: the cell the marble is in (on the shown board)
   const [pop, setPop] = useState<{ text: string; k: number } | null>(null);
   const pops = useRef(0);
   const [won, setWon] = useState(false);
@@ -152,13 +151,6 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
         bx.value = wideRef.current ? p.ball.y : p.ball.x;
         by.value = wideRef.current ? p.ball.x : p.ball.y;
         scale.value = p.state === 'fell' ? Math.max(0.05, p.fallT / 0.6) : 1;
-        if (base.dark) {
-          const sx = wideRef.current ? p.ball.y : p.ball.x;
-          const sy = wideRef.current ? p.ball.x : p.ball.y;
-          const w = wideRef.current ? base.h : base.w;
-          const c = Math.floor(sy) * w + Math.floor(sx);
-          setLight((old) => (old === c ? old : c));
-        }
         if (now - lastUi > 250) {
           lastUi = now;
           setTime(p.time);
@@ -264,7 +256,7 @@ export function GameScreen({ mode, onBack, onLevel, onLevels }: Props) {
   const pad = controls === 'joystick' ? null : <Controls mode={controls} setMove={setMove} active={running} />;
   const board = (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <MazeBoard level={shown} cell={cell} bx={bx} by={by} scale={scale} keysTaken={keys} gemsTaken={gems} light={base.dark ? (light ?? (wide ? Math.floor(base.start.x) * base.h + Math.floor(base.start.y) : Math.floor(base.start.y) * base.w + Math.floor(base.start.x))) : null} trail={coachOn && tip < TIPS.length ? shown.route : null} />
+      <MazeBoard level={shown} cell={cell} bx={bx} by={by} scale={scale} keysTaken={keys} gemsTaken={gems} dark={base.dark} trail={coachOn && tip < TIPS.length ? shown.route : null} />
       {pop ? (
         <Animated.Text key={pop.k} entering={ZoomIn.springify()} exiting={FadeOut.duration(300)} pointerEvents="none" style={styles.pop}>
           {pop.text}

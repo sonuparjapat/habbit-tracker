@@ -6,7 +6,7 @@ Everything needed to publish **Marblewood** (`com.ajay84sia.marblewood`) by **Aj
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/marblewood/privacy`
 - [ ] In Play Console → **Settings → Developer account**, set the **Developer name** to `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/marblewood` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check:
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check: Look at the new pictures too: the wooden boards, round walls, holes, ice, mud, keys and the rolling glass marble must be easy to tell apart on all five boards, the light must follow the marble in lights-out mazes, and the game must run smoothly.
   - first open: level 1 is coached. Step 1 asks you to tilt (or drag), step 2 shows a glowing trail to follow, step 3 says you're nearly there. It ends with the win card
   - **Tilt**: hold the phone flat, tip it gently, and the marble rolls that way. It must feel smooth, never jumpy. Tip it the other way and it slows and turns
   - **Settings → Controls**: try Joystick (drag anywhere on the board) and Buttons (the wooden arrows). All three move the marble well
@@ -36,7 +36,7 @@ Tilt your phone, roll the marble through 600 wooden mazes. Mind the holes!
 
 **Full description:**
 ```
-Marblewood is a tricky tilt maze full of surprises. Tip your phone and a glass marble rolls across a wooden board. Guide it past the holes and into the cup.
+Marblewood is a tricky tilt maze full of surprises. Tip your phone and a shiny glass marble rolls across a real-looking wooden board. Guide it past the holes and into the cup.
 
 🌲 600 WOODEN MAZES
 Every maze is driven to the cup by our test robot before it ships, so each one can be won. The boards grow bigger and the paths longer as you go, with a Hard maze every fifth level.
@@ -71,7 +71,7 @@ No internet needed and no sign-up. Your progress stays on your phone. Gentle mus
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (7, 9:16) | `screenshots/01-home.png` … `07-levels.png` (upload in this order) |
+| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-levels.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: maze, puzzle, casual, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 
