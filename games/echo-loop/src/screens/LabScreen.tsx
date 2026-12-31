@@ -1,8 +1,8 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { HeroOrb } from '../components/Board';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Robot } from '../components/Board';
 import { DemoBoard } from '../components/DemoBoard';
 import { IconBtn, Screen } from '../components/ui';
+import { FLOOR_ART, HERO_ART, PLATE_ART, ROOM, WALL_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { chooseHero, chooseLab, itemOpen, totalStars, useSave } from '../store';
 import { C, FONT, HEROES, LABS, type LabTheme } from '../theme';
@@ -37,7 +37,7 @@ export function LabScreen({ onBack }: { onBack: () => void }) {
           {name}
         </Text>
         <View style={[styles.tag, on ? styles.tagOn : open ? styles.tagOpen : styles.tagLocked]}>
-          <Text style={[styles.tagText, on && { color: '#FFFFFF' }]}>{on ? '✓ In use' : open ? 'Use' : `🔒 ★ ${need}`}</Text>
+          <Text style={[styles.tagText, on && { color: '#FFFFFF' }]} numberOfLines={1}>{on ? '✓ In use' : open ? 'Use' : `🔒 ★\u00A0${need}`}</Text>
         </View>
       </Pressable>
     );
@@ -46,9 +46,9 @@ export function LabScreen({ onBack }: { onBack: () => void }) {
   const lists = (
     <View style={{ gap: 10 }}>
       <Text style={styles.head}>Heroes</Text>
-      <View style={styles.grid}>{HEROES.map((h, i) => card(h.name, h.name, h.stars, save.hero === i, () => chooseHero(i), <HeroOrb look={h} size={46} />))}</View>
+      <View style={styles.grid}>{HEROES.map((h, i) => card(h.name, h.name, h.stars, save.hero === i, () => chooseHero(i), <Robot art={HERO_ART[i]} size={68} />))}</View>
       <Text style={styles.head}>Rooms</Text>
-      <View style={styles.grid}>{LABS.map((l, i) => card(l.name, l.name, l.stars, save.lab === i, () => chooseLab(i), <MiniRoom lab={l} />))}</View>
+      <View style={styles.grid}>{LABS.map((l, i) => card(l.name, l.name, l.stars, save.lab === i, () => chooseLab(i), <MiniRoom lab={l} at={i} />))}</View>
     </View>
   );
 
@@ -84,20 +84,21 @@ export function LabScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** A tiny room picture in a theme's colours: checker floor, a wall, a plate and the star. */
-function MiniRoom({ lab }: { lab: LabTheme }) {
-  const cs = 15;
+/** A tiny room in a theme's own floor and walls, with a plate and the star. */
+function MiniRoom({ lab, at }: { lab: LabTheme; at: number }) {
+  const cs = 17;
+  const cell = (i: number) => ({ position: 'absolute' as const, left: (i % 4) * cs, top: Math.floor(i / 4) * cs });
+  const stand = (i: number) => ({ position: 'absolute' as const, left: ((i % 4) - 0.125) * cs, top: (Math.floor(i / 4) - 0.25) * cs, width: cs * 1.25, height: cs * 1.375 });
   return (
-    <View style={[styles.mini, { backgroundColor: lab.edge, borderColor: lab.glow }]}>
-      <LinearGradient colors={[lab.top, lab.bottom]} style={StyleSheet.absoluteFill} />
-      {Array.from({ length: 16 }, (_, i) => {
-        const x = i % 4;
-        const y = Math.floor(i / 4);
-        const wall = i === 5 || i === 6 || i === 9;
-        return <View key={i} style={{ position: 'absolute', left: 2 + x * cs, top: 2 + y * cs, width: cs - 2, height: cs - 2, borderRadius: 3, backgroundColor: wall ? lab.wall : (x + y) % 2 ? lab.floorAlt : lab.floor }} />;
-      })}
-      <View style={{ position: 'absolute', left: 2 + 3, top: 2 + 3 * cs + 3, width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: '#FFB020' }} />
-      <Text style={{ position: 'absolute', left: 2 + 3 * cs + 1, top: 2 - 1, fontSize: 12, color: C.gold }}>★</Text>
+    <View style={[styles.mini, { borderColor: lab.glow }]}>
+      {Array.from({ length: 16 }, (_, i) => (
+        <Image key={i} source={FLOOR_ART[at][((i % 4) + Math.floor(i / 4)) % 2]} style={[cell(i), { width: cs, height: cs }]} />
+      ))}
+      <Image source={ROOM.star} style={[cell(3), { width: cs, height: cs }]} />
+      {[5, 6, 9].map((i) => (
+        <Image key={i} source={WALL_ART[at][0]} style={stand(i)} />
+      ))}
+      <Image source={PLATE_ART[0][1]} style={stand(12)} />
     </View>
   );
 }
@@ -112,12 +113,12 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   card: { flexGrow: 1, flexBasis: 86, maxWidth: 130, alignItems: 'center', gap: 4, backgroundColor: C.card, borderRadius: 18, padding: 10, borderWidth: 1, borderColor: C.cardLight },
   cardOn: { borderColor: C.hero, borderWidth: 2.5 },
-  pic: { height: 70, alignItems: 'center', justifyContent: 'center' },
+  pic: { height: 76, alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: FONT.bold, fontSize: 13, color: C.ink },
-  tag: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 },
+  tag: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
   tagOn: { backgroundColor: C.accent },
   tagOpen: { backgroundColor: C.cardLight },
   tagLocked: { backgroundColor: 'rgba(0,0,0,0.25)' },
   tagText: { fontFamily: FONT.bold, fontSize: 12, color: C.ink },
-  mini: { width: 64, height: 64, borderRadius: 12, overflow: 'hidden', borderWidth: 2 },
+  mini: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', borderWidth: 2 },
 });

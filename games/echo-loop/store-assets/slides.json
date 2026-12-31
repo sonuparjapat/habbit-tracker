@@ -1,0 +1,14 @@
+{
+  "title": "Echo Loop",
+  "slides": [
+    ["01-home", "Team up with<br>your past self", "Rewind time. Your echo repeats your run.", "#2a1c86", "#7c5cff"],
+    ["02-echoes", "Your echoes<br>help you", "They hold the plates, you walk on", "#123a7a", "#3da9ff"],
+    ["03-boss", "Boss rooms", "Doors, gates, portals: all at once", "#5a1c14", "#ff7a4d"],
+    ["04-dark", "Lights out!", "Every echo is a torch", "#14102e", "#6a5cff"],
+    ["05-warp", "Jump through<br>warp portals", "Something new in every early room", "#0e4a58", "#2fd4c2"],
+    ["06-lab", "Your robot,<br>your rooms", "8 heroes and 5 room themes to open", "#1c4a34", "#3fd58a"],
+    ["07-win", "Three stars<br>for perfect timing", "Every room is proven to be possible", "#3a1c6a", "#b26cff"],
+    ["08-levels", "500+ rooms", "And a new daily room every day", "#7a1c4a", "#ff6f96"]
+  ],
+  "banner": "<style>.b{position:absolute;left:52px;top:112px;width:520px;font-weight:700;line-height:.94;font-size:96px;letter-spacing:-2px;text-shadow:0 6px 24px rgba(0,0,0,.5)}.b i{font-style:normal;color:#5fe6ff}.s{position:absolute;left:56px;top:318px;width:440px;font-weight:600;font-size:31px;line-height:1.18;color:#e4dcff}</style><div class=b>Echo<br><i>Loop</i></div><div class=s>Rewind time and team up with your past self</div>"
+}

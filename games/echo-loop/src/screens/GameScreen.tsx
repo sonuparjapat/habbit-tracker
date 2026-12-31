@@ -254,7 +254,13 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
       <View style={styles.top}>
         <IconBtn icon="‹" label="Back" onPress={onBack} />
         <View style={{ alignItems: 'center', flex: 1 }}>
-          <Text style={T.h2}>{title}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Text style={T.h2}>{title}</Text>
+            {/* what is special here; the crown says it is a boss room */}
+            {boss ? <Text style={styles.twist} accessibilityLabel="Boss room">👑</Text> : puzzle.kind === 'level' && isHard(puzzle.level) ? <Text style={styles.hard}>HARD</Text> : null}
+            {dark ? <Text style={styles.twist}>🌑</Text> : null}
+            {tw.includes('rush') ? <Text style={styles.twist}>⚡</Text> : null}
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={styles.pill} accessibilityLabel={`Loop ${loops}, par ${data.par}`}>
               <Text style={styles.pillText}>
@@ -265,9 +271,6 @@ export function GameScreen({ puzzle, onBack, onNext }: { puzzle: Puzzle; onBack:
                 <Text style={{ color: 'rgba(255,255,255,0.2)' }}>{'★'.repeat(3 - liveStars)}</Text>
               </Text>
             </View>
-            {boss ? <Text style={[styles.hard, styles.boss]}>👑 Boss</Text> : puzzle.kind === 'level' && isHard(puzzle.level) ? <Text style={styles.hard}>Hard</Text> : null}
-            {dark ? <Text style={styles.twist}>🌑</Text> : null}
-            {tw.includes('rush') ? <Text style={styles.twist}>⚡</Text> : null}
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -417,10 +420,9 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   ticks: { flexDirection: 'row', gap: 4, justifyContent: 'center', marginTop: 10, minHeight: 22, alignItems: 'center', paddingHorizontal: 8 },
   tick: { flex: 1, maxWidth: 28, height: 8, borderRadius: 4 },
-  hard: { fontFamily: FONT.bold, fontSize: 13, color: '#FFFFFF', backgroundColor: C.bad, paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
-  boss: { backgroundColor: C.gold, color: '#2A1F05' },
+  hard: { fontFamily: FONT.bold, fontSize: 11, color: '#FFFFFF', backgroundColor: '#D8325C', borderRadius: 7, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 2 },
   twist: { fontSize: 15 },
-  pop: { position: 'absolute', alignSelf: 'center', top: '42%', fontFamily: FONT.bold, fontSize: 24, color: '#FFFFFF', backgroundColor: 'rgba(20,14,60,0.85)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, overflow: 'hidden' },
+  pop: { position: 'absolute', alignSelf: 'center', top: -34, fontFamily: FONT.bold, fontSize: 24, color: '#FFFFFF', backgroundColor: 'rgba(20,14,60,0.85)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, overflow: 'hidden' },
   newsTag: { fontFamily: FONT.bold, fontSize: 12, letterSpacing: 2, color: '#10264A', backgroundColor: C.hero, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   note: { textAlign: 'center', minHeight: 44, fontSize: 15 },

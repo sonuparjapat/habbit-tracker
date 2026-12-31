@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLevel, replay, reachedExit, verifyPlan, solve, starsFor, occupancy, stepFrom, isHard, dailyIndex, difficultyScore } from '../src/engine/echo.ts';
 import { LEVELS } from '../src/levels.ts';
+import { twistsFor, isBoss } from '../src/engine/twists.ts';
+import * as E from '../src/engine/echo.ts';
 const LEVEL_COUNT = LEVELS.length;
 
 const R = 1; // move right (the other directions are U 0, D 2, L 3, wait 4)
@@ -85,8 +87,6 @@ test('daily room is deterministic per date and always a real level', () => {
 });
 
 // ---------- twists ----------
-import { twistsFor, isBoss } from '../src/engine/twists.ts';
-import * as E from '../src/engine/echo.ts';
 
 test('twist rules: arrows one way, gates blink, portals warp, cracked floor caves in, waiting is fine', () => {
   // arrow pointing right: entering it moving right works, moving left does not
