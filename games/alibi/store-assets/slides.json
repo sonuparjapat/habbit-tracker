@@ -1,0 +1,62 @@
+{
+  "title": "Alibi",
+  "slides": [
+    [
+      "01-home",
+      "Who did it?",
+      "A pocketful of logic mysteries",
+      "#6a1c24",
+      "#ff7a7a"
+    ],
+    [
+      "02-suspects",
+      "Meet the<br>suspects",
+      "30 faces, and one of them did it",
+      "#3a1c6a",
+      "#b26cff"
+    ],
+    [
+      "03-grid",
+      "Pure logic,<br>no guessing",
+      "Mark the grid until only one answer is left",
+      "#0e4a6a",
+      "#5ad0ff"
+    ],
+    [
+      "04-accuse",
+      "Make your<br>accusation",
+      "Who, where and with what?",
+      "#7a4a10",
+      "#ffb84d"
+    ],
+    [
+      "05-closed",
+      "Case closed!",
+      "Catch the thief for three stars",
+      "#1d5640",
+      "#5ac08a"
+    ],
+    [
+      "06-ship",
+      "8 places<br>to explore",
+      "A train, a ship, a castle and more",
+      "#1c3a6a",
+      "#6aa8ff"
+    ],
+    [
+      "07-cases",
+      "600 cases",
+      "And a new daily case every day",
+      "#7a2a1c",
+      "#ff8a5a"
+    ],
+    [
+      "08-office",
+      "Your office",
+      "Desks and pens to open",
+      "#6a5208",
+      "#ffd24a"
+    ]
+  ],
+  "banner": "<style>.b{position:absolute;left:52px;top:90px;width:500px;font-weight:700;line-height:1.1;font-size:124px;letter-spacing:-2px;color:#3a1018;text-shadow:0 3px 0 rgba(255,255,255,.35)}.b i{font-style:normal;color:#b5363a}.s{position:absolute;left:46px;top:262px;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.78);max-width:380px;font-weight:600;font-size:29px;line-height:1.18;color:#3a1018}</style><div class=b>Alibi</div><div class=s>Read the clues, mark the grid, name the thief</div>"
+}

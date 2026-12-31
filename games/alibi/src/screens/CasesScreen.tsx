@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Place } from '../components/Face';
 import { IconBtn, Screen, T, TurnBtn, useWide } from '../components/ui';
 import { CASES, PER_PAGE, settingOf, shapeOf, TWIST_ICON, twistsOf } from '../engine/alibi';
 import { play, vibrate } from '../sound';
@@ -9,7 +10,7 @@ import { C, FONT } from '../theme';
 type Props = { onBack: () => void; onPlay: (num: number) => void };
 
 const CELL_H = 64;
-const HEAD_H = 58;
+const HEAD_H = 92;
 
 /** The case files: 600 cases in chapters of 20, each chapter at a new place. */
 export function CasesScreen({ onBack, onPlay }: Props) {
@@ -45,9 +46,9 @@ export function CasesScreen({ onBack, onPlay }: Props) {
           const open = first <= save.unlocked;
           return (
             <View style={{ height: chapterH }}>
-              <View style={[styles.head, { height: HEAD_H }]}>
-                <Text style={styles.headIcon}>{s.icon}</Text>
-                <View style={{ flex: 1 }}>
+              <View style={[styles.head, { height: HEAD_H - 10 }]}>
+                <Place setting={s.key} height={HEAD_H - 10} dim={!open} />
+                <View style={styles.headLabel}>
                   <Text style={styles.headTitle}>
                     Chapter {ch + 1}: {s.title}
                   </Text>
@@ -101,9 +102,9 @@ export function CasesScreen({ onBack, onPlay }: Props) {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sub: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headIcon: { fontSize: 28 },
-  headTitle: { fontFamily: FONT.bold, fontSize: 18, color: C.ink },
+  head: { marginBottom: 10, borderRadius: 16, overflow: 'hidden', alignItems: 'flex-start', padding: 8 },
+  headLabel: { backgroundColor: 'rgba(255,253,246,0.92)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 },
+  headTitle: { fontFamily: FONT.bold, fontSize: 16, color: C.ink },
   row: { flexDirection: 'row', gap: 8, height: CELL_H, paddingBottom: 8 },
   cell: { flex: 1, borderRadius: 14, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 0 rgba(60,50,40,0.14)', overflow: 'hidden' },
   current: { backgroundColor: C.accent, boxShadow: '0 4px 0 #5A161A, 0 0 0 3px rgba(181,54,58,0.25)' },

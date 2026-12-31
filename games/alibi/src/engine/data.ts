@@ -213,6 +213,11 @@ export const SETTINGS: Setting[] = [
 /** Suspects: names from around the world with a title, so every case has a cast. */
 export const FIRST = ['Ava', 'Ben', 'Chen', 'Dara', 'Eli', 'Farah', 'Gus', 'Hana', 'Ivan', 'Jade', 'Kofi', 'Lena', 'Mateo', 'Nia', 'Omar', 'Priya', 'Quinn', 'Rosa', 'Sven', 'Tara', 'Umar', 'Vera', 'Wen', 'Yuki', 'Zoe', 'Arjun', 'Lucia', 'Ayo', 'Mila', 'Kenji'];
 export const TITLES = ['Chef', 'Captain', 'Dr.', 'Professor', 'Madame', 'Coach', 'Agent', 'Lady', 'Sir', 'Uncle', 'Aunt', 'Judge', 'Nurse', 'Pilot'];
+/** Titles that must fit the painted portrait: for the women in the cast, and for the men. Every other title fits everyone. */
+const WOMEN = ['Ava', 'Cora', 'Dara', 'Farah', 'Hana', 'Jade', 'Lena', 'Nia', 'Priya', 'Quinn', 'Rosa', 'Tara', 'Vera', 'Yuki', 'Zoe', 'Lucia', 'Mila'];
+const FOR_WOMEN: Record<string, string> = { Sir: 'Lady', Uncle: 'Aunt' };
+const FOR_MEN: Record<string, string> = { Madame: 'Sir', Lady: 'Sir', Aunt: 'Uncle' };
+export const titleFor = (title: string, name: string) => (WOMEN.includes(name) ? FOR_WOMEN : FOR_MEN)[title] ?? title;
 /** One colour per suspect slot (avatar circles). */
 export const SUSPECT_COLORS = ['#E8634A', '#3A86FF', '#2BB673', '#B15CE0', '#F2A541'];
 

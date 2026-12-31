@@ -94,14 +94,16 @@ export function Btn({ title, sub, onPress, kind = 'primary', disabled, style }: 
         vibrate.tap();
         onPress();
       }}
-      style={({ pressed }) => [styles.btn, primary ? styles.primary : styles.light, { opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
+      style={({ pressed }) => [styles.btn, primary ? styles.primary : styles.light, { transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
       {primary ? (
         <>
           <LinearGradient colors={['#D9585C', C.accent, C.accentDark]} locations={[0, 0.55, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
           <View style={styles.shine} />
         </>
       ) : null}
-      <Text style={[styles.btnText, { color: primary ? '#FFFFFF' : C.ink }]}>{title}</Text>
+      {/* switched off: a light veil, never see-through, so the scenery does not show behind the words */}
+      {disabled ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.5)' }]} /> : null}
+      <Text style={[styles.btnText, { color: primary ? '#FFFFFF' : C.ink }, disabled && { opacity: primary ? 0.95 : 0.4 }]}>{title}</Text>
       {sub ? <Text style={[styles.btnSub, { color: primary ? '#F6D9DA' : C.soft }]}>{sub}</Text> : null}
     </Pressable>
   );
@@ -120,8 +122,8 @@ export function IconBtn({ icon, label, onPress, badge, disabled }: { icon: strin
         vibrate.tap();
         onPress();
       }}
-      style={({ pressed }) => [styles.icon, { opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
-      <Text style={styles.iconText}>{icon}</Text>
+      style={({ pressed }) => [styles.icon, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+      <Text style={[styles.iconText, disabled && { opacity: 0.3 }]}>{icon}</Text>
       {badge ? (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{badge}</Text>

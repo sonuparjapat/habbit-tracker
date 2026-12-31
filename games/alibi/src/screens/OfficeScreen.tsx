@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Grid } from '../components/Grid';
 import { IconBtn, Screen, TurnBtn } from '../components/ui';
 import { emptyMarks, trainingCase, truth } from '../engine/alibi';
+import { DESK_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { chooseDesk, choosePen, totalStars, useSave } from '../store';
 import { C, DESKS, FONT, PENS } from '../theme';
@@ -14,6 +15,9 @@ const PREVIEW = (() => {
   (['sr', 'st'] as const).forEach((g) => m[g].forEach((_, i) => (m[g][i] = truth(CASE, g, Math.floor(i / CASE.n), i % CASE.n))));
   return m;
 })();
+
+/** Which part of each desk picture the small cards show: its lamp and what stands beside it. */
+const DESK_X = [-52, -122, -122, -122, -122, -122];
 
 /** The detective's office: desks (background and paper) and pens (how ✓ and ✕ look), opened with stars. */
 export function OfficeScreen({ onBack }: { onBack: () => void }) {
@@ -67,7 +71,7 @@ export function OfficeScreen({ onBack }: { onBack: () => void }) {
             () => chooseDesk(i),
             () => setLook({ desk: i, pen: save.pen }),
             <View style={[styles.swatch, { backgroundColor: d.top }]}>
-              <View style={[styles.sheet, { backgroundColor: d.paper, borderColor: d.line }]} />
+              <Image source={DESK_ART[i]} style={[styles.deskPic, { left: DESK_X[i] }]} />
             </View>,
           ),
         )}
@@ -141,8 +145,8 @@ const styles = StyleSheet.create({
   tagOpen: { backgroundColor: '#F6E3E3' },
   tagLocked: { backgroundColor: '#EFE9DF' },
   tagText: { fontFamily: FONT.bold, fontSize: 11, color: C.ink },
-  swatch: { width: 70, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(60,50,40,0.15)' },
-  sheet: { width: 40, height: 30, borderRadius: 4, borderWidth: 1, transform: [{ rotate: '-6deg' }] },
+  swatch: { width: 70, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(60,50,40,0.15)', overflow: 'hidden' },
+  deskPic: { position: 'absolute', bottom: 0, width: 375, height: 50 },
   marks: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   mark: { fontFamily: FONT.bold, fontSize: 28 },
   previewWrap: { alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 20, padding: 12 },

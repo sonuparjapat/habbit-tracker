@@ -6,7 +6,7 @@ Everything needed to publish **Alibi** (`com.ajay84sia.alibi`) by **Ajay84sia St
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/alibi/privacy`
 - [ ] In Play Console → **Settings → Developer account**, set the **Developer name** to `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/alibi` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check:
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check: Look at the new pictures too: the suspects’ faces must be easy to tell apart in the small grid, the photo of the place beside the grid and the desks must look real, and the solved card shows the thief behind bars.
   - solve cases 1–3; on case 3 make a wrong accusation and use a hint (stars drop, hint explains a step)
   - cases 3–20: something new on every case, each with a NEW card the first time: a liar (3, 🤥 clues mean the opposite; a hint on one says what is really true), a clock (4, run it out → "Time is up", Try again gives 25% more time), blackout (5, tap a clue to read it, tap again to cross it off), one shot (6, a wrong accusation loses the case), a crowd of 4 (7), no automatic crosses (9), two lies (13) and a 👑 boss case at 10 and 20; the case list shows twist icons, also on locked cases
   - leave a case half-done, open a different case, close the app, reopen → both cases still have their marks
@@ -72,7 +72,7 @@ No internet needed and no sign-up. Your progress stays on your phone. Play uprig
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (7, 9:16) | `screenshots/01-home.png` … `07-cases.png` (upload in this order) |
+| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-office.png` (upload in this order) |
 
 **Store settings:** Category **Puzzle** · Tags: logic, puzzle, mystery, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

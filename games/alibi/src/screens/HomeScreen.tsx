@@ -152,7 +152,7 @@ export function HomeScreen({ onPlay, onCases, onDaily, onSettings, onTraining, o
       ) : (
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {/* the empty band at the top is where the moon, the cloud and the birds are */}
-          <View style={{ height: height * 0.1 + 20 }} />
+          <View style={{ height: height > 740 ? height * 0.1 + 20 : 10 }} />
           {hero}
           {actions}
         </ScrollView>
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   playShine: { position: 'absolute', left: 14, right: 14, top: 5, height: 26, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)' },
   playText: { fontFamily: FONT.bold, fontSize: 24, color: '#FFFFFF', letterSpacing: 1.5, textShadowColor: 'rgba(0,0,0,0.2)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
   playSub: { fontFamily: FONT.body, fontSize: 14, color: '#F6D9DA' },
-  small: { alignSelf: 'center', paddingVertical: 4, paddingHorizontal: 10 },
+  small: { alignSelf: 'center', paddingVertical: 5, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)' },
   smallText: { fontFamily: FONT.semi, fontSize: 14, color: C.accent },
   rank: { backgroundColor: 'rgba(255,255,255,0.88)', borderRadius: 18, padding: 12, gap: 7 },
   rankTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },

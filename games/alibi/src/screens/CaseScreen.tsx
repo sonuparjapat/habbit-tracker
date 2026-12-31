@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../components/Confetti';
+import { Face } from '../components/Face';
 import { Grid, type Cell } from '../components/Grid';
 import { Btn, IconBtn, Overlay, Screen, T, TurnBtn, useWide } from '../components/ui';
-import { accuse, applyMark, CASES, caseFor, dailyCase, emptyMarks, firstCaseWith, intro, nextHint, nextMark, reveal, starsFor, TRAINING, trainingCase, truth, TWIST_ICON, type Case, type Marks, type Twist } from '../engine/alibi';
+import { accuse, applyMark, CASES, caseFor, dailyCase, emptyMarks, firstCaseWith, intro, nextHint, nextMark, reveal, starsFor, TRAINING, trainingCase, truth, TWIST_ICON, type Case, type Marks, type Suspect, type Twist } from '../engine/alibi';
 import { play, vibrate } from '../sound';
 import { LinearGradient } from 'expo-linear-gradient';
 import { finishCase, finishDaily, getSave, markIntroSeen, progressFor, saveProgress, todayKey, totalStars, useSave, type Progress } from '../store';
@@ -296,6 +297,18 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
     </View>
   );
 
+  /** The thief behind bars, for the solved card. */
+  const caught = (size: number) => (
+    <Animated.View entering={ZoomIn.delay(700).springify()} style={styles.caught}>
+      <Face s={c.suspects[c.thief]} size={size} badge={false} />
+      <View style={[StyleSheet.absoluteFill, styles.bars]}>
+        {[0, 1, 2, 3].map((i) => (
+          <LinearGradient key={i} colors={['#F2F4F8', '#8A92A4', '#3E4456']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.bar} />
+        ))}
+      </View>
+    </Animated.View>
+  );
+
   const legend = (
     <View style={styles.legend}>
       <Pressable accessibilityRole="button" accessibilityLabel={intro(c)} onPress={() => setStory(!story)}>
@@ -306,9 +319,7 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
       <View style={styles.legendRow}>
         {c.suspects.map((s, i) => (
           <View key={i} style={styles.chip}>
-            <View style={[styles.dot, { backgroundColor: s.color }]}>
-              <Text style={styles.dotText}>{s.initial}</Text>
-            </View>
+            <Face s={s} size={30} badge={false} />
             <Text style={styles.chipText}>{s.name}</Text>
           </View>
         ))}
@@ -475,7 +486,7 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
                 <Choice key={i} on={pick.who === i} label={s.name} onPress={() => {
                     setWrongMsg(null);
                     setPick({ ...pick, who: i });
-                  }} dot={s.color} />
+                  }} face={s} />
               ))}
             </View>
             <Text style={[styles.pickLabel, wide && { marginTop: 6 }]}>Where were they?</Text>
@@ -563,18 +574,23 @@ export function CaseScreen({ puzzle, onBack, onNext, onTraining }: Props) {
                   ★
                 </Animated.Text>
               ))}
+              {short ? caught(50) : null}
             </View>
+            {short ? null : caught(84)}
             <Text style={[styles.reveal, short && { fontSize: 14, marginBottom: 4 }]}>{reveal(c)}</Text>
             <View style={styles.statRow}>
               <Stat label="Time" value={clock(solved.seconds)} />
               <Stat label="Hints" value={String(p.hints)} good={p.hints === 0} />
               <Stat label="Wrong" value={String(p.mistakes)} good={p.mistakes === 0} />
             </View>
-            {cheers.map((t) => (
-              <Text key={t} style={styles.cheer}>
-                {t}
-              </Text>
-            ))}
+            {/* sideways the cheers share a line, so the buttons stay on the screen */}
+            <View style={short ? styles.cheerRow : null}>
+              {cheers.map((t) => (
+                <Text key={t} style={styles.cheer}>
+                  {t}
+                </Text>
+              ))}
+            </View>
             {solved.stars < 3 ? <Text style={[T.body, { textAlign: 'center', fontSize: 13, marginTop: 6 }]}>No hints and no wrong accusation for 3 stars.</Text> : null}
             {UNLOCKS.filter((u) => u.stars > starsBefore && u.stars <= totalStars(save)).map((u) => (
               <Animated.View key={u.name} entering={ZoomIn.delay(700)} style={styles.unlock}>
@@ -654,7 +670,8 @@ function Stat({ label, value, good }: { label: string; value: string; good?: boo
   );
 }
 
-function Choice({ on, label, onPress, dot }: { on: boolean; label: string; onPress: () => void; dot?: string }) {
+function Choice({ on, label, onPress, face }: { on: boolean; label: string; onPress: () => void; face?: Suspect }) {
+  const wide = useWide(); // sideways: tighter, so five suspects fit in one row
   return (
     <Pressable
       accessibilityRole="radio"
@@ -664,9 +681,9 @@ function Choice({ on, label, onPress, dot }: { on: boolean; label: string; onPre
         play('tap');
         onPress();
       }}
-      style={[styles.choice, on && styles.choiceOn]}>
-      {dot ? <View style={[styles.choiceDot, { backgroundColor: dot }]} /> : null}
-      <Text style={[styles.choiceText, on && { color: '#FFFFFF' }]}>{label}</Text>
+      style={[styles.choice, wide && { paddingHorizontal: 7, gap: 4 }, on && styles.choiceOn]}>
+      {face ? <Face s={face} size={wide ? 24 : 28} badge={false} /> : null}
+      <Text style={[styles.choiceText, wide && { fontSize: 13 }, on && { color: '#FFFFFF' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -687,8 +704,6 @@ const styles = StyleSheet.create({
   story: { fontFamily: FONT.body, fontSize: 14, color: C.ink, lineHeight: 20 },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  dotText: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 11 },
   chipText: { fontFamily: FONT.semi, fontSize: 13, color: C.ink },
   clues: { backgroundColor: C.card, borderRadius: 16, padding: 10, paddingLeft: 14, gap: 2, borderLeftWidth: 4, borderLeftColor: 'rgba(181,54,58,0.55)', boxShadow: '0 3px 0 rgba(60,50,40,0.12)' },
   cluesTitle: { fontFamily: FONT.semi, fontSize: 12, color: C.soft, marginBottom: 2, marginLeft: 4 },
@@ -707,13 +722,16 @@ const styles = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 26, padding: 20, width: '100%', maxWidth: 460, alignSelf: 'center' },
   pickLabel: { fontFamily: FONT.semi, fontSize: 15, color: C.soft, marginTop: 12, marginBottom: 6 },
   pickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#F1ECE3', minHeight: 40 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#F1ECE3', minHeight: 40 },
   choiceOn: { backgroundColor: C.accent },
-  choiceDot: { width: 12, height: 12, borderRadius: 6 },
   choiceText: { fontFamily: FONT.semi, fontSize: 14, color: C.ink },
   winCard: { marginTop: 26, paddingTop: 6 },
   ribbon: { alignSelf: 'center', marginTop: -30, borderRadius: 14, overflow: 'hidden', paddingHorizontal: 22, paddingVertical: 8, boxShadow: '0 5px 0 #5A161A', transform: [{ rotate: '-2deg' }] },
   ribbonText: { fontFamily: FONT.bold, fontSize: 20, color: '#FFFFFF', letterSpacing: 2 },
+  caught: { alignSelf: 'center', borderRadius: 999, overflow: 'hidden', marginBottom: 6, marginLeft: 4 },
+  bars: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  bar: { width: 4, height: '100%' },
+  cheerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 14 },
   starRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 4 },
   bigStar: { fontSize: 44, color: C.gold, textShadowColor: 'rgba(150,100,10,0.35)', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 },
   starOff: { color: '#E2DACB', textShadowColor: 'transparent' },

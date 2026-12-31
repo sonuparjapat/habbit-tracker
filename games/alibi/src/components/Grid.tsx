@@ -4,6 +4,7 @@ import { inRoom, type Case, type GridKey, type Marks } from '../engine/alibi';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSave } from '../store';
 import { C, DESKS, FONT, PENS } from '../theme';
+import { Face, Place } from './Face';
 
 export type Cell = { g: Exclude<GridKey, 'c'>; a: number; b: number };
 
@@ -25,6 +26,8 @@ export const Grid = memo(function Grid({ c, marks, hint, size, onTap, desk, pen 
   const n = c.n;
   const head = Math.round(size * 1.15);
   const gap = 4;
+  const photoW = n * size * 0.92;
+  const photoH = Math.min(photoW * 0.72, n * size - 16);
 
   const cell = (g: Cell['g'], a: number, b: number, label: string) => {
     const v = marks[g][a * n + b];
@@ -58,6 +61,13 @@ export const Grid = memo(function Grid({ c, marks, hint, size, onTap, desk, pen 
 
   return (
     <View style={{ alignSelf: 'center' }}>
+      {/* a photo of the place, pinned in the empty corner */}
+      <View style={[styles.photo, { width: photoW, height: photoH, right: n * size * 0.04 + 2, bottom: (n * size - photoH) / 2 }]} pointerEvents="none" accessible accessibilityLabel={`Photo of ${c.setting.name}`}>
+        <View style={{ flex: 1, overflow: 'hidden' }}>
+          <Place setting={c.setting.key} height={photoW * 0.5} />
+        </View>
+        <View style={styles.pin} />
+      </View>
       {/* column headings: rooms, then items */}
       <View style={styles.row}>
         <View style={{ width: head, height: head }} />
@@ -69,9 +79,7 @@ export const Grid = memo(function Grid({ c, marks, hint, size, onTap, desk, pen 
       {c.suspects.map((s, si) => (
         <View key={`s${si}`} style={styles.row}>
           <View style={[styles.rowHead, { width: head, height: size }]} accessibilityLabel={s.name}>
-            <View style={[styles.avatar, { width: size * 0.78, height: size * 0.78, borderRadius: size, backgroundColor: s.color }]}>
-              <Text style={[styles.avatarText, { fontSize: size * 0.42 }]}>{s.initial}</Text>
-            </View>
+            <Face s={s} size={size * 0.96} />
           </View>
           <View style={[styles.block, paper, styles.row, si === 0 && styles.topEdge, si === n - 1 && styles.bottomEdge]}>
             {c.rooms.map((r, ri) => cell('sr', si, ri, `${s.name} ${inRoom(r)}`))}
@@ -100,7 +108,9 @@ export const Grid = memo(function Grid({ c, marks, hint, size, onTap, desk, pen 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
-  block: { backgroundColor: C.paper, borderWidth: 1, boxShadow: '0 2px 0 rgba(60,50,40,0.12)' },
+  photo: { position: 'absolute', backgroundColor: '#FFFFFF', padding: 5, paddingBottom: 9, borderRadius: 3, transform: [{ rotate: '2deg' }], boxShadow: '0 3px 7px rgba(50,35,20,0.35)' },
+  pin: { position: 'absolute', top: -5, alignSelf: 'center', width: 11, height: 11, borderRadius: 6, backgroundColor: '#D8404A', boxShadow: 'inset -2px -2px 3px rgba(90,0,10,0.6), inset 1.5px 1.5px 2px rgba(255,220,220,0.9), 1px 4px 3px rgba(40,25,15,0.4)' },
+  block: { backgroundColor: C.paper, borderColor: C.line, borderWidth: 1, boxShadow: '0 2px 0 rgba(60,50,40,0.12)' },
   topEdge: { borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   bottomEdge: { borderBottomLeftRadius: 6, borderBottomRightRadius: 6 },
   cell: { borderWidth: 0.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
@@ -109,6 +119,4 @@ const styles = StyleSheet.create({
   no: { color: C.no, fontFamily: FONT.bold, opacity: 0.85 },
   colHead: { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 2 },
   rowHead: { alignItems: 'center', justifyContent: 'center' },
-  avatar: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF', boxShadow: '0 2px 3px rgba(0,0,0,0.2)' },
-  avatarText: { color: '#FFFFFF', fontFamily: FONT.bold },
 });

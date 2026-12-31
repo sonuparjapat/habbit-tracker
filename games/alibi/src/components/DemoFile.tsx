@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { emptyMarks, trainingCase, truth, type Marks } from '../engine/alibi';
+import { PIC } from '../pictures';
 import { C, FONT } from '../theme';
 import { Grid } from './Grid';
 
@@ -45,35 +46,33 @@ export function DemoFile({ size }: { size: number }) {
 
   return (
     <View style={styles.folder} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={styles.tab}>
-        <Text style={styles.tabText}>CASE FILE</Text>
-      </View>
+      <Image source={PIC.folder} style={styles.folderPic} resizeMode="stretch" />
+      <Text style={styles.tabText}>CASE FILE</Text>
       <View style={styles.inner}>
+        <Image source={PIC.clip} style={styles.clip} />
         <Grid c={CASE} marks={marksAt(Math.min(k, ORDER.length))} hint={null} size={size} onTap={() => {}} />
       </View>
       {done ? (
         <View style={styles.stampWrap}>
-          <Animated.Text entering={still ? undefined : ZoomIn.duration(220)} style={styles.stamp}>
+          <Animated.Text entering={still ? undefined : ZoomIn.duration(220)} style={[styles.stamp, { fontSize: size * 0.88 }]} numberOfLines={1}>
             CASE CLOSED
           </Animated.Text>
         </View>
       ) : null}
       <Animated.View style={[styles.lens, { left: size * 0.4, top: size * 2.6 }, lens]}>
-        <View style={[styles.glass, { width: size * 1.7, height: size * 1.7, borderRadius: size }]} />
-        <View style={[styles.handle, { width: size * 0.36, height: size * 1.1, left: size * 1.38, top: size * 1.4 }]} />
+        <Image source={PIC.lens} style={{ width: size * 2.7, height: size * 2.7 }} />
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  folder: { alignSelf: 'center', backgroundColor: '#E9C989', borderRadius: 18, padding: 10, paddingTop: 14, boxShadow: '0 6px 0 #B9935A, 0 12px 22px rgba(80,60,30,0.25)', marginTop: 14 },
-  tab: { position: 'absolute', top: -14, left: 18, backgroundColor: '#E9C989', borderTopLeftRadius: 10, borderTopRightRadius: 10, paddingHorizontal: 12, paddingVertical: 3 },
-  tabText: { fontFamily: FONT.bold, fontSize: 11, color: '#7A5A26', letterSpacing: 1.5 },
-  inner: { backgroundColor: '#FFFDF6', borderRadius: 10, padding: 6 },
+  folder: { alignSelf: 'center', paddingHorizontal: 18, paddingBottom: 20, paddingTop: 12 },
+  folderPic: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, width: '100%', height: '100%' },
+  tabText: { fontFamily: FONT.bold, fontSize: 11, lineHeight: 16, color: '#7A5A26', letterSpacing: 1.5, marginLeft: 14, marginBottom: 12 },
+  inner: { backgroundColor: '#FFFDF6', borderRadius: 4, padding: 6, boxShadow: '0 2px 5px rgba(70,45,15,0.4)' },
+  clip: { position: 'absolute', right: 14, top: -14, width: 17, height: 34, zIndex: 2 },
   stampWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   stamp: { fontFamily: FONT.bold, fontSize: 24, color: C.accent, borderWidth: 3.5, borderColor: C.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 2, transform: [{ rotate: '-14deg' }], backgroundColor: 'rgba(255,253,246,0.85)', letterSpacing: 2 },
   lens: { position: 'absolute' },
-  glass: { borderWidth: 4, borderColor: '#3B3F55', backgroundColor: 'rgba(180,210,255,0.25)', boxShadow: '0 3px 6px rgba(0,0,0,0.2)' },
-  handle: { position: 'absolute', backgroundColor: '#5A3A1E', borderRadius: 4, transform: [{ rotate: '-40deg' }] },
 });

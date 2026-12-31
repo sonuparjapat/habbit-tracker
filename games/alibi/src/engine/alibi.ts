@@ -9,7 +9,7 @@
  * know about the thief), and a case is only kept when that reasoning fills in the whole grid. If logic fills
  * every cell, there is exactly one answer. The tests also check that with a brute-force search.
  */
-import { FIRST, SETTINGS, SUSPECT_COLORS, TITLES, type Setting, type Thing } from './data.ts';
+import { FIRST, SETTINGS, SUSPECT_COLORS, titleFor, TITLES, type Setting, type Thing } from './data.ts';
 
 export const CASES = 600;
 export const PER_PAGE = 20; // cases per chapter page; each page happens at one place
@@ -400,7 +400,7 @@ function cast(n: number, rnd: Rng): Suspect[] {
     if (out.length >= n) break;
     if (initials.has(name[0])) continue; // different first letters, so the grid labels never clash
     initials.add(name[0]);
-    out.push({ name: `${titles[out.length]} ${name}`, initial: name[0], color: SUSPECT_COLORS[out.length] });
+    out.push({ name: `${titleFor(titles[out.length], name)} ${name}`, initial: name[0], color: SUSPECT_COLORS[out.length] });
   }
   return out;
 }
