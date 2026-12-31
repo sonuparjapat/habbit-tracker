@@ -39,13 +39,13 @@ export const RAINBOW = ['#FF5E5E', '#FFA63D', '#FFE45E', '#4FD27A', '#3DA9FF', '
  * Room styles: what the walls, floor and sky look like. Opened with stars, like marbles.
  * All are light, so the dark words on every screen stay easy to read.
  */
-export type RoomStyle = { name: string; stars: number; wall: string; wallLight: string; wallDark: string; floor: string; floorAlt: string; frame: string; sky: [string, string]; skyline: string };
+export type RoomStyle = { name: string; stars: number; wall: string; wallLight: string; wallDark: string; floor: string; floorAlt: string; frame: string; sky: [string, string] };
 export const ROOMS: RoomStyle[] = [
-  { name: 'Playroom', stars: 0, wall: '#C98B4F', wallLight: '#E8B57D', wallDark: '#8A5A30', floor: '#FFF6E8', floorAlt: '#FBEBD3', frame: '#8A5A30', sky: ['#CFE9FF', '#F3FAFF'], skyline: '#4A78B8' },
-  { name: 'Ice cave', stars: 60, wall: '#6FBCE0', wallLight: '#CDEFFF', wallDark: '#2F7BA6', floor: '#F4FCFF', floorAlt: '#E3F4FC', frame: '#2F7BA6', sky: ['#D3F0FF', '#F6FCFF'], skyline: '#3D93C2' },
-  { name: 'Candy shop', stars: 180, wall: '#F07FAA', wallLight: '#FFC9DD', wallDark: '#B03E6E', floor: '#FFF5F9', floorAlt: '#FFE6F0', frame: '#B03E6E', sky: ['#FFE0EC', '#FFF7FA'], skyline: '#D0609A' },
-  { name: 'Temple', stars: 350, wall: '#BFA374', wallLight: '#E8D6AE', wallDark: '#7A6440', floor: '#FCF6E9', floorAlt: '#F3E8CF', frame: '#7A6440', sky: ['#F8E7C6', '#FFF9EE'], skyline: '#A8875A' },
-  { name: 'Space station', stars: 600, wall: '#6B7CA3', wallLight: '#B3C1E0', wallDark: '#34405E', floor: '#F1F4FB', floorAlt: '#E2E8F6', frame: '#34405E', sky: ['#D9DEF7', '#F4F6FE'], skyline: '#5B6A9A' },
+  { name: 'Playroom', stars: 0, wall: '#C98B4F', wallLight: '#E8B57D', wallDark: '#8A5A30', floor: '#FFF6E8', floorAlt: '#FBEBD3', frame: '#8A5A30', sky: ['#CFE9FF', '#F3FAFF'] },
+  { name: 'Ice cave', stars: 60, wall: '#6FBCE0', wallLight: '#CDEFFF', wallDark: '#2F7BA6', floor: '#F4FCFF', floorAlt: '#E3F4FC', frame: '#2F7BA6', sky: ['#D3F0FF', '#F6FCFF'] },
+  { name: 'Candy shop', stars: 180, wall: '#F07FAA', wallLight: '#FFC9DD', wallDark: '#B03E6E', floor: '#FFF5F9', floorAlt: '#FFE6F0', frame: '#B03E6E', sky: ['#FFE0EC', '#FFF7FA'] },
+  { name: 'Temple', stars: 350, wall: '#BFA374', wallLight: '#E8D6AE', wallDark: '#7A6440', floor: '#FCF6E9', floorAlt: '#F3E8CF', frame: '#7A6440', sky: ['#F8E7C6', '#FFF9EE'] },
+  { name: 'Space station', stars: 600, wall: '#6B7CA3', wallLight: '#B3C1E0', wallDark: '#34405E', floor: '#F1F4FB', floorAlt: '#E2E8F6', frame: '#34405E', sky: ['#D9DEF7', '#F4F6FE'] },
 ];
 
 export const CONFETTI = ['#2F7CF6', '#FFB020', '#16A37F', '#E8542F', '#7A3E9D', '#3CC2EE', '#EC4A74', '#9BCB2D'];

@@ -1,0 +1,62 @@
+{
+  "title": "Gravity Room",
+  "slides": [
+    [
+      "01-home",
+      "Turn the room,<br>not the marble",
+      "A brain teaser with real gravity",
+      "#1c3a7a",
+      "#5aa9ff"
+    ],
+    [
+      "02-room",
+      "Turn it.<br>Watch it roll.",
+      "Think one turn ahead",
+      "#7a3a10",
+      "#ffa24d"
+    ],
+    [
+      "03-big",
+      "Big Rooms",
+      "Gems, portals and crumbling tiles",
+      "#0e4a6a",
+      "#3fd0f0"
+    ],
+    [
+      "04-candy",
+      "New twists<br>all the time",
+      "Something new in every early room",
+      "#7a1c5a",
+      "#ff7ac0"
+    ],
+    [
+      "05-dark",
+      "Lights out!",
+      "You only see near the marble",
+      "#14102e",
+      "#6a5cff"
+    ],
+    [
+      "06-jar",
+      "Fill your<br>marble jar",
+      "8 marbles and 5 rooms to open",
+      "#4a1c7a",
+      "#b26cff"
+    ],
+    [
+      "07-win",
+      "Hit par for<br>three stars",
+      "Every room is proven to be possible",
+      "#7a4a08",
+      "#ffc23a"
+    ],
+    [
+      "08-levels",
+      "500+ rooms",
+      "And a new daily room every day",
+      "#1c4a34",
+      "#3fd58a"
+    ]
+  ],
+  "banner": "<style>.b{position:absolute;left:52px;top:104px;width:500px;font-weight:700;line-height:.94;font-size:92px;letter-spacing:-2px;color:#173057;text-shadow:0 3px 0 rgba(255,255,255,.35)}.b i{font-style:normal;color:#e0641c}.s{position:absolute;left:46px;top:300px;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.78);max-width:380px;font-weight:600;font-size:29px;line-height:1.18;color:#173057}</style><div class=b>Gravity<br><i>Room</i></div><div class=s>Turn the room.<br>Roll the marble home.</div>"
+}

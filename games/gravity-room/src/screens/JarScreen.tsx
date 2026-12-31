@@ -1,10 +1,11 @@
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { DemoRoom } from '../components/DemoRoom';
 import { MarbleBall } from '../components/Room';
 import { IconBtn, Screen } from '../components/ui';
+import { FLOOR_ART, FRAME_ART, THING, WALL_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { chooseMarble, chooseRoom, itemOpen, totalStars, useSave } from '../store';
-import { C, FONT, MARBLES, ROOMS, type RoomStyle } from '../theme';
+import { C, FONT, MARBLES, ROOMS } from '../theme';
 
 /** The marble jar: marbles and room styles, opened by collecting stars. A live room shows the choice. */
 export function JarScreen({ onBack }: { onBack: () => void }) {
@@ -34,7 +35,7 @@ export function JarScreen({ onBack }: { onBack: () => void }) {
           {name}
         </Text>
         <View style={[styles.tag, on ? styles.tagOn : open ? styles.tagOpen : styles.tagLocked]}>
-          <Text style={[styles.tagText, on && { color: '#FFFFFF' }]}>{on ? '✓ In use' : open ? 'Use' : `🔒 ★ ${need}`}</Text>
+          <Text style={[styles.tagText, on && { color: '#FFFFFF' }]} numberOfLines={1}>{on ? '✓ In use' : open ? 'Use' : `🔒 ★\u00A0${need}`}</Text>
         </View>
       </Pressable>
     );
@@ -45,7 +46,7 @@ export function JarScreen({ onBack }: { onBack: () => void }) {
       <Text style={styles.head}>Marbles</Text>
       <View style={styles.grid}>{MARBLES.map((m, i) => card(m.name, m.name, m.stars, save.marble === i, () => chooseMarble(i), <MarbleBall look={m} d={52} />))}</View>
       <Text style={styles.head}>Rooms</Text>
-      <View style={styles.grid}>{ROOMS.map((r, i) => card(r.name, r.name, r.stars, save.room === i, () => chooseRoom(i), <MiniRoom st={r} />))}</View>
+      <View style={styles.grid}>{ROOMS.map((r, i) => card(r.name, r.name, r.stars, save.room === i, () => chooseRoom(i), <MiniRoom at={i} />))}</View>
     </View>
   );
 
@@ -83,21 +84,17 @@ export function JarScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** A tiny room picture: frame, checker floor, two wall blocks and the hole. */
-function MiniRoom({ st }: { st: RoomStyle }) {
-  const cs = 16;
+/** A tiny room in its own walls and floor, with the hole and its frame. */
+function MiniRoom({ at }: { at: number }) {
+  const cs = 17;
   const blocks = [0, 1, 4, 5, 10, 14];
   return (
-    <View style={[styles.mini, { borderColor: st.frame, backgroundColor: st.floor }]}>
-      {Array.from({ length: 16 }, (_, i) => {
-        const x = i % 4;
-        const y = Math.floor(i / 4);
-        if (blocks.includes(i))
-          return <View key={i} style={{ position: 'absolute', left: x * cs, top: y * cs, width: cs, height: cs, backgroundColor: st.wall, borderTopWidth: 2, borderLeftWidth: 2, borderBottomWidth: 2, borderRightWidth: 2, borderTopColor: st.wallLight, borderLeftColor: st.wallLight, borderBottomColor: st.wallDark, borderRightColor: st.wallDark, borderRadius: 2 }} />;
-        if ((x + y) % 2) return <View key={i} style={{ position: 'absolute', left: x * cs, top: y * cs, width: cs, height: cs, backgroundColor: st.floorAlt }} />;
-        return null;
-      })}
-      <View style={{ position: 'absolute', left: 3 * cs + 2, top: 3 * cs + 2, width: cs - 4, height: cs - 4, borderRadius: cs, backgroundColor: '#1A0F08', borderWidth: 2, borderColor: C.gold }} />
+    <View style={styles.mini}>
+      {Array.from({ length: 16 }, (_, i) => (
+        <Image key={i} source={blocks.includes(i) ? WALL_ART[at][i % 2] : FLOOR_ART[at][((i % 4) + Math.floor(i / 4)) % 2]} style={{ position: 'absolute', left: 2 + (i % 4) * cs, top: 2 + Math.floor(i / 4) * cs, width: cs + 0.5, height: cs + 0.5 }} />
+      ))}
+      <Image source={THING.hole} style={{ position: 'absolute', left: 2 + 3 * cs, top: 2 + 3 * cs, width: cs, height: cs }} />
+      <Image source={FRAME_ART[at]} style={{ position: 'absolute', left: 0, top: 0, width: 72, height: 72 }} />
     </View>
   );
 }
@@ -114,10 +111,10 @@ const styles = StyleSheet.create({
   cardOn: { borderColor: C.accent, borderWidth: 2.5 },
   pic: { height: 72, alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: FONT.bold, fontSize: 14, color: C.ink },
-  tag: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 },
+  tag: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
   tagOn: { backgroundColor: C.accent },
   tagOpen: { backgroundColor: '#DCEBFF' },
   tagLocked: { backgroundColor: '#E8EEF6' },
   tagText: { fontFamily: FONT.bold, fontSize: 12, color: C.ink },
-  mini: { width: 64 + 8, height: 64 + 8, borderWidth: 4, borderRadius: 10, overflow: 'hidden' },
+  mini: { width: 72, height: 72, borderRadius: 7, overflow: 'hidden' },
 });

@@ -15,7 +15,7 @@ export function Screen({ children, style, scene = 'calm' }: { children: ReactNod
   const st = ROOMS[useSave().room] ?? ROOMS[0]; // the sky follows the chosen room style
   return (
     <LinearGradient colors={st.sky} style={{ flex: 1 }}>
-      <Backdrop home={scene === 'home'} skyline={st.skyline} />
+      <Backdrop home={scene === 'home'} room={ROOMS.indexOf(st)} />
       <View style={[{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }, style]}>{children}</View>
     </LinearGradient>
   );
