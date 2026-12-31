@@ -1,4 +1,5 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RelicPic } from '../components/Art';
 import { Btn, IconBtn, Screen, T, TurnBtn, useWide } from '../components/ui';
 import { RELIC_KEYS, RELICS } from '../engine/lexicon';
 import { play } from '../sound';
@@ -55,7 +56,7 @@ export function RelicsScreen({ onBack }: { onBack: () => void }) {
         const open = save.unlocked.includes(k);
         return (
           <View key={k} style={[styles.row, !open && { opacity: 0.75 }]}>
-            <Text style={[styles.icon, !open && { opacity: 0.35 }]}>{open ? r.icon : '🔒'}</Text>
+            {open ? <RelicPic relic={k} size={46} /> : <Text style={[styles.icon, { width: 46, opacity: 0.35 }]}>🔒</Text>}
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{r.name}</Text>
               <Text style={styles.text}>{open ? r.text : `To unlock: ${r.unlock}`}</Text>

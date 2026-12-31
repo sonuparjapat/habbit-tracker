@@ -54,7 +54,7 @@ export type GuardianKey = 'hush' | 'long' | 'no_e' | 'no_swap' | 'fewer' | 'fres
 export const GUARDIANS: Record<GuardianKey, { name: string; text: string; icon: string }> = {
   hush: { name: 'The Hush', text: 'Vowels score nothing', icon: '🔇' },
   long: { name: 'The Long Shadow', text: 'Words need 5+ letters', icon: '🌒' },
-  no_e: { name: 'The E-Eater', text: 'No E tiles on this floor', icon: '🐛' },
+  no_e: { name: 'The E-Eater', text: 'No E tiles on this floor', icon: '👾' },
   no_swap: { name: 'The Locksmith', text: 'No swaps on this floor', icon: '🔒' },
   fewer: { name: 'The Hourglass', text: 'One play fewer', icon: '⌛' },
   fresh: { name: 'The Collector', text: 'Each word must start with a new letter', icon: '🗝️' },

@@ -6,7 +6,7 @@ Everything needed to publish **Lexicon Run** (`com.ajay84sia.lexiconrun`) by **A
 - [ ] Push the website, so the privacy page is live: `https://web-five-tau-42.vercel.app/games/lexicon-run/privacy`
 - [ ] In Play Console → **Settings → Developer account**, set the **Developer name** to `Ajay84sia Studio`
 - [ ] Link the game to Expo (one time): `cd games/lexicon-run` → `npx eas-cli@latest init`
-- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check:
+- [ ] Phone test: `npx eas-cli@latest build -p android --profile preview` → install the APK and check: Look at the new pictures too: the letter tiles, gold, bomb, coin and frozen tiles, relics and guardians must look real and the letters must be easy to read in all six sets.
   - a full run: spell words, swap, use a hint, buy relics in the shop, sell one, reach a guardian floor (3, 6, 9, 12)
   - floors 2–12: each has something new, with a NEW card the first time: gold tile ×2 (2), guardian (3), bomb with a fuse (4: use it for ×2, or leave it for 3 words → "BOOM!" and points are lost), frozen tiles (5: they melt after your next word), gold + guardian (6), lucky letter ×2 (7), a 35-second clock on every word (8: let it run out → one play is lost), bomb + guardian (9), jackpot with coin tiles (10), ice + bomb (11), 👑 boss with two guardians (12). Bombs and frozen tiles can't be swapped; the shop says what the next floor brings
   - leave in the middle of a floor and in the shop, close the app, reopen → **Continue** must bring back the same tiles
@@ -71,7 +71,7 @@ Soft library music, satisfying sounds and gentle vibration, and you can switch a
 |---|---|
 | App icon 512×512 | `play-icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (6, 9:16) | `screenshots/01-home.png` … `06-relics.png` (upload in this order) |
+| Phone screenshots (8, 9:16) | `screenshots/01-home.png` … `08-library.png` (upload in this order) |
 
 **Store settings:** Category **Word** · Tags: word, puzzle, offline · Email: your support email · Website: `https://web-five-tau-42.vercel.app/games`
 

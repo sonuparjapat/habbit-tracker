@@ -86,7 +86,7 @@ export function HomeScreen({ onRun, onRelics, onSettings, onTraining, onLibrary 
     ? { title: 'LEARN TO PLAY  ▶', sub: 'A coach shows you, step by step (1 minute)', go: onTraining }
     : run
       ? { title: run.phase === 'shop' ? 'CONTINUE (SHOP)  ▶' : 'CONTINUE  ▶', sub: `${run.daily ? 'Daily · ' : ''}Floor ${run.floor} · ${run.phase === 'shop' ? 'cleared' : `${run.score} of ${targetAt(run, run.floor)} points`}`, go: onRun }
-      : { title: 'NEW RUN  ▶', sub: save.runs === 0 ? `Climb ${FLOORS_PER_RUN} floors of word puzzles` : `${save.wins} wins in ${save.runs} runs`, go: () => begin(false) };
+      : { title: 'NEW RUN  ▶', sub: save.runs === 0 ? `Climb ${FLOORS_PER_RUN} floors of word puzzles` : `${save.wins} ${save.wins === 1 ? 'win' : 'wins'} in ${save.runs} ${save.runs === 1 ? 'run' : 'runs'}`, go: () => begin(false) };
 
   const hero = (
     <View style={styles.hero}>
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   playShine: { position: 'absolute', left: 14, right: 14, top: 5, height: 26, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)' },
   playText: { fontFamily: FONT.bold, fontSize: 24, color: '#FFFFFF', letterSpacing: 1.5, textShadowColor: 'rgba(0,0,0,0.2)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
   playSub: { fontFamily: FONT.body, fontSize: 13, color: '#E7DCFF' },
-  small: { alignSelf: 'center', paddingVertical: 4, paddingHorizontal: 10 },
+  small: { alignSelf: 'center', paddingVertical: 5, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)' },
   smallText: { fontFamily: FONT.semi, fontSize: 14, color: C.accent },
   next: { backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 16, padding: 10, gap: 6 },
   nextText: { fontFamily: FONT.semi, fontSize: 13, color: C.soft, textAlign: 'center' },

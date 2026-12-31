@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LinearGradient } from "expo-linear-gradient";
 import {
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -11,6 +12,7 @@ import {
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
+import { GuardianLine, RelicPic } from "../components/Art";
 import { Confetti } from "../components/Confetti";
 import { Tile } from "../components/Tile";
 import {
@@ -57,6 +59,7 @@ import {
   type Tile as TileT,
 } from "../engine/lexicon";
 import { describe } from "../missions";
+import { TWIST_ART } from "../pictures";
 import { play, vibrate } from "../sound";
 import {
   endRun,
@@ -510,9 +513,7 @@ export function RunScreen({
                       entering={FadeIn.delay(i * 60)}
                       style={styles.offer}
                     >
-                      <Text style={styles.offerIcon}>
-                        {o.kind === "relic" ? RELICS[o.relic].icon : "➕"}
-                      </Text>
+                      {o.kind === "relic" ? <RelicPic relic={o.relic} size={44} /> : <Tile ch={o.letter} value={VALUE[o.letter]} size={40} />}
                       <View style={{ flex: 1 }}>
                         <Text style={styles.offerName}>
                           {o.kind === "relic"
@@ -587,10 +588,7 @@ export function RunScreen({
                   Next: floor {r.floor + 1} · target {targetAt(r, r.floor + 1)}
                 </Text>
                 {nextG ? (
-                  <Text style={styles.nextText}>
-                    {GUARDIANS[nextG].icon} Guardian: {GUARDIANS[nextG].name}.{" "}
-                    {GUARDIANS[nextG].text}
-                  </Text>
+                  <GuardianLine guardian={nextG} size={46} textStyle={styles.nextText} before="Guardian: " />
                 ) : (
                   <Text style={styles.nextText}>
                     Every third floor has a guardian with a twist.
@@ -625,9 +623,7 @@ export function RunScreen({
                     entering={FadeIn.delay(i * 60)}
                     style={styles.offer}
                   >
-                    <Text style={styles.offerIcon}>
-                      {o.kind === "relic" ? RELICS[o.relic].icon : "➕"}
-                    </Text>
+                    {o.kind === "relic" ? <RelicPic relic={o.relic} size={44} /> : <Tile ch={o.letter} value={VALUE[o.letter]} size={40} />}
                     <View style={{ flex: 1 }}>
                       <Text style={styles.offerName}>
                         {o.kind === "relic"
@@ -695,10 +691,7 @@ export function RunScreen({
                 Next: floor {r.floor + 1} · target {targetAt(r, r.floor + 1)}
               </Text>
               {nextG ? (
-                <Text style={styles.nextText}>
-                  {GUARDIANS[nextG].icon} Guardian: {GUARDIANS[nextG].name}.{" "}
-                  {GUARDIANS[nextG].text}
-                </Text>
+                <GuardianLine guardian={nextG} size={46} textStyle={styles.nextText} before="Guardian: " />
               ) : (
                 <Text style={styles.nextText}>
                   Every third floor has a guardian with a twist.
@@ -755,6 +748,8 @@ export function RunScreen({
     Math.min(46, (boardW - (trayLen - 1) * 5) / trayLen),
   );
 
+  // small phones: tighter pills, so "3 plays" stays on one line
+  const chip = [styles.chip, width < 390 && { fontSize: 11, paddingHorizontal: 6 }];
   const header = (
     <View style={styles.top}>
       <IconBtn icon="‹" label="Menu (your run is saved)" onPress={onHome} />
@@ -767,9 +762,9 @@ export function RunScreen({
           accessible
           accessibilityLabel={`${r.coins} coins, ${r.playsLeft} plays, ${r.swapsLeft} swaps`}
         >
-          <Text style={styles.chip}>💰 {r.coins}</Text>
-          <Text style={styles.chip}>▶ {r.playsLeft} {r.playsLeft === 1 ? "play" : "plays"}</Text>
-          <Text style={styles.chip}>⇄ {r.swapsLeft} swaps</Text>
+          <Text style={chip} numberOfLines={1}>💰 {r.coins}</Text>
+          <Text style={chip} numberOfLines={1}>▶ {r.playsLeft} {r.playsLeft === 1 ? "play" : "plays"}</Text>
+          <Text style={chip} numberOfLines={1}>⇄ {r.swapsLeft} swaps</Text>
         </View>
       </View>
       <TurnBtn />
@@ -796,13 +791,9 @@ export function RunScreen({
           style={styles.guardian}
           accessibilityLabel={`Guardian ${GUARDIANS[g].name}: ${GUARDIANS[g].text}`}
         >
-          <Text style={styles.guardianText}>
-            {GUARDIANS[g].icon} {GUARDIANS[g].name}: {GUARDIANS[g].text}
-          </Text>
+          <GuardianLine guardian={g} size={36} textStyle={styles.guardianText} />
           {bossG ? (
-            <Text style={styles.guardianText}>
-              {GUARDIANS[bossG].icon} {GUARDIANS[bossG].name}: {GUARDIANS[bossG].text}
-            </Text>
+            <GuardianLine guardian={bossG} size={36} textStyle={styles.guardianText} />
           ) : null}
         </View>
       ) : null}
@@ -955,7 +946,7 @@ export function RunScreen({
           setPicked([]);
           setSwapMode(true);
         }}
-        style={{ flex: 1 }}
+        style={{ flex: 1.15, paddingHorizontal: 8 }}
       />
       <Btn
         title="Play"
@@ -1065,8 +1056,9 @@ export function RunScreen({
         <Overlay>
           <Animated.View key={newsT} entering={ZoomIn.duration(260)} style={styles.newsCard}>
             <Text style={styles.newTag}>NEW!</Text>
+            <Image source={TWIST_ART[newsT]} style={{ width: 92, height: 92, alignSelf: "center", marginVertical: 4 }} />
             <Text style={[T.h2, { textAlign: "center" }]}>
-              {TWISTS[newsT].icon} {TWISTS[newsT].name}
+              {TWISTS[newsT].name}
             </Text>
             <Text style={[T.body, { textAlign: "center", marginTop: 8 }]}>
               {newsT === "lucky" && lucky ? `${TWISTS.lucky.text} This floor: ${lucky.toUpperCase()}.` : TWISTS[newsT].text}
@@ -1124,8 +1116,8 @@ function Stat({
   return (
     <View style={styles.stat}>
       <Text
-        style={[styles.statValue, hot && { color: C.good }]}
-        numberOfLines={1}
+        numberOfLines={2}
+        style={[styles.statValue, value.length > 8 && { fontSize: 13, textAlign: "center" }, hot && { color: C.good }]}
         adjustsFontSizeToFit
       >
         {value}
@@ -1158,7 +1150,7 @@ function RelicStrip({
               { transform: [{ scale: pressed ? 0.92 : 1 }] },
             ]}
           >
-            <Text style={{ fontSize: 22 }}>{RELICS[k].icon}</Text>
+            <RelicPic relic={k} size={36} />
           </Pressable>
         ) : (
           <View key={`e${i}`} style={[styles.relic, styles.relicEmpty]} />
@@ -1181,7 +1173,9 @@ function RelicInfo({
   return (
     <Overlay back="rgba(30,20,60,0.45)">
       <Animated.View entering={ZoomIn.duration(200)} style={styles.card}>
-        <Text style={{ fontSize: 44, textAlign: "center" }}>{r.icon}</Text>
+        <View style={{ alignItems: "center" }}>
+          <RelicPic relic={relic} size={96} />
+        </View>
         <Text style={[T.h2, { textAlign: "center" }]}>{r.name}</Text>
         <Text style={[T.body, { textAlign: "center", marginVertical: 10 }]}>
           {r.text}
@@ -1257,7 +1251,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: "rgba(255,255,255,0.35)",
   },
-  chips: { flexDirection: "row", gap: 6, marginTop: 3 },
+  chips: { flexDirection: "row", gap: 4, marginTop: 3 },
   chip: {
     fontFamily: FONT.semi,
     fontSize: 13,
@@ -1501,7 +1495,6 @@ const styles = StyleSheet.create({
     padding: 12,
     boxShadow: "0 3px 0 rgba(60,40,90,0.12)",
   },
-  offerIcon: { fontSize: 30 },
   offerName: { fontFamily: FONT.bold, fontSize: 16, color: C.ink },
   offerText: { fontFamily: FONT.body, fontSize: 13, color: C.soft },
   buy: {

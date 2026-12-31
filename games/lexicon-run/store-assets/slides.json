@@ -1,0 +1,62 @@
+{
+  "title": "Lexicon Run",
+  "slides": [
+    [
+      "01-home",
+      "Spell. Climb.<br>Survive.",
+      "A word game with 12 floors",
+      "#3a1c6a",
+      "#b26cff"
+    ],
+    [
+      "02-word",
+      "Every letter<br>counts",
+      "Longer words, bigger points",
+      "#7a4a10",
+      "#ffb84d"
+    ],
+    [
+      "03-guardian",
+      "Beat the<br>guardians",
+      "Each one changes the rules",
+      "#6a1830",
+      "#ff6a8a"
+    ],
+    [
+      "04-twist",
+      "A new twist<br>on every floor",
+      "Gold, bomb, ice and coin tiles",
+      "#0e4a6a",
+      "#5ad0ff"
+    ],
+    [
+      "05-floor",
+      "Clear the floor",
+      "Reach the target with your best words",
+      "#1d5640",
+      "#5ac08a"
+    ],
+    [
+      "06-shop",
+      "Build your set",
+      "Buy relics that work together",
+      "#6a5208",
+      "#ffd24a"
+    ],
+    [
+      "07-relics",
+      "17 relics",
+      "Find them, combine them",
+      "#7a2a1c",
+      "#ff8a5a"
+    ],
+    [
+      "08-library",
+      "Your library",
+      "Tile sets and rooms to open",
+      "#1c3a6a",
+      "#6aa8ff"
+    ]
+  ],
+  "banner": "<style>.b{position:absolute;left:52px;top:104px;width:500px;font-weight:700;line-height:.94;font-size:96px;letter-spacing:-2px;color:#2a1848;text-shadow:0 3px 0 rgba(255,255,255,.35)}.b i{font-style:normal;color:#7a3ec8}.s{position:absolute;left:46px;top:296px;padding:8px 18px;border-radius:20px;background:rgba(255,255,255,.9);max-width:380px;font-weight:600;font-size:29px;line-height:1.18;color:#2a1848}</style><div class=b>Lexicon<br><i>Run</i></div><div class=s>Spell words, collect relics, climb 12 floors</div>"
+}

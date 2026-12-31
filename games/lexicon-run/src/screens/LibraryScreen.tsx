@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Tile } from '../components/Tile';
 import { IconBtn, Screen } from '../components/ui';
 import { VALUE } from '../engine/lexicon';
+import { ROOM_ART } from '../pictures';
 import { play, vibrate } from '../sound';
 import { chooseLibrary, chooseTileSet, libraryOpen, tileSetOpen, useSave } from '../store';
 import { C, FONT, LIBRARIES, TILE_SETS } from '../theme';
@@ -72,12 +73,7 @@ export function LibraryScreen({ onBack }: { onBack: () => void }) {
             () => chooseLibrary(i),
             <View style={styles.swatch}>
               <LinearGradient colors={[l.top, l.bottom]} style={StyleSheet.absoluteFill} />
-              <View style={styles.books}>
-                {['#C0504D', '#6C3FD1', '#E8A33D', '#1F9D6B', '#4A7BD0'].map((c, k) => (
-                  <View key={k} style={{ width: 7, height: 14 + ((k * 7) % 10), backgroundColor: c, borderRadius: 2, opacity: 0.8 }} />
-                ))}
-              </View>
-              <View style={styles.swShelf} />
+              <Image source={ROOM_ART[i]} style={styles.swRoom} />
             </View>,
           ),
         )}
@@ -134,8 +130,7 @@ const styles = StyleSheet.create({
   tagOpen: { backgroundColor: '#EDE4FF' },
   tagLocked: { backgroundColor: '#F1ECE2' },
   tagText: { fontFamily: FONT.bold, fontSize: 11, color: C.ink },
+  swRoom: { position: 'absolute', left: -20, bottom: 0, width: 62 * 4.29, height: 62 },
   swatch: { width: 72, height: 54, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(60,40,90,0.2)', justifyContent: 'flex-end' },
-  books: { flexDirection: 'row', gap: 3, alignItems: 'flex-end', paddingHorizontal: 10 },
-  swShelf: { height: 6, backgroundColor: '#A8743E' },
   preview: { flexDirection: 'row', gap: 4, justifyContent: 'center', paddingVertical: 8 },
 });
