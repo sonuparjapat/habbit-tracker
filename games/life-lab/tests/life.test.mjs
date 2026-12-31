@@ -82,3 +82,16 @@ test('a year of daily dishes', () => {
   }
   console.log('slowest daily:', slow.toFixed(0), 'ms');
 });
+test('creatures are known, whichever way they are turned, and really do go on living', async () => {
+  const { ALBUM, CREATURES, creaturesIn } = await import('../src/engine/creatures.ts');
+  assert.equal(ALBUM.length, 15);
+  for (const c of CREATURES) {
+    const w = 12;
+    const start = Array(144).fill(0);
+    c.rows.forEach((r, y) => [...r].forEach((k, x) => { if (k === '#') start[(x + 4) * w + y + 4] = GREEN; })); // turned on its side
+    assert.deepEqual(creaturesIn(start, w).map((f) => f.name), [c.name]);
+    const days = grow({ w, h: 12, tiles: Array(144).fill(0), wrap: true }, start, 4);
+    days.forEach((d, i) => assert.equal(creaturesIn(d.cells, w)[0]?.name, c.name, `${c.name} on day ${i}`));
+  }
+  assert.deepEqual(creaturesIn(Array(9).fill(1), 3), []);
+});

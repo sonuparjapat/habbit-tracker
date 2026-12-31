@@ -132,6 +132,14 @@ export const GAMES = [
     ads: false,
     updated: '29 December 2026',
   },
+  {
+    slug: 'life-lab',
+    name: 'Life Lab',
+    packageName: 'com.ajay84sia.lifelab',
+    tagline: 'Plant a few living cells and watch them grow into the golden nests.',
+    ads: false,
+    updated: '31 December 2026',
+  },
 ];
 
 export const findGame = (slug) => GAMES.find((g) => g.slug === slug);

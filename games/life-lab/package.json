@@ -35,7 +35,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --no-warnings --test tests/life.test.mjs",
+    "test": "node --no-warnings --test --experimental-test-module-mocks tests/life.test.mjs tests/paint.test.mjs",
+    "art": "node --no-warnings --experimental-test-module-mocks scripts/make-art.mjs",
     "lint": "expo lint",
     "sounds": "node scripts/make-sounds.mjs",
     "levels": "node --no-warnings scripts/find-levels.mjs"

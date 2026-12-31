@@ -278,3 +278,11 @@ export function dailyFor(day: string): Level {
   }
   return levelFor(n);
 }
+
+/** Three stars up to par, two up to double par, then one. A hint counts as two tries. */
+export function starsFor(lv: Level, tries: number) {
+  const par = starsFor.par(lv);
+  return tries <= par ? 3 : tries <= par * 2 ? 2 : 1;
+}
+/** Easy dishes give two tries for three stars; long and tight ones give up to five. */
+starsFor.par = (lv: Level) => (lv.days <= 2 ? 2 : lv.days <= 3 ? 3 : lv.days <= 5 ? 4 : 5);

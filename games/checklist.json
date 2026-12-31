@@ -247,6 +247,20 @@
         "phone": "2026-12-30"
       }
     },
+    "life-lab": {
+      "title": "Life Lab",
+      "folder": "life-lab",
+      "done": {
+        "fun": "2026-12-31",
+        "coach": "2026-12-31",
+        "look": "2026-12-31",
+        "screens": "2026-12-31",
+        "played": "2026-12-31",
+        "store": "2026-12-31",
+        "notes": "",
+        "phone": ""
+      }
+    },
     "fitoga": {
       "title": "Fitoga",
       "folder": "../fitness",

@@ -1,0 +1,62 @@
+{
+  "title": "Life Lab",
+  "slides": [
+    [
+      "01-grow",
+      "Plant it.<br>Watch it live.",
+      "A puzzle of living cells",
+      "#0d4a52",
+      "#5ff0c8"
+    ],
+    [
+      "02-boss",
+      "Beat the<br>virus bosses",
+      "One waits on every 10th level",
+      "#6a1626",
+      "#ff7a6b"
+    ],
+    [
+      "03-faces",
+      "Faces show<br>tomorrow",
+      "Happy lives on. Worried does not.",
+      "#0e4a7a",
+      "#5ad0ff"
+    ],
+    [
+      "04-gems",
+      "Something new<br>all the time",
+      "Crystals, acid, sugar, ice, rocks",
+      "#6a4a08",
+      "#ffd24a"
+    ],
+    [
+      "05-ice",
+      "Think days<br>ahead",
+      "How will the last day look?",
+      "#6a1c5a",
+      "#ff8ad8"
+    ],
+    [
+      "06-album",
+      "Discover<br>creatures",
+      "15 shapes that live by themselves",
+      "#3a1c7a",
+      "#b26cff"
+    ],
+    [
+      "07-lab",
+      "Free lab",
+      "Grow anything you like",
+      "#2a2a6a",
+      "#9a9aff"
+    ],
+    [
+      "08-home",
+      "600 levels",
+      "And a new dish every day",
+      "#1d5620",
+      "#8ae05a"
+    ]
+  ],
+  "banner": "<style>.b{position:absolute;left:52px;top:118px;width:470px;font-weight:700;line-height:.94;font-size:104px;letter-spacing:-2px;color:#fff;text-shadow:0 5px 0 rgba(0,40,46,.55)}.b i{font-style:normal;color:#c4ff7a}.s{position:absolute;left:46px;top:240px;padding:10px 20px;border-radius:20px;background:rgba(2,38,46,.72);max-width:390px;font-weight:600;font-size:29px;line-height:1.2;color:#eafffa}</style><div class=b>Life <i>Lab</i></div><div class=s>Plant a few cells and watch them come alive</div>"
+}
